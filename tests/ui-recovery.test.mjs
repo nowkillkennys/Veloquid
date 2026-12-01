@@ -11,7 +11,7 @@ async function fixture(kind) {
   let mode = '', refreshFails = false, owner = 'synthetic-owner', release;
   const node = { textContent: '', appendChild() {}, querySelector() { return this; }, replaceChildren() {}, classList: { add() {}, remove() {} } };
   const context = vm.createContext({
-    crypto: { randomUUID }, structuredClone, console,
+    crypto: { randomUUID }, structuredClone, console, FormData,
     sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key,value) => storage.set(key,value), removeItem: key => storage.delete(key) },
     document: { body: node, querySelector: () => node, querySelectorAll: () => [], addEventListener() {}, createElement: () => node },
     location: { replace: path => redirects.push(path) },

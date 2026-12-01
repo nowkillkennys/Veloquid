@@ -20,7 +20,9 @@
   restore();
   // Existing handlers set globals before changing the fragment. Remember explicit
   // clicks too, because selecting the same record need not change its global.
-  document.addEventListener('click', (event) => {
+  // Window capture must precede the legacy document capture handlers, which
+  // may synchronously navigate even when selecting the unchanged index/ID.
+  window.addEventListener('click', (event) => {
     const data = event.target.closest('button,a')?.dataset;
     if (data?.accountDetails) intent = 'accountdetail';
     if (data?.txDetail) intent = 'transactiondetail';

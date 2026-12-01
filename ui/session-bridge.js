@@ -41,7 +41,7 @@
       ...options,
       cache: "no-store",
       headers: {
-        "Content-Type": "application/json",
+        ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         "X-Veloquid-Owner": owner,
         ...options.headers,
       },

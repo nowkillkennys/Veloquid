@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/server/auth";
 import { appOrigin, json, failure, HttpError } from "@/lib/server/http";
-import { readPdfBody, inspectPdfBytes } from "@/lib/server/statements";
+import { readPdfInput, inspectPdfBytes } from "@/lib/server/statements";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
   try {
@@ -12,7 +12,8 @@ export async function POST(request: Request) {
       request.headers.get("sec-fetch-site") === "cross-site"
     )
       throw new HttpError(403, "Untrusted request origin");
-    return json(await inspectPdfBytes(await readPdfBody(request)));
+    const { bytes, password, forceOcr } = await readPdfInput(request);
+    return json(await inspectPdfBytes(bytes, { password, forceOcr }));
   } catch (e) {
     return failure(e);
   }

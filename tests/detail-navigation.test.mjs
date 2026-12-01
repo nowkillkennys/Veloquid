@@ -16,7 +16,13 @@ async function fixture(url) {
   context.veloquidUiMount = async () => { context.budgets = [{ id: b }, { id: a }]; context.render(); };
   vm.runInContext(source, context); await context.veloquidUiMount({});
   return { c: context, url: () => current, emit(type, value) { if (value) current = new URL(value, current); listeners[type]?.({}); }, navigate(value, type = 'hashchange') { current = new URL(value, current); context.page = current.hash.slice(1); listeners[type]?.({}); context.render(); },
-    click(dataset) { listeners['document:click']?.({ target: { closest: () => ({ dataset }) } }); } };
+    click(dataset) { const event = { target: { closest: () => ({ dataset }) } }; listeners.click?.(event); listeners['document:click']?.(event); },
+    legacyClick(dataset, handler) {
+      const event = { target: { closest: () => ({ dataset }) } };
+      listeners.click?.(event); // Window capture precedes every document listener.
+      handler(); // Existing document capture listener was registered first.
+      listeners['document:click']?.(event);
+    } };
 }
 for (const [route, parameter, global] of [['accountdetail','account','selectedAccountId'],['transactiondetail','transaction','transactionId']]) {
   test(`${route}: startup restores UUID before mount render`, async () => { const f = await fixture(`?view=desktop&${parameter}=${a}#${route}`); assert.equal(f.c[global], a); });
@@ -54,4 +60,16 @@ test('Back to detail without hashchange renders restored route', async () => {
   f.c.render = () => { renders++; f.c.page = f.url().hash.slice(1); original(); };
   f.emit('popstate', `?transaction=${a}#transactiondetail`);
   assert.equal(f.c.transactionId, a); assert.equal(f.c.page, 'transactiondetail'); assert.equal(renders, 1);
+});
+
+test('window capture remembers budget zero before earlier document handler navigates', async () => {
+  const f = await fixture('#budgets');
+  f.c.budgets = [{ id: a }]; f.c.budgetIndex = 0;
+  f.legacyClick({ budgetDetail: '0' }, () => { f.c.budgetIndex = 0; f.emit('popstate', '#budgetdetail'); });
+  assert.equal(f.c.budgetIndex, 0); assert.equal(f.url().searchParams.get('budget'), a);
+});
+test('window capture preserves unchanged account before legacy synchronous navigation', async () => {
+  const f = await fixture(`?account=${a}#accountdetail`); f.navigate('#accounts');
+  f.legacyClick({ accountDetails: a }, () => { f.c.selectedAccountId = a; f.emit('popstate', '#accountdetail'); });
+  assert.equal(f.c.selectedAccountId, a); assert.equal(f.url().searchParams.get('account'), a);
 });

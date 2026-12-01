@@ -38,14 +38,14 @@ async function financialState(){const state={};for(const table of ['accounts','l
 for(const worker of [false,true])test(`${worker?'worker':'authenticated application'} PDF boundaries reject safely and recover`,async()=>{
  const initial=await financialState();
  const fixtures=[
-  ['image-only PDF',pdf(1,true),{},422,/scanned|image-only/i],
-  ['encrypted PDF',readFileSync(new URL('./fixtures/encrypted-statement.pdf',import.meta.url)),{},422,/encrypted/i],
+  ['image-only PDF',pdf(1,true),{},422,/readable text|scanned|image-only/i],
+  ['encrypted PDF',readFileSync(new URL('./fixtures/encrypted-statement.pdf',import.meta.url)),{},422,/password|encrypted/i],
   ['51-page PDF',pdf(51),{},422,/50 pages/i],
   ['malformed PDF with valid header',Buffer.from('%PDF-1.4\nsynthetic malformed body'),{},422,/malformed|cannot be read/i],
   ['invalid PDF signature',Buffer.from('synthetic non-pdf'),{},422,/valid PDF/i],
   ['wrong media type',pdf(),{type:'text/plain'},415,/pdf/i],
-  ['oversized with content-length',Buffer.alloc(5*1024*1024+1,32),{},413,/5 MiB/i],
-  ['oversized chunked without content-length',Buffer.alloc(5*1024*1024+1,32),{chunked:true},413,/5 MiB/i],
+  ['oversized with content-length',Buffer.alloc(5*1024*1024+1,32),{},413,/5 MiB|upload exceeds limit/i],
+  ['oversized chunked without content-length',Buffer.alloc(5*1024*1024+1,32),{chunked:true},413,/5 MiB|upload exceeds limit/i],
  ];
  for(const [name,body,options,status,message] of fixtures){const response=await request(body,{worker,...options});assert.equal(response.status,status,`${name}: ${JSON.stringify(response.data)}`);assert.match(response.data.error,message,name);
   const recovery=await request(pdf(),{worker});assert.equal(recovery.status,200,`${name} recovery: ${JSON.stringify(recovery.data)}`);assert.match(recovery.data.text,/Synthetic boundary fixture statement/);

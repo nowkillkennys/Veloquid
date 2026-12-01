@@ -76,6 +76,7 @@ services:
     volumes:
       - ./tests:/app/tests:ro
       - ./lib:/app/lib:ro
+      - ./app/api/statements/extract:/app/app/api/statements/extract:ro
       - ./ui:/app/ui:ro
       - ./scripts:/app/scripts:ro
     networks: [private, extraction]
