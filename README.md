@@ -8,6 +8,8 @@ The signed-in app mounts the complete selected desktop/phone interface: dashboar
 
 Account creation (including batch add from the bank flow), editing, removal and inclusion/credit-limit/payment metadata use the authenticated encrypted database. Exact pennies are authoritative on the server; liabilities display as negative balances. Existing matches are retained unchanged. Remove permanently deletes demo account metadata; there is no saved transaction ledger in this foundation yet.
 
+Profile names and the optional About you answers (pronoun, approximate yearly salary and goal) are saved in encrypted owner-scoped records. Finish commits the wizard; unfinished answers stay in memory. Skipping a question leaves it blank, and resetting demo examples preserves saved accounts/profile. Concurrent stale saves are rejected. No optional answer is sent to a provider or AI.
+
 Other screens work with labelled, in-memory demo fixtures and reset on reload. They are not yet connected to account transactions or persistent budgets/planner records. Provider hand-off, discovery and statement screens are previews only; they do not contact services or import documents. All current data is demo data.
 
 ## Local setup
@@ -35,9 +37,9 @@ Do not serve the main project root with a static file server: it contains privat
 
 This uses a new `veloquid` Compose project and database volume. It does not share or reset the old app's database, login or credentials. Runtime auth and finance roles are separate; admin credentials are available only to the opt-in provisioning tool. The app/DB use an internal network and a loopback ingress; this is not a public deployment recipe.
 
-Sensitive account payloads (name, provider, currency and balance) use AES-256-GCM, fresh 96-bit nonces and owner/resource/version authenticated context. Keys stay outside Git and the database in the private local environment. Passwords use Argon2id; session tokens are random and only their hashes are stored. Finance tables use forced owner RLS. Session user IDs determine ownership; the browser owner context is only a stale-session check. Same-origin bounded JSON writes, rate limits and least-privilege roles are enforced.
+Sensitive account and profile payloads use AES-256-GCM, fresh 96-bit nonces and owner/resource/version authenticated context. Keys stay outside Git and the database in the private local environment. Passwords use Argon2id; session tokens are random and only their hashes are stored. Finance tables use forced owner RLS. Session user IDs determine ownership; the browser owner context is only a stale-session check. Same-origin bounded JSON writes, rate limits and least-privilege roles are enforced.
 
-Only the pending command UUID, not credentials or account data, is retained in browser session storage for save recovery. Repeated requests with the same key replay the receipt; changing a committed request's details is rejected. Unknown outcomes retain the key and instruct the user to retry the original details.
+Only pending account/profile command UUIDs, not credentials or account data, is retained in browser session storage for save recovery. Repeated requests with the same key replay the receipt; changing a committed request's details is rejected. Unknown outcomes retain the key and instruct the user to retry the original details.
 
 No bank-grade certification is claimed. Database-volume/disk encryption, encrypted backups/recovery, production TLS/key management/rotation, MFA/passkeys, full accessibility/device checks and independent security review remain release gates. The localhost demo uses HTTP only with an explicit loopback-only exception. The application encryption layer does not prove the Docker volume itself is encrypted.
 

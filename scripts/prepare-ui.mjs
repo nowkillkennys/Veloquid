@@ -44,3 +44,8 @@ writeFileSync(
     JSON.stringify(body) +
     ";\n",
 );
+
+writeFileSync(
+  "public/ui/profile-bridge.js",
+  readFileSync("ui/profile-bridge.js", "utf8"),
+);

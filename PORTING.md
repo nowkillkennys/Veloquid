@@ -8,10 +8,11 @@ The full reference UI is the chosen app UI. It now mounts inside the authenticat
 | Authentication | Argon2id, hashed sessions, expiry/revocation and owner checks |
 | Accounts | Encrypted persistent demo records; batch create, edit, remove, totals inclusion and credit metadata; optimistic versions and idempotent commands |
 | Bank/catalogue flows | Full flow retained; saves manual/demo discovered accounts, keeps existing matches unchanged; no provider contact |
-| Transactions, tags, budgets, reports, planner, settings | Original interactive demo screens; changes remain in memory |
+| Profile and About you wizard | Encrypted saved name, optional pronoun, yearly salary and goal; optimistic versions and save recovery |
+| Transactions, tags, budgets, reports, planner, remaining settings | Original interactive demo screens; changes remain in memory |
 | PDF extraction/review, real financial ledger | Not integrated; old app remains separate reference |
 | AI and live services | Not connected |
 
-The UI states that accounts are saved and other demo changes reset on reload. Its synthetic transactions are separate examples, not transactions loaded for saved accounts. The source preview at port 13031 is a preserved snapshot; port 13032 is the authenticated app.
+The UI states that accounts and profile are saved and other demo changes reset on reload. Its synthetic transactions are separate examples, not transactions loaded for saved accounts. The source preview at port 13031 is a preserved snapshot; port 13032 is the authenticated app.
 
 Do not touch the previous app/database. Tests remain paused. Compilation/build and source inspection are allowed. Before real-data release, resume approved verification, validate financial ledger semantics, secure deployment and encrypted backups/recovery, key rotation, MFA and independent security review. Application AES does not establish encrypted Docker volumes or certification.

@@ -19,6 +19,7 @@ const files = [
   "finishing.js",
   "desktop.js",
   "session-bridge.js",
+  "profile-bridge.js",
 ];
 let loading: Promise<void> | undefined;
 function loadSelectedUi() {

@@ -307,7 +307,7 @@
     const note = $(".reference-note > span");
     if (note)
       note.textContent =
-        "Veloquid · Demo workspace · Accounts saved; other demo changes reset on reload";
+        "Veloquid · Demo workspace · Accounts and profile saved; other demo changes reset on reload";
   };
   window.addEventListener("focus", () => {
     if (owner)
@@ -323,13 +323,27 @@
         toast("Unable to check sign-in. Reload before saving.");
       });
   });
+  window.veloquidWorkspace = {
+    request,
+    checkSession,
+    get owner() {
+      return owner;
+    },
+  };
   window.veloquidUiMount = async (bootstrap) => {
     owner = bootstrap.user.id;
     hydrate(bootstrap.accounts);
     pendingKey = sessionStorage.getItem(storageKey()) || "";
-    if (pendingKey && !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(pendingKey)) clearPending();
+    if (
+      pendingKey &&
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+        pendingKey,
+      )
+    )
+      clearPending();
     await checkSession();
     if (pendingKey) await resolvePending();
+    if (window.veloquidProfileMount) await window.veloquidProfileMount();
     render();
     if (!$("#workspace-sign-out")) {
       const button = document.createElement("button");
