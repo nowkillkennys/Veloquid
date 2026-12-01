@@ -10,6 +10,8 @@ Account creation (including batch add from the bank flow), editing, removal and 
 
 Profile names and the optional About you answers (pronoun, approximate yearly salary and goal) are saved in encrypted owner-scoped records. Finish commits the wizard; unfinished answers stay in memory. Skipping a question leaves it blank, and resetting demo examples preserves saved accounts/profile. Concurrent stale saves are rejected. No optional answer is sent to a provider or AI.
 
+Custom tags support saved names, colours, approved icons and optional parents (up to 25 custom tags). Create, rename and delete use encrypted owner-scoped records, version checks and save recovery. Duplicate names and parent cycles are rejected. Saved tags are available in transaction/budget selectors; those assignments and records remain demo changes. Resetting demo examples preserves saved tag definitions.
+
 Other screens work with labelled, in-memory demo fixtures and reset on reload. They are not yet connected to account transactions or persistent budgets/planner records. Provider hand-off, discovery and statement screens are previews only; they do not contact services or import documents. All current data is demo data.
 
 ## Local setup
@@ -39,7 +41,7 @@ This uses a new `veloquid` Compose project and database volume. It does not shar
 
 Sensitive account and profile payloads use AES-256-GCM, fresh 96-bit nonces and owner/resource/version authenticated context. Keys stay outside Git and the database in the private local environment. Passwords use Argon2id; session tokens are random and only their hashes are stored. Finance tables use forced owner RLS. Session user IDs determine ownership; the browser owner context is only a stale-session check. Same-origin bounded JSON writes, rate limits and least-privilege roles are enforced.
 
-Only pending account/profile command UUIDs, not credentials or account data, is retained in browser session storage for save recovery. Repeated requests with the same key replay the receipt; changing a committed request's details is rejected. Unknown outcomes retain the key and instruct the user to retry the original details.
+Only pending account/profile/tag command UUIDs, not credentials or account data, is retained in browser session storage for save recovery. Repeated requests with the same key replay the receipt; changing a committed request's details is rejected. Unknown outcomes retain the key and instruct the user to retry the original details.
 
 No bank-grade certification is claimed. Database-volume/disk encryption, encrypted backups/recovery, production TLS/key management/rotation, MFA/passkeys, full accessibility/device checks and independent security review remain release gates. The localhost demo uses HTTP only with an explicit loopback-only exception. The application encryption layer does not prove the Docker volume itself is encrypted.
 

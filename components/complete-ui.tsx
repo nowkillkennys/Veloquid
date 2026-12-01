@@ -20,6 +20,7 @@ const files = [
   "desktop.js",
   "session-bridge.js",
   "profile-bridge.js",
+  "tags-bridge.js",
 ];
 let loading: Promise<void> | undefined;
 function loadSelectedUi() {

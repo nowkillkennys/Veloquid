@@ -307,7 +307,7 @@
     const note = $(".reference-note > span");
     if (note)
       note.textContent =
-        "Veloquid · Demo workspace · Accounts and profile saved; other demo changes reset on reload";
+        "Veloquid · Demo workspace · Accounts, profile and custom tags saved; other demo changes reset on reload";
   };
   window.addEventListener("focus", () => {
     if (owner)
@@ -344,6 +344,7 @@
     await checkSession();
     if (pendingKey) await resolvePending();
     if (window.veloquidProfileMount) await window.veloquidProfileMount();
+    if (window.veloquidTagsMount) await window.veloquidTagsMount();
     render();
     if (!$("#workspace-sign-out")) {
       const button = document.createElement("button");

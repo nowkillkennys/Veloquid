@@ -14,3 +14,4 @@
 /* Keep source fixture accounts hidden until the authenticated workspace is hydrated. */
 .ui-loading{visibility:hidden}.ui-starting{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#dedede;z-index:100}.reference-note #workspace-sign-out{margin-left:12px;color:#176cac}.account-saving [data-flow-confirm],.account-saving [data-remove-account],.account-saving #bank-form button[type=submit]{pointer-events:none;opacity:.5}
 .profile-saving #profile-form button,.profile-saving #profile-wizard-form button{pointer-events:none;opacity:.5}
+.tags-saving [data-delete-tag],.tags-saving #feature-form button[type=submit]{pointer-events:none;opacity:.5}

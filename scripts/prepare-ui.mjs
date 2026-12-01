@@ -49,3 +49,8 @@ writeFileSync(
   "public/ui/profile-bridge.js",
   readFileSync("ui/profile-bridge.js", "utf8"),
 );
+
+writeFileSync(
+  "public/ui/tags-bridge.js",
+  readFileSync("ui/tags-bridge.js", "utf8"),
+);
