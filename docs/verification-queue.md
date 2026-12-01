@@ -37,3 +37,19 @@ Only compilation, syntax and source checks were performed for this slice. Runtim
 - Before applying migration011: encrypted backup, schema/least-privilege review, rollback rehearsal and resumed verification. Migration remains unapplied.
 
 Docker Node22 compilation/build and source review are allowed evidence; these do not establish the unexecuted concurrency/security properties above.
+
+## Full prepared banking integration — all runtime checks unexecuted
+
+- Confirm closed release latch rejects commands, callback processing, management and worker before schema/provider access, even with configured-looking credentials. Disabled status must keep manual/statement routes usable.
+- Provider fixed-host/no-redirect limits, malformed/oversized JSON, timeout/body limits and safe error-code allowlist; no raw tokens, URLs or PII in logs/errors.
+- Plaid Hosted Link owner/handshake binding, exact registered OAuth redirect plus generated completion state, absent/ambiguous token-get results and wrong public tokens; callback URL values cleared before any other request, logged-out return never exchanges.
+- Enable registration/environment separation, RSA/JWT signing, exact auth host allowlist, consent validity and bank code denial/expiry.
+- Concurrent start/finish, exchange claim, remote success/local failure, cleanup uncertainty and process crash; no automatic one-use exchange retry or duplicate mapped feed.
+- Stable opaque account choices, same-owner account versions, one feed per local account, explicit unknown kinds, no speculative current-card balance; active feed blocks account deletion.
+- Amount signs/precision/GBP-only mapping, cached observation wording, versioned reviewed balance, single observation reapply prevention, anchor/no-double-counting and metadata preservation.
+- Plaid mutation-pagination full restart; added/modified/removed/pending replacement across pages; conflicting same ID repeated or both upsert/removed; long-description manual duplicates; user edits/deletion tombstones and archived notes; snapshot absence never inferred as removal; missing/duplicate Enable references trigger review.
+- Jobs cursor+ledger atomic rollback, account→planning→bank lock order, stale generation/leases, rate-limit backoff, consent expiry→reconnect, revocation uncertainty, paused/failed worker and retained history. No transaction batch may truncate at capacity.
+- Internal worker endpoint denied by ingress, missing/wrong shared key, no request-supplied owner, exact configured owner allowlist, concurrent dispatch lease fencing, one bounded job per tick, process stop and no secrets in logs. Optional compose overlay must not start automatically.
+- Webhook verification helper: malformed JWT/header/algorithm/key/expiry/timestamp, exact unmodified body hash, valid/wrong signature. No public webhook routing or subscription is configured; do not claim delivery based on helper code.
+
+Before any live data: provider entitlement/coverage/cost confirmation, private credentials, registered HTTPS redirects, encrypted backup/recovery, migrations011/012 and RLS grants, network/deployment review and resumed verification are required. Build/source review only have been performed.

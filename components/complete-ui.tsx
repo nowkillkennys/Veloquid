@@ -31,6 +31,7 @@ const files = [
   "account-controls.js",
   "statements-bridge.js",
   "banking-bridge.js",
+  "bank-connections.js",
 ];
 let loading: Promise<void> | undefined;
 function loadSelectedUi() {

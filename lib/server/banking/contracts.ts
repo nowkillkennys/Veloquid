@@ -6,9 +6,10 @@ export interface StartInput {
   redirectUrl: string;
   state: string;
   environment: Environment;
+  handshake?: StartResult;
 }
 export type StartResult =
-  | { provider: "plaid"; linkToken: string }
+  | { provider: "plaid"; linkToken: string; hostedLinkUrl?: string }
   | { provider: "enable-banking"; authorizationUrl: string };
 export type FinishInput =
   | { provider: "plaid"; publicToken: string }
@@ -32,6 +33,7 @@ export interface ExternalTransaction {
   providerAccountId: string;
   // Missing/unstable identifiers must be reviewed, never treated as safe dedup keys.
   providerTransactionId: string | null;
+  pendingTransactionId?: string | null;
   currency: string;
   signedMinor: string;
   status: "booked" | "pending";
@@ -64,5 +66,6 @@ export interface BankAdapter {
   finish(input: FinishInput, attempt: StartInput, signal: AbortSignal): Promise<ConnectionSecret>;
   accounts(input: Pick<SyncInput, "ownerId" | "secret" | "environment" | "signal">): Promise<ExternalAccount[]>;
   sync(input: SyncInput): Promise<SyncBatch>;
+  consent?(input: Pick<SyncInput, "ownerId" | "secret" | "environment" | "signal">): Promise<{ expiresAt: string | null; institutionLabel: string }>;
   revoke(input: Pick<SyncInput, "ownerId" | "secret" | "environment" | "signal">): Promise<void>;
 }

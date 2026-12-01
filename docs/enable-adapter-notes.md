@@ -1,0 +1,11 @@
+# Enable Banking adapter boundaries
+
+The server adapter remains disabled until a registry explicitly constructs and calls it. Importing it reads no environment variables and starts no network work. No application registration or provider access was performed.
+
+The [official API reference](https://enablebanking.com/docs/api/reference/) documents one API host for both application environments, RS256 JWT authentication, session creation, balances, and continuation pages. Tokens here last five minutes. Consent is requested for one hour; a bank may reject an unsupported duration. Production and sandbox need separately registered application credentials. Configured authorization hosts must be explicitly approved exact hostnames; redirects require HTTPS.
+
+The [official FAQ](https://enablebanking.com/docs/faq/) warns that entry references may be absent or duplicated. The adapter retains provided entry_reference values, returns null when absent, and declares stable identifiers unsupported. Provider transaction_id is never used as a deduplication key. Continuation keys stay within a single sync call, with the original dates preserved, including across empty pages. There is no durable incremental cursor or deletion feed; review and deduplication belong to the import service.
+
+Account enumeration is capped at 100 and sync at 100 pages plus caller maxRecords (up to 10,000 raw rows). Reaching a sync bound returns complete=false and no resumable cursor. A retry restarts the date window. Unsupported currencies fail transaction normalization rather than applying an incorrect currency scale. Only GBP transactions and known current/savings GBP balances become integer pennies without floating point arithmetic. CARD does not prove a credit account: unknown types omit balances for review. BOOK maps to booked; PDNG and HOLD map to pending; other statuses do not become money movements.
+
+The [provider samples](https://github.com/enablebanking/enablebanking-api-samples) are reference material only; no dependencies, configuration, or credentials were copied. No UK bank availability or account coverage is asserted. Current ASPSP names/countries and provider permissions require verification before eventual activation.

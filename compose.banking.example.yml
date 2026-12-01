@@ -1,0 +1,37 @@
+# Do not apply until provider approval, resumed verification and release review.
+# Copy to private configuration and use with compose.yml after supplying values.
+# The source release latch remains false even if these variables are supplied.
+services:
+  app:
+    networks: [private, extraction, edge]
+    environment:
+      VELOQUID_BANKING_ENABLED: ${VELOQUID_BANKING_ENABLED:-false}
+      VELOQUID_BANKING_VERIFIED: ${VELOQUID_BANKING_VERIFIED:-false}
+      VELOQUID_BANKING_ENVIRONMENT: ${VELOQUID_BANKING_ENVIRONMENT:-sandbox}
+      VELOQUID_PLAID_ACCESS_CONFIRMED: ${VELOQUID_PLAID_ACCESS_CONFIRMED:-false}
+      VELOQUID_PLAID_CLIENT_ID: ${VELOQUID_PLAID_CLIENT_ID:-}
+      VELOQUID_PLAID_SECRET: ${VELOQUID_PLAID_SECRET:-}
+      VELOQUID_PLAID_REDIRECT_URI: ${VELOQUID_PLAID_REDIRECT_URI:-}
+      VELOQUID_ENABLE_BANKING_ACCESS_CONFIRMED: ${VELOQUID_ENABLE_BANKING_ACCESS_CONFIRMED:-false}
+      VELOQUID_ENABLE_BANKING_APPLICATION_ID: ${VELOQUID_ENABLE_BANKING_APPLICATION_ID:-}
+      VELOQUID_ENABLE_BANKING_PRIVATE_KEY: ${VELOQUID_ENABLE_BANKING_PRIVATE_KEY:-}
+      VELOQUID_ENABLE_BANKING_REDIRECT_URI: ${VELOQUID_ENABLE_BANKING_REDIRECT_URI:-}
+      VELOQUID_ENABLE_BANKING_ASPSP: ${VELOQUID_ENABLE_BANKING_ASPSP:-}
+      VELOQUID_ENABLE_BANKING_AUTHORIZATION_HOSTS: ${VELOQUID_ENABLE_BANKING_AUTHORIZATION_HOSTS:-}
+      VELOQUID_BANKING_WORKER_KEY: ${VELOQUID_BANKING_WORKER_KEY:-}
+      VELOQUID_BANKING_WORKER_OWNERS: ${VELOQUID_BANKING_WORKER_OWNERS:-}
+  bank-worker:
+    profiles: [banking]
+    image: veloquid-app
+    entrypoint: [node, scripts/bank-worker.mjs]
+    environment:
+      VELOQUID_BANKING_ENABLED: ${VELOQUID_BANKING_ENABLED:-false}
+      VELOQUID_BANKING_WORKER_KEY: ${VELOQUID_BANKING_WORKER_KEY:-}
+    networks: [private]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 32
+    mem_limit: 128m
+    depends_on:
+      app: {condition: service_healthy}

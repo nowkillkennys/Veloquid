@@ -4,6 +4,7 @@
   let status = null, unavailable = false;
   const gated = new Set(["bankpermissions", "bankhandoff", "bankreturn", "bankdiscovery", "bankmatching"]);
   function setup() {
+    if (status?.providers.some(p => p.enabled)) return window.veloquidBankProviderChoices?.() || "<p>Loading bank setup…</p>";
     const providers = status?.providers || [
       { name: "Plaid" }, { name: "Enable Banking" },
     ];
@@ -64,9 +65,11 @@
       if (workspace.owner !== owner || owner !== bootstrap.user.id) return;
       // Fail closed even if a future/invalid response claims activation.
       if (!Array.isArray(data.providers) || data.providers.length !== 2 ||
-          data.providers.some(p => p.enabled !== false) || !Array.isArray(data.institutions))
+          data.providers.some(p => typeof p.enabled !== "boolean") || !Array.isArray(data.institutions))
         throw new Error("Unexpected provider status");
       status = data;
+      window.veloquidBankingStatus = data;
+      if (window.veloquidBankConnectionsMount) await window.veloquidBankConnectionsMount();
     } catch {
       if (workspace.owner !== owner) return;
       unavailable = true;

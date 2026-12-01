@@ -1,80 +1,65 @@
-# Provider setup: Enable Banking and optional Gemini
+# Plaid and Enable Banking preparation
 
-Status checked 2026-12-01. Stripe Financial Connections is not a UK bank-feed substitute; Enable Banking UK coverage is not confirmed and its current published list is EEA-only. TrueLayer Data API v3 is a UK-supported candidate to evaluate before any provider registration. https://docs.truelayer.com/docs/enable-your-users-to-connect-their-bank-account
+Updated 2026-12-01. Target institutions: Monzo UK, Barclays UK, Revolut UK, Capital One UK and Aqua/NewDay. Barclays and Barclaycard are distinct; the user specified Barclays. No live connection, provider API request, paid activation or AI upload has been performed.
 
- The user has an Enable Banking account but has not registered an API application. No bank feed or external AI request has been activated. Local PDF/CSV processing works without either provider.
+## Current state
 
-## Enable Banking — UK coverage hold
+The full chosen UI now has provider setup and connection management flows. Source includes bounded REST adapters, Hosted Link/redirect completion, encrypted one-use attempts and connection records, explicit account matching, transaction reconciliation, reviewed balance application, consent status, durable sync/revocation jobs and an optional internal dispatcher. This is **prepared, unverified integration code**, not functioning live bank connectivity.
 
-Do not register or activate this for Veloquid’s UK feeds yet. Enable Banking’s current official knowledge base lists EEA coverage and omits the UK: https://enablebanking.com/knowledge-base. The earlier recommendation was premature. The prepared certificate is unused; no application was registered and no bank data was connected. The steps below are retained only as sandbox reference, not a recommendation for UK accounts.
+`BANKING_RELEASE_READY` in `lib/server/banking/configuration.ts` remains false. Credentials alone cannot activate it. `/api/banking/status` reports disabled; all command/management/worker paths reject before querying new tables or contacting providers. The public callback remains fail-closed while disabled. Migrations011 and012 are unapplied. Existing demo/manual/statement data is unchanged.
 
-Use read-only Account Information Services. Do not implement payment initiation.
+Adapters use documented HTTPS REST operations and Node's standard cryptography APIs, with no new npm dependencies or copied sample servers. SDK/examples informed the design; the Plaid SDK itself is not installed. See plaid-adapter-notes.md and enable-adapter-notes.md for primary references and normalization limits. No claim of runtime correctness, certification or bank-grade security follows from a successful build/source review.
 
-The prepared sandbox signing certificate is `/Users/daniel/veloquid/.local/enable-banking/public.crt`. Upload only the public certificate to Enable Banking's application registration form. Its private key stays in the same private directory and must never be inspected, pasted into chat, uploaded or committed. `node scripts/prepare-enable-banking.mjs` retains existing key material.
+## Coverage and access still require replies
 
-Registration details:
+The user has an Enable Banking login but no registered API application. Enquiries have been sent by the user to both companies; no terms or offers have been accepted here.
 
-- Name: Veloquid Sandbox
-- Environment: SANDBOX (a separate production registration is needed later)
-- Certificate: the public.crt file above
-- Proposed local callback: `http://127.0.0.1:13032/api/banking/callback` (must be accepted and whitelisted by the provider; use a registered HTTPS development URL if required)
-
-The callback currently fails closed and does not accept/store OAuth codes. Once the app is registered, the application ID and private-key configuration are needed to complete and verify owner-bound consent, session storage and import/reconciliation. Do not treat registration alone as a functioning live bank link. No credentials are collected in Veloquid's bank preview screens.
-
-Before real bank data: resume the approved verification process, configure secure deployment/callbacks, complete user consent and review retention/security. Registering and linking real accounts remains a user action.
-
-Official setup and API reference:
-- https://enablebanking.com/docs/api/quick-start/
-- https://enablebanking.com/docs/api/reference/
-- https://enablebanking.com/docs/api/linked-accounts/
-
-## Why Stripe is not the substitute here
-
-Stripe Financial Connections currently covers US and Canadian bank accounts. UK businesses can be eligible to use that product, but that does not make UK bank accounts supported. Stripe Pay by Bank supports UK payments; it is not an equivalent ongoing UK balance/transaction feed.
-
-- https://docs.stripe.com/financial-connections
-- https://docs.stripe.com/payments/pay-by-bank
-
-## Gemini: free-only preference means disabled for now
-
-The user's preference is Gemini only if free and suitable for private financial data. Google's current terms specify Paid Services for API clients made available to UK users, and define API Paid Service access through an active billing-linked Cloud project. UK data-use protections also apply to unpaid quota, but do not remove the separate service-eligibility requirement or establish zero retention. Paid-service terms say prompts/responses are not used for product improvement, while allowing limited safety/abuse retention.
-
-Do not activate billing, send financial information, copy an old API key into the new app or silently fall back to a paid model. A future integration needs an approved project/cost setup, clear Google/Gemini labelling, server-only credentials, bounded requests and explicit review of the exact redacted data being sent. Keep AI outputs as reviewable drafts; they must not execute ledger commands.
-
-No API key is needed for the current local PDF extraction/parser. It has no AI upload path.
-
-Official terms and billing:
-- https://aistudio.google.com/docs/terms
-- https://aistudio.google.com/docs/billing
-
-## Requested institutions and coverage evidence
-
-User requested Monzo, Barclays, Revolut, Capital One UK and Aqua (2026-12-01). Barclays current accounts and Barclaycard must be treated as separate institutions; the user has not specified Barclaycard.
-
-Plaid's official European coverage CSV, generated 2026-11-13 and checked 2026-12-01, marks GB personal data access for Monzo (`ins_117243`), Barclays personal (`ins_59`), Revolut (`ins_63`) and Capital One (`ins_126345`). No GB Aqua/NewDay row was found. This is published institution-level coverage, not a verified connection or guarantee of specific account/product support. Production eligibility, scopes, access and pricing remain unconfirmed. Do not activate or silently select a provider.
+Plaid's official European CSV (generated 2026-11-13, checked 2026-12-01) lists GB personal data access for Monzo, Barclays, Revolut and Capital One. No GB Aqua/NewDay row was found. These are institution-level listings, not proof of specific account access, production entitlement, cost or reliability.
 
 - https://plaid.com/docs/institutions/europe/
 - https://plaid.com/documents/eu_institution_coverage.csv
 
-Aqua's own FAQ confirms authorised TPPs may read recent transactions and outstanding balance after Online Account Manager registration. This does not establish a particular aggregator's coverage. Capital One UK also publishes an AISP interface. Neither should be marked inherently unsupported merely because an aggregator omits it.
+Aqua's own FAQ confirms authorised TPPs can read recent transactions and outstanding balance. Capital One UK publishes an AISP interface. Neither establishes a specific aggregator's coverage.
 
 - https://www.aquacard.co.uk/faqs/your-online-account
 - https://developer.capitalone.co.uk/docs/index.html
 
-TrueLayer's current supported-provider details require Console access or its providers API; exact coverage for these five remains unverified. Do not substitute payment-provider coverage for Data/AIS coverage. Manual accounts and reviewed statement/CSV import remain the fallback.
+Enable Banking's current official coverage lists 30 EEA countries and omits the UK, despite a third-party guide listing UK access. Keep UK use on hold until they clarify the discrepancy. The previously prepared `.local/enable-banking/public.crt` is unused; do not register an application based on a presumed UK entitlement. Private signing material must never be inspected, printed, pasted, committed or served.
 
-- https://docs.truelayer.com/docs/supported-providers-table
+- https://enablebanking.com/knowledge-base
+- https://enablebanking.com/docs/api/quick-start/
+- https://enablebanking.com/docs/api/reference/
 
-## Disabled bank-provider foundation (2026-12-01)
+Stripe Financial Connections covers US/Canadian accounts; UK business eligibility does not imply UK bank coverage. Pay by Bank is a payment product, not the requested transaction feed. TrueLayer remains a separate UK-supported candidate; its precise bank list/access/cost is unverified here and no third adapter is selected.
 
-Shared Plaid/Enable Banking adapter contracts and authenticated, owner-checked `/api/banking/status` are prepared. The production UI bridge reports both providers disabled and all five target institutions (Monzo UK, Barclays UK, Revolut UK, Capital One UK, Aqua/NewDay) as coverage unconfirmed. Existing published-coverage evidence is not production approval. Legacy provider-success simulations cannot save accounts through the bank-feed flow; manual entry and statement imports remain available.
+- https://docs.stripe.com/financial-connections
+- https://docs.stripe.com/payments/pay-by-bank
+- https://docs.truelayer.com/docs/enable-your-users-to-connect-their-bank-account
 
-No provider SDK/client, external request, accepting OAuth callback, encrypted connection records, durable jobs or live transaction synchronisation is implemented in this phase. Existing callback still fails closed. Next phase needs provider transports and encrypted authorisation/connection lifecycle storage; mapping/reconciliation and durable syncing follow. No credentials or paid services were activated.
+## Prepared behaviour and conservative boundaries
 
-## Encrypted bank lifecycle storage (2026-12-01)
+- Plaid uses Hosted Link. Completion is bound to the encrypted server Link token through `/link/token/get` before exchanging a public token. An absent or ambiguous result fails closed. Hosted Link availability, completion/OAuth redirects and sandbox/production entitlement require verification with the actual application.
+- Enable Banking uses RS256 application signing and one-use bank code exchange. Redirect destinations require an explicit exact HTTPS host allowlist. One-hour consent is currently requested conservatively; confirm supported duration and configure a reviewed bank-specific policy before expecting unattended daily access. Application registration determines environment; credentials cannot be shared between registrations.
+- Exchange phases are claimed before network calls. Uncertain exchange outcomes are not automatically retried. A returned secret is persisted before account discovery; if local completion fails, revocation is attempted. A crash between remote exchange and local persistence may still require provider-side consent review. Do not advertise exactly-once remote execution.
+- Mapping uses opaque owner/connection-scoped choice IDs, never browser-submitted external account IDs. Only one active feed may map to a local account. New local accounts use the existing manual-account flow, then explicit matching. Unknown types/currencies are not assigned speculative balances. Reconnection currently means reviewing/disconnecting the old feed and starting a new authorisation; source reuse/duplicate history needs explicit review rather than automatic merging.
+- Posted transactions import as history (`affectsBalance:false`). Pending entries stay out of posted reports. Corrections preserve user notes/tags/name overrides, deletions retain encrypted archived data, and conflicting identifiers/manual duplicates fail for review. Source IDs, cursors and records remain encrypted. No amounts are rounded or converted across currencies. Conflicting repeated Enable Banking entry references are rejected, never silently merged.
+- Retrieved balances can be cached. The displayed observation time is when data was retrieved, not necessarily when the bank refreshed it. Applying a current balance is explicit, versioned and anchored; the same retrieved observation cannot be applied twice. Available credit/unknown account types never replace recorded balances. There is no automatic balance overwrite.
+- Completed batches and cursors commit together under account→planning→bank locks. No network request holds these locks. Generation and lease checks fence stale workers. At most1,000 ledger/source records,100 accounts,50 connections and100 retained attempts are allowed; capacity produces a review error with no truncation or silent cleanup. Retention/storage expansion requires separate work before larger histories.
+- Revocation first blocks local sync. Uncertain provider revocation stays visible for review; no false disconnected success. History is retained. Accounts with active feeds cannot be deleted while release mode is enabled.
+- Queued jobs survive reload/restart. UI can process queued work. The optional internal dispatcher handles one due job per call with a fixed server owner allowlist and constant-time shared-key check; default polling is daily after success, with bounded transient backoff. The worker is not started. Ingress blocks its endpoint. Release/config gates still apply. A Plaid webhook verifier is prepared but no public webhook receiver, routing, registration or deduplication store is enabled; polling is the prepared delivery path.
 
-Source now includes validated ten-minute authorisation attempts, owner/resource/version-bound AES-256-GCM connection records, one-time state verification and version/generation-checked lifecycle transitions. Public connection views explicitly omit tokens, session IDs, state and external identifiers. A separate owner advisory-lock namespace serialises capacity checks and local attempt completion; completion must run inside the authenticated `forOwner` transaction. Limits are 100 retained attempts and 50 retained connections per owner, with no automatic record deletion.
+## Before enabling anything
 
-Migration `011-bank-connections.sql` is **unapplied**. No new records, provider codes, tokens or live connections were created. No route invokes the repository; callback still rejects authorisation codes and provider status remains disabled. Lifecycle saves currently accept only validated transitions and reject metadata/secret replacements; verified reconnect/consent/sync operations require a subsequent service. Local attempt completion does not solve uncertainty from a remote token exchange. Remote revocation must be confirmed by that future service before it records disconnected.
+1. Obtain provider confirmation on personal-use eligibility, UK coverage for each account/card, product access, limits and cost. Do not assume free sandbox means free production.
+2. Resume the paused verification. Exercise owner isolation, callback replay/logout, uncertain exchange cleanup, pagination, entry-reference ambiguity, pending replacement, manual duplicates, capacity, signs, mapping, generation races, lease expiry, consent and revocation. Rehearse encrypted backup recovery and complete deployment/security review.
+3. Take an encrypted backup, inspect/apply migrations011 and012 to the isolated Veloquid database through the normal admin workflow and verify RLS/role grants. None has been applied yet; do not reset the volume.
+4. Register separate provider sandbox/production applications, approved HTTPS callback URLs and the exact bank/provider redirect hosts. Supply credentials privately via deployment configuration, never chat or tracked files. `createAttempt` uses exact server redirect configuration only. The standard app has no external network access; banking needs the reviewed opt-in network override.
+5. Review `compose.banking.example.yml` rather than applying it automatically. Copy/configure privately, with matching environment flags on app/worker, a separately generated32-byte worker key and an explicit allowlist of authenticated owner UUIDs. Do not use the worker key as an encryption/signing/API key. The prepared Enable Banking key is passed server-side only; a production secret manager or restricted mount is preferable to ad hoc copying.
+6. After those checks, review opening the source release latch and per-provider `ACCESS_CONFIRMED`, `BANKING_VERIFIED`, `BANKING_ENABLED` configuration. Do not change the latch just to demonstrate the UI. No activation command was run here.
 
-`createAttempt` reads only an exact trusted server redirect configuration (`VELOQUID_PLAID_REDIRECT_URI` or `VELOQUID_ENABLE_BANKING_REDIRECT_URI`); neither is configured here. No API client, key migration, external network call or paid activation was added. Before eventual schema application, take an encrypted backup and resume role/ownership/rollback verification. Do not deploy this as functioning bank connectivity.
+## Gemini remains disabled
+
+The preference is Gemini only if free and suitable for private financial data. Google's current terms require Paid Services for UK-facing API clients. UK unpaid-quota data-use protections do not remove that eligibility requirement or guarantee zero retention. Paid-service terms exclude product-improvement use but allow limited safety/abuse retention. No old API key was copied, billing activated or statement sent. Local PDF/CSV processing needs no AI service.
+
+- https://aistudio.google.com/docs/terms
+- https://aistudio.google.com/docs/billing

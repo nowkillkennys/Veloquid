@@ -81,5 +81,5 @@ for (const file of ["connected-commands.js", "ledger-bridge.js"])
 for (const file of ["preferences-bridge.js", "analytics-bridge.js"])
   writeFileSync("public/ui/" + file, readFileSync("ui/" + file, "utf8"));
 
-for (const file of ["account-controls.js", "statements-bridge.js", "banking-bridge.js"])
+for (const file of ["account-controls.js", "statements-bridge.js", "banking-bridge.js", "bank-connections.js"])
   writeFileSync("public/ui/" + file, readFileSync("ui/" + file, "utf8"));

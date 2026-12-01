@@ -180,6 +180,7 @@ export async function accountCommand(
           "Account changed. Reload before making this change.",
         );
       if (action === "account.remove") {
+        await (await import("./banking/service")).assertAccountUnlinked(c, owner, id);
         await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
           "planning:" + owner,
         ]);
