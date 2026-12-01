@@ -58,7 +58,9 @@
     const workspace = window.veloquidWorkspace;
     const owner = workspace.owner;
     try {
-      const data = await workspace.request("/api/banking/status");
+      const data = await workspace.request("/api/banking/status", {
+        signal: AbortSignal.timeout(8000),
+      });
       if (workspace.owner !== owner || owner !== bootstrap.user.id) return;
       // Fail closed even if a future/invalid response claims activation.
       if (!Array.isArray(data.providers) || data.providers.length !== 2 ||
