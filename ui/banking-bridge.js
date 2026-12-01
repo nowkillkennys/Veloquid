@@ -1,0 +1,71 @@
+"use strict";
+// Prepared provider UI only: no consent, credentials or provider requests.
+(() => {
+  let status = null, unavailable = false;
+  const gated = new Set(["bankpermissions", "bankhandoff", "bankreturn", "bankdiscovery", "bankmatching"]);
+  function setup() {
+    const providers = status?.providers || [
+      { name: "Plaid" }, { name: "Enable Banking" },
+    ];
+    return `<div class="flow-progress"><span>Add accounts</span><span>Bank connection setup</span></div><div class="detail-content"><h2>${esc(selectedBank.name || "Bank connection")}</h2><p>Read-only access will retrieve selected account balances and transactions. No bank credentials are collected here.</p>${unavailable ? '<p role="alert">Bank connection setup is unavailable. You can still add a manual account or import a statement.</p>' : ''}${providers.map(p => `<div class="review-account"><strong>${esc(p.name)}</strong><span>Awaiting provider confirmation — not connected</span></div>`).join("")}<p>Access, pricing and institution coverage are awaiting confirmation. No authorisation has started and no account has been connected.</p><h3>Initial institutions</h3><p>${(status?.institutions || [{name:"Monzo UK"},{name:"Barclays UK"},{name:"Revolut UK"},{name:"Capital One UK"},{name:"Aqua / NewDay"}]).map(i => esc(i.name) + " — coverage unconfirmed").join("<br>")}</p><button class="source-action" data-flow-method="manual">Add manually</button><button class="quiet" data-flow-method="statement">Import a statement</button><a class="quiet" href="#connectionmethod">Back to account methods</a></div>`;
+  }
+  for (const route of gated) featurePages[route] = setup;
+  const originalReview = featurePages.bankreview;
+  featurePages.bankreview = () => flowMethod === "manual" ? originalReview() : setup();
+  // Guard the callable save hook as well as DOM events; simulation cannot persist.
+  const saveFlow = window.veloquidSaveFlow;
+  window.veloquidSaveFlow = () => {
+    if (flowMethod !== "manual") {
+      flowGo("bankhandoff");
+      return Promise.resolve();
+    }
+    return saveFlow();
+  };
+  window.addEventListener("click", event => {
+    const target = event.target instanceof Element ? event.target.closest("button,a") : null;
+    if (!target) return;
+    if (target.hasAttribute("data-flow-outcome") ||
+        target.hasAttribute("data-statement-preview") ||
+        (target.hasAttribute("data-flow-confirm") && flowMethod !== "manual")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      flowGo("bankhandoff");
+    }
+  }, true);
+  window.addEventListener("submit", event => {
+    if (["flow-discovery-form", "flow-matching-form"].includes(event.target.id)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      flowGo("bankhandoff");
+    }
+  }, true);
+  const beforeRender = render;
+  render = function () {
+    beforeRender();
+    if (page === "connectionmethod") {
+      const open = document.querySelector('[data-flow-method="openbanking"] small');
+      if (open) open.textContent = "Plaid / Enable Banking — awaiting setup";
+    }
+  };
+  const mount = window.veloquidUiMount;
+  window.veloquidUiMount = async bootstrap => {
+    status = null;
+    unavailable = false;
+    await mount(bootstrap);
+    const workspace = window.veloquidWorkspace;
+    const owner = workspace.owner;
+    try {
+      const data = await workspace.request("/api/banking/status");
+      if (workspace.owner !== owner || owner !== bootstrap.user.id) return;
+      // Fail closed even if a future/invalid response claims activation.
+      if (!Array.isArray(data.providers) || data.providers.length !== 2 ||
+          data.providers.some(p => p.enabled !== false) || !Array.isArray(data.institutions))
+        throw new Error("Unexpected provider status");
+      status = data;
+    } catch {
+      if (workspace.owner !== owner) return;
+      unavailable = true;
+    }
+    if (workspace.owner === owner && document.querySelector(".complete-ui")) render();
+  };
+})();
