@@ -14,7 +14,9 @@ Custom tags support saved names, colours, approved icons and optional parents (u
 
 Budget create/edit/delete and the preset flow save up to 20 targets, their tracked tag IDs, and period preferences. Amounts use exact server-side pennies. Renaming tags retains budget associations; deleting a tag detaches it from saved budgets transactionally. A budget left without tags is flagged for editing. Resetting demo examples keeps saved budgets. Spending totals remain tied to the selected demo transaction month; changing period settings does not yet recalculate historical periods.
 
-Other screens work with labelled, in-memory demo fixtures and reset on reload. Account transactions and planner records are not yet persistent; saved budget definitions currently calculate spending from the demo transaction fixtures. Provider hand-off, discovery and statement screens are previews only; they do not contact services or import documents. All current data is demo data.
+Planner predictions, recurring series, paid markers and account selections are saved in encrypted owner-scoped records. Series dates are generated on the server, including weekly day selection and month-end clamping. Scope controls update/delete one occurrence, following occurrences or the whole series. Removing an account keeps its predictions unassigned for later editing. Paid markers only annotate the planner: no payments, ledger entries or balance changes are made. The existing chart/date strip remains illustrative, and totals cover all selected unpaid occurrences.
+
+Other screens work with labelled, in-memory demo fixtures and reset on reload. Account transactions are not yet persistent; saved budget definitions currently calculate spending from the demo transaction fixtures. Provider hand-off, discovery and statement screens are previews only; they do not contact services or import documents. All current data is demo data.
 
 ## Local setup
 
@@ -43,7 +45,7 @@ This uses a new `veloquid` Compose project and database volume. It does not shar
 
 Sensitive account and profile payloads use AES-256-GCM, fresh 96-bit nonces and owner/resource/version authenticated context. Keys stay outside Git and the database in the private local environment. Passwords use Argon2id; session tokens are random and only their hashes are stored. Finance tables use forced owner RLS. Session user IDs determine ownership; the browser owner context is only a stale-session check. Same-origin bounded JSON writes, rate limits and least-privilege roles are enforced.
 
-Only pending account/profile/tag/budget command UUIDs, not credentials or account data, is retained in browser session storage for save recovery. Repeated requests with the same key replay the receipt; changing a committed request's details is rejected. Unknown outcomes retain the key and instruct the user to retry the original details.
+Only pending account/profile/tag/budget/planner command UUIDs, not credentials or account data, is retained in browser session storage for save recovery. Repeated requests with the same key replay the receipt; changing a committed request's details is rejected. Unknown outcomes retain the key and instruct the user to retry the original details.
 
 No bank-grade certification is claimed. Database-volume/disk encryption, encrypted backups/recovery, production TLS/key management/rotation, MFA/passkeys, full accessibility/device checks and independent security review remain release gates. The localhost demo uses HTTP only with an explicit loopback-only exception. The application encryption layer does not prove the Docker volume itself is encrypted.
 

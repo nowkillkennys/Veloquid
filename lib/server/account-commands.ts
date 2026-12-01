@@ -6,6 +6,7 @@ import {
   type AccountDetails,
 } from "@/lib/domain/accounts";
 import { forOwner } from "./db";
+import { detachPlannerAccount } from "./planner-storage";
 import { seal, fingerprint } from "./encryption";
 import { HttpError, uuid, onlyFields } from "./http";
 function checkedAccount(value: unknown) {
@@ -150,12 +151,13 @@ export async function accountCommand(
           409,
           "Account changed. Reload before making this change.",
         );
-      if (action === "account.remove")
+      if (action === "account.remove") {
+        await detachPlannerAccount(c, owner, id);
         await c.query("DELETE FROM accounts WHERE user_id=$1 AND id=$2", [
           owner,
           id,
         ]);
-      else {
+      } else {
         const { kind, details } = rows[0],
           next = version + 1,
           payload = seal(

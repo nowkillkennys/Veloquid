@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { PoolClient } from "pg";
 import {
   accountKinds,
   isDebt,
@@ -13,27 +14,31 @@ import { HttpError, uuid } from "./http";
 const context = (owner: string, id: string, kind: string, version: number) =>
   `veloquid:accounts:v1:${owner}:${id}:${kind}:${version}`;
 export async function readAccounts(owner: string): Promise<AccountView[]> {
-  return forOwner(owner, async (c) =>
-    (
-      await c.query(
-        "SELECT id,kind,payload,version FROM accounts WHERE user_id=$1 ORDER BY created_at,id",
-        [owner],
-      )
-    ).rows.map((row) => {
-      const details = open<AccountDetails>(
-        row.payload,
-        context(owner, row.id, row.kind, row.version),
-      );
-      const stored = BigInt(details.balanceMinor);
-      return {
-        ...details,
-        id: row.id,
-        kind: row.kind,
-        version: row.version,
-        signedMinor: (isDebt(row.kind) ? -stored : stored).toString(),
-      };
-    }),
-  );
+  return forOwner(owner, (c) => readAccountsWithin(c, owner));
+}
+export async function readAccountsWithin(
+  c: PoolClient,
+  owner: string,
+): Promise<AccountView[]> {
+  return (
+    await c.query(
+      "SELECT id,kind,payload,version FROM accounts WHERE user_id=$1 ORDER BY created_at,id",
+      [owner],
+    )
+  ).rows.map((row) => {
+    const details = open<AccountDetails>(
+      row.payload,
+      context(owner, row.id, row.kind, row.version),
+    );
+    const stored = BigInt(details.balanceMinor);
+    return {
+      ...details,
+      id: row.id,
+      kind: row.kind,
+      version: row.version,
+      signedMinor: (isDebt(row.kind) ? -stored : stored).toString(),
+    };
+  });
 }
 function text(value: unknown, label: string) {
   if (typeof value !== "string" || !value.trim() || value.length > 80)

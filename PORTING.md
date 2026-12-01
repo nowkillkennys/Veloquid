@@ -11,12 +11,15 @@ The full reference UI is the chosen app UI. It now mounts inside the authenticat
 | Profile and About you wizard | Encrypted saved name, optional pronoun, yearly salary and goal; optimistic versions and save recovery |
 | Custom tags | Encrypted saved definitions, colours/icons/parents and detailed-tags preference; create/edit/delete, cycle validation, optimistic versions and recovery |
 | Budgets | Encrypted saved targets, stable tag references and period preferences; create/edit/delete and preset flow; exact pennies, optimistic versions and save recovery; spending remains demo-based |
-| Transactions, reports, planner, remaining settings | Original interactive demo screens; changes remain in memory |
+| Planner | Encrypted saved occurrences/series, scope edits/deletes, paid markers and selected accounts; exact pennies, server recurrence, version checks and recovery; chart remains illustrative |
+| Transactions, reports, remaining settings | Original interactive demo screens; changes remain in memory |
 | PDF extraction/review, real financial ledger | Not integrated; old app remains separate reference |
 | AI and live services | Not connected |
 
-The UI states that accounts, profile, custom tags and budget definitions are saved and other demo changes reset on reload. Its synthetic transactions are separate examples, not transactions loaded for saved accounts. The source preview at port 13031 is a preserved snapshot; port 13032 is the authenticated app.
+The UI states that accounts, profile, custom tags, budget definitions and planner records are saved and other demo changes reset on reload. Its synthetic transactions are separate examples, not transactions loaded for saved accounts. The source preview at port 13031 is a preserved snapshot; port 13032 is the authenticated app.
 
 Do not touch the previous app/database. Tests remain paused. Compilation/build and source inspection are allowed. Before real-data release, resume approved verification, validate financial ledger semantics, secure deployment and encrypted backups/recovery, key rotation, MFA and independent security review. Application AES does not establish encrypted Docker volumes or certification.
 
 Saved budgets reference custom tags by stable UUIDs. Tag and budget commands share an owner planning lock; deleting a tag removes its saved budget references and increments the budget version in the same transaction. Persisted transaction integration must likewise use stable tag IDs. Current transaction assignments and spending figures remain in-memory demo data.
+
+Planner commands and account maintenance share the owner account lock. Deleting an account clears its planner selection and leaves linked predictions unassigned in the same transaction, incrementing the planner version. Predicted amounts are stored as exact signed pennies; paid markers do not post payments or ledger entries. Series are finite (up to 24 occurrences per creation, 240 saved occurrences), monthly dates clamp to valid month ends, and scoped date edits shift saved dates by the same day offset. The prototype chart/date strip remains illustrative; displayed totals span all selected unpaid occurrences, not a calculated chart window.

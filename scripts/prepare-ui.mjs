@@ -59,3 +59,8 @@ writeFileSync(
   "public/ui/budgets-bridge.js",
   readFileSync("ui/budgets-bridge.js", "utf8"),
 );
+
+writeFileSync(
+  "public/ui/planner-bridge.js",
+  readFileSync("ui/planner-bridge.js", "utf8"),
+);

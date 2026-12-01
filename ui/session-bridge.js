@@ -88,6 +88,7 @@
   async function refresh() {
     const data = await request("/api/accounts");
     hydrate(data.accounts);
+    if (window.veloquidPlannerRefresh) await window.veloquidPlannerRefresh();
     render();
   }
   function clearPending() {
@@ -224,7 +225,9 @@
       const account = accounts.find((a) => a.id === selectedAccountId);
       if (!account) return;
       if (
-        !confirm("Permanently remove this demo account? This cannot be undone.")
+        !confirm(
+          "Permanently remove this demo account? Linked predictions will be kept without an account. This cannot be undone.",
+        )
       )
         return;
       const result = await command({
@@ -307,7 +310,7 @@
     const note = $(".reference-note > span");
     if (note)
       note.textContent =
-        "Veloquid · Demo workspace · Saved: accounts, profile, tags and budgets · Other changes are demos";
+        "Veloquid · Demo workspace · Saved: accounts, profile, tags, budgets and planner · Transactions remain demos";
   };
   window.addEventListener("focus", () => {
     if (owner)
@@ -323,6 +326,7 @@
         toast("Unable to check sign-in. Reload before saving.");
       });
   });
+  window.veloquidAccountsHydrate = hydrate;
   window.veloquidWorkspace = {
     request,
     checkSession,
@@ -346,6 +350,7 @@
     if (window.veloquidProfileMount) await window.veloquidProfileMount();
     if (window.veloquidTagsMount) await window.veloquidTagsMount();
     if (window.veloquidBudgetsMount) await window.veloquidBudgetsMount();
+    if (window.veloquidPlannerMount) await window.veloquidPlannerMount();
     render();
     if (!$("#workspace-sign-out")) {
       const button = document.createElement("button");

@@ -16,3 +16,4 @@
 .profile-saving #profile-form button,.profile-saving #profile-wizard-form button{pointer-events:none;opacity:.5}
 .tags-saving [data-delete-tag],.tags-saving #feature-form button[type=submit]{pointer-events:none;opacity:.5}
 .budgets-saving [data-delete-budget],.budgets-saving #feature-form button[type=submit],.budgets-saving #budget-settings-form button{pointer-events:none;opacity:.5}
+.planner-saving [data-paid],.planner-saving #feature-form button[type=submit],.planner-saving #planner-settings-form button{pointer-events:none;opacity:.5}

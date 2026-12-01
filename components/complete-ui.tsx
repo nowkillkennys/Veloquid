@@ -22,6 +22,7 @@ const files = [
   "profile-bridge.js",
   "tags-bridge.js",
   "budgets-bridge.js",
+  "planner-bridge.js",
 ];
 let loading: Promise<void> | undefined;
 function loadSelectedUi() {
