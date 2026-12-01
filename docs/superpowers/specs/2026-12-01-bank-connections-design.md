@@ -1,6 +1,6 @@
 # Veloquid bank connection preparation
 
-Status: proposed design for user review. No provider activation or live-data access.
+Status: approved by user on 2026-12-01. No provider activation or live-data access.
 
 ## Outcome and scope
 
