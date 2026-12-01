@@ -94,48 +94,70 @@
       event.stopImmediatePropagation();
       const file = event.target.files?.[0];
       if (!file || busy) return;
-      if (file.size > 5 * 1024 * 1024) {
-        feedback("Use a file up to 5 MiB.");
-        return;
-      }
-      fileName = file.name;
+      const owner = window.veloquidWorkspace.owner;
+      const selectedName = file.name;
+      // Never associate a new filename with an earlier file's candidates/rows.
+      extracted = null;
+      review = [];
+      csv = "Date,Description,Amount,Notes\n";
+      fileName = selectedName;
       busy = true;
+      render();
       void (async () => {
+        let success = false, failure = "";
         try {
-          if (/\.csv$/i.test(file.name)) {
-            csv = await file.text();
-            review = parser(csv);
-            extracted = null;
+          if (file.size > 5 * 1024 * 1024) throw new Error("Use a file up to 5 MiB.");
+          let nextCsv = "Date,Description,Amount,Notes\n", nextReview = [], nextExtracted = null;
+          if (/\.csv$/i.test(selectedName)) {
+            nextCsv = await file.text();
+            nextReview = parser(nextCsv);
           } else {
             await window.veloquidWorkspace.checkSession();
-            const response = await fetch("/api/statements/extract", {
+            if (window.veloquidWorkspace.owner !== owner) return;
+            nextExtracted = await window.veloquidWorkspace.request("/api/statements/extract", {
               method: "POST",
-              headers: {
-                "Content-Type": "application/pdf",
-                "X-Veloquid-Owner": window.veloquidWorkspace.owner,
-              },
+              headers: { "Content-Type": "application/pdf" },
               body: file,
-              cache: "no-store",
+              signal: AbortSignal.timeout(20000),
             });
-            const data = await response.json();
-            if (!response.ok)
-              throw new Error(data.error || "PDF extraction failed");
-            extracted = data;
-            review = [];
           }
-          render();
-          feedback("File read locally. Review before saving.");
-        } catch (e) {
-          feedback(e.message);
+          if (window.veloquidWorkspace.owner !== owner) return;
+          // Publish filename and preview together only after the complete read succeeds.
+          csv = nextCsv;
+          review = nextReview;
+          extracted = nextExtracted;
+          fileName = selectedName;
+          success = true;
+        } catch (error) {
+          if (window.veloquidWorkspace.owner !== owner) return;
+          extracted = null;
+          review = [];
+          csv = "Date,Description,Amount,Notes\n";
+          fileName = "";
+          failure = error.message || "Unable to read this file. Choose it again to retry.";
         } finally {
           busy = false;
-          const input = $("#statement-file");
-          if (input) input.disabled = false;
+          if (window.veloquidWorkspace.owner === owner && document.querySelector(".complete-ui #main")) {
+            render();
+            feedback(success ? "File read locally. Review before saving." : failure || "File read stopped. Select the file again.");
+          }
         }
       })();
     },
     true,
   );
+  window.addEventListener("input", (event) => {
+    if (!(event.target instanceof HTMLTextAreaElement) || event.target.name !== "csv" ||
+        event.target.closest("form")?.id !== "statement-csv-form") return;
+    csv = event.target.value;
+    const hadPreview = review.length > 0;
+    review = [];
+    document.getElementById("statement-import-form")?.remove();
+    if (hadPreview) {
+      const message = document.getElementById("statement-message");
+      if (message) message.textContent = "CSV changed. Preview the edited rows again before importing.";
+    }
+  });
   window.addEventListener(
     "submit",
     (event) => {
@@ -149,15 +171,22 @@
         return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      if (busy) {
+        feedback("Wait for the selected file to finish loading before reviewing or saving.");
+        return;
+      }
       const form = event.target,
         data = new FormData(form);
       if (form.id === "statement-csv-form") {
+        csv = String(data.get("csv") || "");
+        review = [];
         try {
-          csv = String(data.get("csv") || "");
-          review = parser(csv);
+          const nextReview = parser(csv);
+          review = nextReview;
           render();
-        } catch (e) {
-          feedback(e.message);
+        } catch (error) {
+          render();
+          feedback(error.message);
         }
         return;
       }

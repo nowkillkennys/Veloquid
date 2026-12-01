@@ -60,3 +60,10 @@ Before any live data: provider entitlement/coverage/cost confirmation, private c
 - When database outcome cannot be established, no automatic remote cleanup occurs; visible authorisation history tells the owner to review saved/provider-side access. Known uncommitted outcomes are fenced uncertain before cleanup.
 - Authorisation-history DTO contains only local IDs, provider/environment, timestamps, phase and finished local connection ID; no state, codes, Link token, signing/access/session secret or external bank identifiers. Stale-owner history responses are ignored and status refresh works with an empty history.
 - Manual credit card/loan/mortgage entry preserves signed balance: negative owed and positive issuer/lender credit remain distinct. Retail/catalogue form still accepts balance owed and keeps its existing negative draft representation. Verify edited accounts and statement balances remain unchanged.
+
+## Statement preview isolation — runtime checks deferred
+
+- Load a valid PDF/CSV, then choose an invalid, unreadable or timed-out new file: old extracted candidates/rows and filename must be cleared, with no stale statement association.
+- Attempt CSV preview, statement save or history import while a new file is loading: reject until loading finishes; publish the new preview only after full successful parsing/extraction.
+- Change sign-in/logout during file read or extraction: owner-aware request handling rejects changed sessions and the old preview is not rendered. No financial/document content enters browser storage.
+- After a valid manual CSV preview, edit the CSV or submit invalid CSV: old import rows/form must disappear until the current text is successfully previewed again. Preserve the edited text/caret while typing; failed parsing must not resurrect prior rows.
