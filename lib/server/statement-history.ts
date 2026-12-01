@@ -184,6 +184,11 @@ export async function saveStatement(
     if (!existing && current.statements.length >= 1000)
       throw new HttpError(400, "Use up to 1,000 reviewed statements");
     if (input.applyCurrent) {
+      if (existing && existing.kind !== row.kind)
+        throw new HttpError(
+          409,
+          "The account type changed since this statement was reviewed. Keep it as history and review the current account balance separately.",
+        );
       if (
         current.statements.some(
           (s) => s.account === account && s.applied && s.asOf > asOf,
@@ -234,9 +239,11 @@ export async function saveStatement(
         asOf,
         balanceMinor,
         kind: row.kind,
-        limitMinor,
-        paymentMinor,
-        due,
+        // Blank fields retain the figures already reviewed in this historical
+        // record; applying it must not silently erase that earlier evidence.
+        limitMinor: limitMinor ?? existing?.limitMinor ?? null,
+        paymentMinor: paymentMinor ?? existing?.paymentMinor ?? null,
+        due: due || existing?.due || "",
         source: input.source || existing?.source || "",
         applied: input.applyCurrent,
       },

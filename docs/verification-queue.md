@@ -67,3 +67,9 @@ Before any live data: provider entitlement/coverage/cost confirmation, private c
 - Attempt CSV preview, statement save or history import while a new file is loading: reject until loading finishes; publish the new preview only after full successful parsing/extraction.
 - Change sign-in/logout during file read or extraction: owner-aware request handling rejects changed sessions and the old preview is not rendered. No financial/document content enters browser storage.
 - After a valid manual CSV preview, edit the CSV or submit invalid CSV: old import rows/form must disappear until the current text is successfully previewed again. Preserve the edited text/caret while typing; failed parsing must not resurrect prior rows.
+
+## Statement-history upgrades — runtime checks deferred
+
+- Save history with reviewed limit/minimum payment/due date, then apply its matching closing balance with blank optional fields: preserve existing reviewed-history metadata and keep current account metadata unchanged unless explicitly supplied.
+- Explicit zero limit/payment replaces a previous value; nonblank supplied metadata updates history as reviewed.
+- Change the account kind after saving history, then request application of that old statement: reject rather than reinterpret its closing balance using a different asset/debt sign convention. No account/history/receipt mutation on rejection.
