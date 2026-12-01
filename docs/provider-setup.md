@@ -63,3 +63,7 @@ The preference is Gemini only if free and suitable for private financial data. G
 
 - https://aistudio.google.com/docs/terms
 - https://aistudio.google.com/docs/billing
+
+## Follow-up audit
+
+Completion-error recovery first reloads durable attempt/connection state under the owner lock. A saved completion is returned without remote revocation; an unresolved database outcome is review-only. Only a known uncommitted outcome is fenced uncertain before best-effort remote cleanup. The management screen includes owner-scoped authorisation history with redacted phases and provider-side review guidance; it never reuses an interrupted code automatically. These paths have source/build review only; commit-acknowledgement failure injection and runtime journeys remain paused.

@@ -1,7 +1,7 @@
 "use strict";
 // Full management flow, inert until the authenticated status endpoint enables it.
 (() => {
-  let rows=[], detail=null, busy=false, message="";
+  let rows=[], attempts=[], detail=null, busy=false, message="";
   const enabled=()=>window.veloquidBankingStatus?.providers.some(p=>p.enabled)===true;
   const cmd=body=>window.veloquidWorkspace.request("/api/banking/commands",{method:"POST",body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
   const statusText=s=>({awaiting_mapping:"Choose and match accounts",connected:"Connected",reconnect_required:"Reconnect required",disconnect_pending:"Disconnect pending",disconnected:"Disconnected"})[s]||"Needs review";
@@ -11,6 +11,7 @@
     const result=await window.veloquidWorkspace.request("/api/banking/connections",{signal:AbortSignal.timeout(8000)});
     if(window.veloquidWorkspace.owner!==owner) return;
     rows=result.connections;
+    attempts=result.attempts||[];
     if(id) {
       const result=await window.veloquidWorkspace.request("/api/banking/connections?id="+encodeURIComponent(id),{signal:AbortSignal.timeout(8000)});
       if(window.veloquidWorkspace.owner!==owner) return;detail=result;
@@ -26,7 +27,8 @@
   names.bankconnections=featureTitles.bankconnections=extraTitles.bankconnections="Bank connections";
   featurePages.bankconnections=()=>{
     if(!enabled())return `<div class="detail-content"><h2>Bank connections await setup</h2><p>Plaid and Enable Banking remain disabled while access, coverage and verification are pending.</p><a class="source-action" href="#bankstart">Add an account manually or import a statement</a></div>`;
-    let html=`<div class="detail-content"><h2>Your bank connections</h2><p>Disconnecting stops imports and requests revocation. Saved history is retained.</p>${busy?'<p role="status">Working…</p>':""}${message?`<p role="alert">${esc(message)}</p>`:""}${rows.map(r=>`<button class="detail-line" data-bank-detail="${esc(r.id)}"><span>${esc(r.institutionLabel)}<small>${esc(statusText(r.state))}</small></span><b>›</b></button>`).join("")||"<p>No bank connections yet.</p>"}<a href="#bankhandoff" class="source-action">Add a connection</a></div>`;
+    let html=`<div class="detail-content"><h2>Your bank connections</h2><button class="quiet" data-bank-refresh>Refresh connection status</button><p>Disconnecting stops imports and requests revocation. Saved history is retained.</p>${busy?'<p role="status">Working…</p>':""}${message?`<p role="alert">${esc(message)}</p>`:""}${rows.map(r=>`<button class="detail-line" data-bank-detail="${esc(r.id)}"><span>${esc(r.institutionLabel)}<small>${esc(statusText(r.state))}</small></span><b>›</b></button>`).join("")||"<p>No bank connections yet.</p>"}<a href="#bankhandoff" class="source-action">Add a connection</a></div>`;
+    if(attempts.length)html+=`<section class="detail-content"><h3>Authorisation history</h3>${attempts.map(a=>`<div class="review-account"><strong>${esc(a.provider)} · ${esc(a.environment)}</strong><span>${esc(a.createdAt)}</span><p>${a.phase==="finished"?"Authorisation was saved. Review the connection below.":a.phase==="uncertain"||a.phase==="exchanging"?"Authorisation was interrupted or its outcome is uncertain. Review saved connections and the provider’s access/consent settings before starting again. Veloquid will not reuse the code automatically.":a.expired?"This attempt expired without confirmed completion. Check provider-side access if you approved consent.":"Authorisation has not completed. Finish the original bank page or let this attempt expire before starting another."}</p>${a.connectionId?`<button class="quiet" data-bank-detail="${esc(a.connectionId)}">Review saved connection</button>`:""}</div>`).join("")}<button class="quiet" data-bank-refresh>Refresh connection status</button></section>`;
     if(!detail)return html;
     const d=detail,c=d.connection;
     html+=`<div class="detail-content"><h3>${esc(c.institutionLabel)}</h3><p>${esc(statusText(c.state))} · ${esc(c.environment)}</p><p>Last successful sync: ${esc(c.lastSuccessfulSyncAt||"Never")}</p><p>Consent expires: ${esc(c.consentExpiresAt||"Not supplied — do not assume indefinite access")}</p>${d.job?`<p role="status">${esc(d.job.kind)}: ${esc(d.job.state)} ${esc(d.job.error||"")}</p>`:""}`;
@@ -38,7 +40,7 @@
   };
   window.addEventListener("click",event=>{
     const t=event.target instanceof Element?event.target.closest("button"):null;if(!t)return;
-    const key=["bankStart","bankDetail","bankDiscover","bankSync","bankDisconnect","bankWork","bankBalance"].find(k=>t.dataset[k]!==undefined);if(!key)return;
+    const key=["bankStart","bankDetail","bankDiscover","bankSync","bankDisconnect","bankWork","bankBalance","bankRefresh"].find(k=>t.dataset[k]!==undefined);if(!key)return;
     event.preventDefault();event.stopImmediatePropagation();
     if(!enabled()){toast("Bank connection is not enabled.");return;}
     void working(async()=>{
@@ -51,6 +53,7 @@
         if(url.protocol!=="https:")throw new Error("Invalid authorisation destination.");
         location.assign(url.href);return;
       }
+      if(key==="bankRefresh"){await refresh(detail?.connection.id);return;}
       if(key==="bankDetail"){await refresh(id);return;}
       if(key==="bankDiscover"){await cmd({action:"discover",id});await refresh(id);return;}
       if(key==="bankBalance") {
@@ -81,5 +84,5 @@
   render=function(){beforeRender();if(page==="bankstart"){
     const link=document.createElement("a");link.className="quiet";link.href="#bankconnections";link.textContent="Manage bank connections";$("#main").appendChild(link);
   }};
-  window.veloquidBankConnectionsMount=async()=>{rows=[];detail=null;if(enabled())await refresh();};
+  window.veloquidBankConnectionsMount=async()=>{rows=[];attempts=[];detail=null;if(enabled())await refresh();};
 })();

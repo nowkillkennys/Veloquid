@@ -53,3 +53,10 @@ Docker Node22 compilation/build and source review are allowed evidence; these do
 - Webhook verification helper: malformed JWT/header/algorithm/key/expiry/timestamp, exact unmodified body hash, valid/wrong signature. No public webhook routing or subscription is configured; do not claim delivery based on helper code.
 
 Before any live data: provider entitlement/coverage/cost confirmation, private credentials, registered HTTPS redirects, encrypted backup/recovery, migrations011/012 and RLS grants, network/deployment review and resumed verification are required. Build/source review only have been performed.
+
+## Follow-up source audit — runtime checks still paused
+
+- Remote exchange followed by a server-committed transaction with a lost COMMIT acknowledgement: reload the durable finished attempt and matching connection; return saved local ID without provider revocation.
+- When database outcome cannot be established, no automatic remote cleanup occurs; visible authorisation history tells the owner to review saved/provider-side access. Known uncommitted outcomes are fenced uncertain before cleanup.
+- Authorisation-history DTO contains only local IDs, provider/environment, timestamps, phase and finished local connection ID; no state, codes, Link token, signing/access/session secret or external bank identifiers. Stale-owner history responses are ignored and status refresh works with an empty history.
+- Manual credit card/loan/mortgage entry preserves signed balance: negative owed and positive issuer/lender credit remain distinct. Retail/catalogue form still accepts balance owed and keeps its existing negative draft representation. Verify edited accounts and statement balances remain unchanged.

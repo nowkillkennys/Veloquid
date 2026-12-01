@@ -86,13 +86,36 @@ export async function finishConnection(owner:string, attemptId:string, state:str
     });
     return {connectionId:id};
   } catch {
-    // Best-effort revoke if local commit failed after exchange. A crashed/uncertain
-    // attempt is never automatically exchanged again. Provider-side review may be needed.
-    if(secret && adapter) { try { await adapter.revoke({ownerId:owner,secret,environment:attempt.data.environment,signal:signal()}); } catch { /* No token logging; uncertain state remains visible. */ } }
-    await forOwner(owner,async c=>{
-      await bankLock(c,owner);const r=await loadRuntime(c,owner,attemptId,"attempt");
-      if(r && r.data.phase!=="finished") await storeRuntime(c,owner,attemptId,"attempt",r.version,{...r.data,phase:"uncertain"});
-    });
+    // COMMIT can succeed even when its acknowledgement is lost. Resolve durable
+    // completion under the same owner lock BEFORE compensating remotely.
+    let completed: string | null;
+    try {
+      completed = await forOwner(owner, async c => {
+        await bankLock(c,owner);
+        const runtime = await loadRuntime(c,owner,attemptId,"attempt");
+        if (!runtime) throw conflict();
+        if (runtime.data.phase === "finished") {
+          if (!runtime.data.connectionId) throw conflict();
+          const saved = await loadConnection(c,owner,runtime.data.connectionId);
+          if (!saved || saved.data.provider !== attempt.data.provider || saved.data.environment !== attempt.data.environment)
+            throw conflict();
+          return saved.data.id;
+        }
+        // This transaction established that no completion is persisted. Fence the
+        // attempt before attempting cleanup; future callbacks cannot re-exchange it.
+        await storeRuntime(c,owner,attemptId,"attempt",runtime.version,{...runtime.data,phase:"uncertain"});
+        return null;
+      });
+    } catch {
+      // Unknown database outcome is NOT evidence that the connection was unsaved.
+      // Leave provider access alone and require recovery/provider-side review.
+      throw new HttpError(409,"Unable to confirm whether authorisation was saved. Review bank connections before starting again; provider access was not automatically revoked.");
+    }
+    if (completed) return {connectionId:completed};
+    if(secret && adapter) {
+      try { await adapter.revoke({ownerId:owner,secret,environment:attempt.data.environment,signal:signal()}); }
+      catch { /* No token logging; uncertain state remains visible for review. */ }
+    }
     throw new HttpError(409,"Bank authorisation outcome needs review. Do not reuse its code; check provider-side access before starting again.");
   }
 }
@@ -284,4 +307,23 @@ export async function assertAccountUnlinked(c:Parameters<typeof bankLock>[0],own
     const r=await loadRuntime(c,owner,connection.id,"connection");
     if(r?.data.mappings.some(m=>m.accountId===accountId)) throw new HttpError(409,"Disconnect this account's bank feed before deleting it. Imported history will be retained.");
   }
+}
+
+export async function authorisationAttempts(owner:string) {
+  requireBankingRelease();
+  return forOwner(owner,async c=>{
+    const ids=(await c.query("SELECT id FROM bank_authorisation_attempts WHERE user_id=$1 ORDER BY id LIMIT 101",[owner])).rows;
+    if(ids.length>100) throw conflict();
+    const views=[];
+    for(const row of ids) {
+      const attempt=await loadAttempt(c,owner,row.id),runtime=await loadRuntime(c,owner,row.id,"attempt");
+      if(!attempt) throw conflict();
+      // Explicit safe projection: no raw state, Link tokens, codes, redirect URLs or secrets.
+      views.push({id:attempt.data.id,provider:attempt.data.provider,environment:attempt.data.environment,
+        createdAt:attempt.data.createdAt,expiresAt:attempt.data.expiresAt,
+        phase:runtime?.data.phase||"uncertain",connectionId:runtime?.data.phase==="finished"?runtime.data.connectionId:null,
+        expired:Date.parse(attempt.data.expiresAt)<=Date.now()});
+    }
+    return views.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  });
 }

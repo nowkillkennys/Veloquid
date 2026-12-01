@@ -223,7 +223,7 @@
       }
       const result = await command({
         action: "accounts.create",
-        accounts: rows.map((row) => details(row, selectedBank.name)),
+        accounts: rows.map((row) => details(row, selectedBank.name, flowMethod === "manual")),
       });
       if (!result) return;
       flowCreated = accounts.filter((a) => result.ids.includes(a.id));
@@ -324,6 +324,10 @@
       if (notice && row?.statementAsOf)
         notice.textContent +=
           " Statement closing anchor: " + row.statementAsOf + ".";
+    }
+    if (page === "bankmanual" && ["Credit card", "Loan", "Mortgage"].includes(flowType)) {
+      const label = document.querySelector('label[for="flow-account-balance"]');
+      if (label) label.textContent = "Signed balance (£), negative if you owe";
     }
     if (page === "bankcomplete") {
       const heading = $("#main .detail-content h2");
