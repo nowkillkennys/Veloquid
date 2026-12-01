@@ -9,3 +9,6 @@ artifacts/
 
 public/ui/
 lib/ui-markup.ts
+
+.superpowers/
+*.tsbuildinfo

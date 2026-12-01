@@ -64,3 +64,9 @@ Aqua's own FAQ confirms authorised TPPs may read recent transactions and outstan
 TrueLayer's current supported-provider details require Console access or its providers API; exact coverage for these five remains unverified. Do not substitute payment-provider coverage for Data/AIS coverage. Manual accounts and reviewed statement/CSV import remain the fallback.
 
 - https://docs.truelayer.com/docs/supported-providers-table
+
+## Disabled bank-provider foundation (2026-12-01)
+
+Shared Plaid/Enable Banking adapter contracts and authenticated, owner-checked `/api/banking/status` are prepared. The production UI bridge reports both providers disabled and all five target institutions (Monzo UK, Barclays UK, Revolut UK, Capital One UK, Aqua/NewDay) as coverage unconfirmed. Existing published-coverage evidence is not production approval. Legacy provider-success simulations cannot save accounts through the bank-feed flow; manual entry and statement imports remain available.
+
+No provider SDK/client, external request, accepting OAuth callback, encrypted connection records, durable jobs or live transaction synchronisation is implemented in this phase. Existing callback still fails closed. Next phase needs provider transports and encrypted authorisation/connection lifecycle storage; mapping/reconciliation and durable syncing follow. No credentials or paid services were activated.

@@ -9,7 +9,10 @@
     ];
     return `<div class="flow-progress"><span>Add accounts</span><span>Bank connection setup</span></div><div class="detail-content"><h2>${esc(selectedBank.name || "Bank connection")}</h2><p>Read-only access will retrieve selected account balances and transactions. No bank credentials are collected here.</p>${unavailable ? '<p role="alert">Bank connection setup is unavailable. You can still add a manual account or import a statement.</p>' : ''}${providers.map(p => `<div class="review-account"><strong>${esc(p.name)}</strong><span>Awaiting provider confirmation — not connected</span></div>`).join("")}<p>Access, pricing and institution coverage are awaiting confirmation. No authorisation has started and no account has been connected.</p><h3>Initial institutions</h3><p>${(status?.institutions || [{name:"Monzo UK"},{name:"Barclays UK"},{name:"Revolut UK"},{name:"Capital One UK"},{name:"Aqua / NewDay"}]).map(i => esc(i.name) + " — coverage unconfirmed").join("<br>")}</p><button class="source-action" data-flow-method="manual">Add manually</button><button class="quiet" data-flow-method="statement">Import a statement</button><a class="quiet" href="#connectionmethod">Back to account methods</a></div>`;
   }
-  for (const route of gated) featurePages[route] = setup;
+  for (const route of gated) {
+    featurePages[route] = setup;
+    names[route] = featureTitles[route] = extraTitles[route] = "Bank connection setup";
+  }
   const originalReview = featurePages.bankreview;
   featurePages.bankreview = () => flowMethod === "manual" ? originalReview() : setup();
   // Guard the callable save hook as well as DOM events; simulation cannot persist.

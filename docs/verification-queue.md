@@ -11,3 +11,14 @@ These checks have not been run. Resume only when the user asks.
 - Statements: bounded PDF worker, malformed/encrypted/scanned PDFs, temporary-file removal, no worker credentials/DB access, confidence/provenance, reviewed CSV quotations/dates/duplicates, history-only imports and explicit closing-date rebases.
 - UI: every chosen desktop/phone route, modal sequencing, keyboard/accessibility, saved preferences, empty states, import errors, stale forms and saved-vs-preview wording.
 - Backup recovery: independently verify GCM authentication and restore using both backup and data keys; corruption/wrong-key failure; production TLS, host-volume encryption, rotation/recovery and security review.
+
+## Bank-provider foundation — deferred, not executed
+
+- Missing session rejects banking status; mismatched owner returns 409 and stale-owner UI responses are ignored.
+- Configured-looking environment values cannot enable either provider.
+- Legacy outcome/confirmation buttons, direct non-manual save-hook calls and discovery/matching forms cannot create bank-feed sample accounts.
+- Manual account save and reviewed PDF/CSV routes remain usable when banking status fails.
+- All five target institutions display unconfirmed coverage; no supported badge appears.
+- Callback remains fail-closed; no codes or credentials are stored.
+
+Only compilation, syntax and source checks were performed for this slice. Runtime financial, owner-race and security journeys remain paused.
