@@ -4,19 +4,23 @@ The user resumed tests and runtime verification. Work used generated synthetic u
 
 ## Completed checks
 
-The final combined clean-environment run passed **113 automated checks**, with **0 failures and 0 skipped tests**, on Node 22.23.5. Its generated containers, volume and configuration were removed successfully.
+The final combined clean-environment run passed **157 automated checks**, with **0 failures and 0 skipped tests**, on Node 22.23.5. Its generated containers, volume and configuration were removed successfully.
 
 - 15 logic/regression checks: AES-GCM nonce/context/tamper behavior, lifecycle validation/transitions/redaction, exact money, conservative reconciliation and uncertain-COMMIT recovery. The compensation regression uses injected transaction outcomes; it is not physical network-fault injection against a live provider.
 - 35 real PostgreSQL checks: forced RLS and role grants, encrypted round trips, owner/resource/version AAD replay, optimistic writes, concurrent one-use completion, rollback and strict runtime schema validation.
 - 17 HTTP journeys: login cookies/CSRF/owner checks, account liability/credit signs, idempotency, ledger create/edit/move/delete, anchors, paired transfers, stale concurrent writes, duplicate imports, statement rebasing/history preservation/type-change rejection, tag detachment, planner leap-year monthly recurrence/scoped removal, account deletion/history retention, cross-owner boundaries, closed bank gates, synthetic text-PDF extraction/malformed rejection and all-session password revocation.
 
-Browser checks in the disposable workspace exercised desktop/phone switching, empty-state navigation, manual credit-card entry, positive credit and negative debt display, save completion, saved-account reload, valid CSV preview, edited CSV invalidation and invalid-CSV rejection. No browser console errors were observed in those checked journeys. This was representative functional checking, not an exhaustive accessibility/device/browser audit.
+Browser checks used disposable accounts only. All 56 registered routes rendered in desktop and phone modes (112 route checks), with nonempty content, no horizontal document overflow and no JavaScript page errors. Functional journeys cover all seven manual account types (including signed credit-card/loan/mortgage balances), catalogue/retail credit with payment metadata, custom tags, transactions, budgets, recurring predictions, profile edits, institution entries, local feedback drafts and reviewed CSV/statement history. Saves were checked after reload. Account, transaction and budget details were checked through reload, new tabs and Back navigation. Expected HTTP failures were deliberately triggered for stale edits, rejected PDF files and an aborted response; these are distinct from JavaScript page errors. This is functional checking in local Chromium, not an exhaustive accessibility/device/browser audit.
 
 - 8 offline adapter/webhook checks: Hosted Link result binding, signed balances and transaction amounts, full pagination/restart/limit behavior, generated RSA application JWT verification, Enable Banking continuation and identifier semantics, conservative account kinds and generated EC webhook signatures/body hashes/timestamps. Provider responses/key retrieval were synthetic; no provider was contacted.
 
-Additional suites cover 14 planner/tag/calendar database boundaries, 11 analytics and budget boundaries, 8 HTTP session/rate-limit/request-size boundaries, and 5 authenticated backup-format checks. Transfers and excluded transactions are omitted from the spending graph regardless of the route opened first.
+Additional suites cover 14 planner/tag/calendar database boundaries, 11 analytics and budget boundaries, 8 HTTP session/rate-limit/request-size boundaries, 5 authenticated backup-format checks, 16 command-recovery checks, 8 statement UI checks, 17 detail-navigation checks and 3 PDF boundary/concurrency journeys. Transfers and excluded transactions are omitted from the spending graph regardless of the route opened first.
 
 An encrypted `pg_dump` backup was authenticated, decrypted and restored into a separate disposable database. Fixture row counts and recovery outcomes for every encrypted resource matched the source; forced row-level security remained enabled. Deliberately invalid ciphertext fixtures failed authentication in both databases. The rehearsal used synthetic keys, not the saved workspace keys.
+
+The PDF boundary suite exercises both the authenticated application and isolated worker: image-only, encrypted, malformed, invalid signature, wrong media type, declared/chunked uploads above 5 MiB, 50/51-page limits, concurrent busy rejection and recovery after failures. Extraction and rejection leave accounts, ledger, statement history and command receipts unchanged. Worker isolation is checked against a live database address: positive control connects, extraction container TCP is denied; no credential/key environment or leftover extraction directories remain.
+
+UI script suites cover uncertain-save receipts, same-key retries, stale conflicts, duplicate clicks, session changes, failed refresh recovery, timed-out imports, CSV edits and account changes during pending reads. Browser request interception additionally commits a real local save and drops its response, then verifies reload recovers exactly one saved result. A second tab verifies stale account edits cannot overwrite a newer save.
 
 ## Issues found and corrected
 
@@ -25,13 +29,15 @@ An encrypted `pg_dump` backup was authenticated, decrypted and restored into a s
 
 3. The spending graph could count transfers and excluded transactions when entered through transaction routes. A regression test reproduced the inflated total; the graph now applies its own report exclusions.
 
+4. Detail pages kept selection only in JavaScript globals: account/transaction reloads lost their record, and budget reloads could choose an unrelated first budget. UUID-only URL parameters now retain selections through reload, new tabs and history navigation. Query parameters are removed on leaving the matching detail route; authorization remains server-enforced.
+
 The full queue is retained in docs/verification-queue.md. A successful build or this set of checks does not establish certification or production security readiness.
 
 ## Re-running
 
-Run `node scripts/verify.mjs` (or the package test command) with Docker available. The runner builds app/extractor images, generates a fresh `veloquid-check-*` project on loopback port 13033, runs the automated suites and encrypted database restore rehearsal, then removes only that project's containers, volume and generated configuration. No normal `.local/compose.env`, access credentials, backup key or saved workspace is read or reset by the runner. Logs from this session are private under `.local/verification/`.
+Run `node scripts/verify.mjs` (or the package test command) with Docker available. The runner builds app/extractor images, generates a fresh `veloquid-check-*` project on loopback port 13033, runs the automated suites, PDF worker isolation check and encrypted database restore rehearsal, then removes only that project's containers, volume and generated configuration. No normal `.local/compose.env`, access credentials, backup key or saved workspace is read or reset by the runner. Logs from this session are private under `.local/verification/`.
 
-If a previous verification state file exists, the runner stops without changing containers. Resolve that specific disposable run before starting another. Do not use broad Docker cleanup commands. The manual browser fixture helper is only for the disposable verification environment.
+If a previous verification state file exists, the runner stops without changing containers. Resolve that specific disposable run before starting another. Do not use broad Docker cleanup commands. The manual browser fixture helper is only for the disposable verification environment. `tests/browser-journeys.mjs` exports repeatable Playwright journeys (`core`, `details`, `recovery`, `imports`, `accountTypes`, `routes`) for an authenticated port13033 page. It is a separate browser check, not included in the Node test count.
 
 ## Still unverified
 
