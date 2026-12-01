@@ -70,14 +70,16 @@
       id: a.id,
       name: a.name,
       bank: a.provider,
-      type: labels[a.kind],
+      type: a.displayType || labels[a.kind],
       serverKind: a.kind,
       version: a.version,
       balance: Number(a.signedMinor) / 100,
+      signedMinor: a.signedMinor,
       included: a.included !== false,
       limit: a.limitMinor == null ? null : Number(a.limitMinor) / 100,
       payment: a.paymentMinor == null ? null : Number(a.paymentMinor) / 100,
       due: a.due || "",
+      statementAsOf: a.statementAsOf || "",
       logo: "assets/account-balance.svg",
       mark: a.provider.slice(0, 1),
       color: "",
@@ -89,6 +91,7 @@
     const data = await request("/api/accounts");
     hydrate(data.accounts);
     if (window.veloquidPlannerRefresh) await window.veloquidPlannerRefresh();
+    if (window.veloquidLedgerRefresh) await window.veloquidLedgerRefresh();
     render();
   }
   function clearPending() {
@@ -177,7 +180,7 @@
       document.body.classList.remove("account-saving");
     }
   }
-  function details(row, provider) {
+  function details(row, provider, signed = false) {
     const kind = kinds[row.type];
     if (!kind) throw new Error("Choose an account type.");
     const debt = ["credit_card", "catalogue", "loan", "mortgage"].includes(
@@ -186,8 +189,15 @@
     return {
       name: row.name,
       provider: provider || "Manual",
+      displayType: row.type,
       kind,
-      balance: String(debt ? Math.abs(Number(row.balance)) : row.balance),
+      balance: String(
+        debt
+          ? signed
+            ? -Number(row.balance)
+            : Math.abs(Number(row.balance))
+          : row.balance,
+      ),
       included: row.included !== false,
       limit: row.limit == null ? null : String(row.limit),
       payment: row.payment == null ? null : String(row.payment),
@@ -226,7 +236,7 @@
       if (!account) return;
       if (
         !confirm(
-          "Permanently remove this demo account? Linked predictions will be kept without an account. This cannot be undone.",
+          "Permanently remove this demo account? Linked predictions and transactions will be kept unassigned, and reviewed statements will be kept as history. This cannot be undone.",
         )
       )
         return;
@@ -241,6 +251,16 @@
         toast("Account removed.");
       }
     });
+  const beforeBankEdit = openBankForm;
+  openBankForm = function (edit = false) {
+    beforeBankEdit(edit);
+    $("#bank-payment-block")?.remove();
+    const row = edit ? accounts.find((a) => a.id === selectedAccountId) : null;
+    const block = document.createElement("div");
+    block.id = "bank-payment-block";
+    block.innerHTML = `<label for="bank-provider">Institution / provider (label only)</label><input id="bank-provider" maxlength="80" value="${esc(row?.bank || selectedBank.name || "Manual")}"><label for="bank-payment">Minimum / planned payment (£), optional</label><input id="bank-payment" type="number" min="0" max="1000000" step="0.01" value="${row?.payment ?? ""}"><label for="bank-due">Payment due date, optional</label><input id="bank-due" type="date" value="${esc(row?.due || "")}">`;
+    $("#bank-balance").after(block);
+  };
   document.addEventListener(
     "submit",
     (event) => {
@@ -260,8 +280,14 @@
           balance: $("#bank-balance").value,
           included: $("#bank-included").checked,
           limit: $("#bank-limit")?.value || null,
+          payment: $("#bank-payment")?.value || null,
+          due: $("#bank-due")?.value || "",
         };
-        const account = details(row, existing?.bank || selectedBank.name);
+        const account = details(
+          row,
+          $("#bank-provider")?.value || existing?.bank || selectedBank.name,
+          true,
+        );
         const result = await command(
           existing
             ? {
@@ -293,7 +319,11 @@
       const notice = $("#main > .offline-info");
       if (notice)
         notice.textContent =
-          "Account changes are saved to your workspace. Transactions remain separate demo examples.";
+          "Account and transaction changes are saved. Entries already included in a balance anchor are not counted twice; history-only imports do not post to the balance.";
+      const row = accounts.find((a) => a.id === selectedAccountId);
+      if (notice && row?.statementAsOf)
+        notice.textContent +=
+          " Statement closing anchor: " + row.statementAsOf + ".";
     }
     if (page === "bankcomplete") {
       const heading = $("#main .detail-content h2");
@@ -310,7 +340,7 @@
     const note = $(".reference-note > span");
     if (note)
       note.textContent =
-        "Veloquid · Demo workspace · Saved: accounts, profile, tags, budgets and planner · Transactions remain demos";
+        "Veloquid · Demo workspace · Veloquid · Saved workspace · No live bank feed";
   };
   window.addEventListener("focus", () => {
     if (owner)
@@ -351,6 +381,10 @@
     if (window.veloquidTagsMount) await window.veloquidTagsMount();
     if (window.veloquidBudgetsMount) await window.veloquidBudgetsMount();
     if (window.veloquidPlannerMount) await window.veloquidPlannerMount();
+    if (window.veloquidLedgerMount) await window.veloquidLedgerMount();
+    if (window.veloquidPreferencesMount)
+      await window.veloquidPreferencesMount();
+    if (window.veloquidStatementsMount) await window.veloquidStatementsMount();
     render();
     if (!$("#workspace-sign-out")) {
       const button = document.createElement("button");
@@ -366,6 +400,8 @@
     }
     const form = $("#bank-form");
     form.querySelector("[type=submit]").textContent = "Save account";
+    document.querySelector("label[for=bank-balance]").textContent =
+      "Signed balance (£), negative if you owe";
     form.querySelector(".offline-info").textContent =
       "Demo account details are saved. No live bank connection is made.";
   };

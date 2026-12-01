@@ -97,3 +97,75 @@ export async function logout() {
       tokenHash(token),
     ]);
 }
+
+// Same local Argon2id policy as provisioning; no password is logged or retained.
+export async function changePassword(
+  owner: string,
+  current: unknown,
+  next: unknown,
+) {
+  if (
+    typeof current !== "string" ||
+    current.length > 1024 ||
+    typeof next !== "string" ||
+    next.length < 12 ||
+    next.length > 128 ||
+    next === current
+  )
+    throw new HttpError(
+      400,
+      "Use a different new password with 12–128 characters",
+    );
+  await consumeLimits("password:" + owner);
+  if (verifications >= 2)
+    throw new HttpError(429, "Password service busy. Try again shortly");
+  verifications++;
+  let oldHash: string, newHash: string;
+  try {
+    const row = (
+      await authDb().query(
+        "SELECT password_hash,disabled FROM app_users WHERE id=$1",
+        [owner],
+      )
+    ).rows[0];
+    if (!row || row.disabled || !(await verify(row.password_hash, current)))
+      throw new HttpError(400, "Current password is incorrect");
+    oldHash = row.password_hash;
+    const { hash } = await import("@node-rs/argon2");
+    newHash = await hash(next, {
+      algorithm: 2,
+      memoryCost: 19456,
+      timeCost: 2,
+      parallelism: 1,
+      outputLen: 32,
+    });
+  } finally {
+    verifications--;
+  }
+  const c = await authDb().connect();
+  try {
+    await c.query("BEGIN");
+    const row = (
+      await c.query(
+        "SELECT password_hash,disabled FROM app_users WHERE id=$1 FOR UPDATE",
+        [owner],
+      )
+    ).rows[0];
+    if (!row || row.disabled || row.password_hash !== oldHash)
+      throw new HttpError(
+        409,
+        "Password changed. Sign in again before retrying.",
+      );
+    await c.query("UPDATE app_users SET password_hash=$2 WHERE id=$1", [
+      owner,
+      newHash,
+    ]);
+    await c.query("DELETE FROM app_sessions WHERE user_id=$1", [owner]);
+    await c.query("COMMIT");
+  } catch (e) {
+    await c.query("ROLLBACK");
+    throw e;
+  } finally {
+    c.release();
+  }
+}

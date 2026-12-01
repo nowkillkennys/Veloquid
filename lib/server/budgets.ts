@@ -31,7 +31,8 @@ function checked(input: Record<string, unknown>): BudgetSet {
   if (
     typeof input.start !== "string" ||
     !/^\d{4}-\d{2}-\d{2}$/.test(input.start) ||
-    input.start.startsWith("0000") ||
+    Number(input.start.slice(0, 4)) < 1900 ||
+    Number(input.start.slice(0, 4)) > 9998 ||
     !Number.isFinite(Date.parse(input.start + "T12:00:00Z")) ||
     new Date(input.start + "T12:00:00Z").toISOString().slice(0, 10) !==
       input.start

@@ -1,0 +1,61 @@
+import type { PoolClient } from "pg";
+import { open, seal } from "./encryption";
+export interface Preferences {
+  view: "auto" | "desktop" | "phone";
+  hidden: boolean;
+  launchQuickView: boolean;
+  notifications: boolean;
+  billReminders: boolean;
+  productEmails: boolean;
+  researchEmails: boolean;
+  reportGrouping: string;
+  viewMonth: string;
+  dashboardTagIds: string[];
+  includeCredits: boolean;
+  institutions: { id: string; name: string; kind: string }[];
+  feedback: string;
+}
+const context = (owner: string, version: number) =>
+  `veloquid:preferences:v1:${owner}:${version}`;
+export async function loadPreferences(c: PoolClient, owner: string) {
+  const row = (
+    await c.query(
+      "SELECT payload,version FROM preference_sets WHERE user_id=$1",
+      [owner],
+    )
+  ).rows[0];
+  return row
+    ? {
+        version: row.version as number,
+        data: open<Preferences>(row.payload, context(owner, row.version)),
+      }
+    : null;
+}
+export async function storePreferences(
+  c: PoolClient,
+  owner: string,
+  version: number,
+  data: Preferences,
+) {
+  const next = version + 1;
+  await c.query(
+    "INSERT INTO preference_sets(user_id,payload,version) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload,version=excluded.version",
+    [owner, JSON.stringify(seal(data, context(owner, next))), next],
+  );
+  return next;
+}
+export async function detachPreferenceTags(
+  c: PoolClient,
+  owner: string,
+  removed: Set<string>,
+) {
+  if (!removed.size) return;
+  const current = await loadPreferences(c, owner);
+  if (current && current.data.dashboardTagIds.some((id) => removed.has(id)))
+    await storePreferences(c, owner, current.version, {
+      ...current.data,
+      dashboardTagIds: current.data.dashboardTagIds.filter(
+        (id) => !removed.has(id),
+      ),
+    });
+}

@@ -135,7 +135,7 @@
       location.hash = "budgets";
       render();
       toast(
-        "Budget targets and settings saved. Spending still uses demo transactions.",
+        "Budget targets and settings saved. Spending uses saved outgoing transactions.",
       );
     } catch (e) {
       error(e.message || "Unable to save. Retry the same budget change.");

@@ -1,5 +1,7 @@
 import { forOwner } from "./db";
 import type { PoolClient } from "pg";
+import { detachPreferenceTags } from "./preference-storage";
+import { detachLedgerTags } from "./ledger-storage";
 import { detachBudgetTags } from "./budget-storage";
 import { open, seal, fingerprint } from "./encryption";
 import { HttpError, onlyFields, uuid } from "./http";
@@ -160,6 +162,20 @@ export async function saveTags(
     const previous = await loadTags(c, owner);
     const remaining = new Set(data.tags.map((t) => t.id));
     await detachBudgetTags(
+      c,
+      owner,
+      new Set(
+        previous.tags.filter((t) => !remaining.has(t.id)).map((t) => t.id),
+      ),
+    );
+    await detachLedgerTags(
+      c,
+      owner,
+      new Set(
+        previous.tags.filter((t) => !remaining.has(t.id)).map((t) => t.id),
+      ),
+    );
+    await detachPreferenceTags(
       c,
       owner,
       new Set(

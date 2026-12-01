@@ -10,6 +10,13 @@ COPY . .
 RUN node scripts/prepare-ui.mjs
 RUN --network=none pnpm exec tsc --noEmit --incremental false
 RUN --network=none pnpm build
+FROM node:22-bookworm-slim AS extractor
+WORKDIR /worker
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils util-linux && rm -rf /var/lib/apt/lists/*
+COPY --chown=node:node scripts/pdf-worker.mjs ./pdf-worker.mjs
+USER node
+CMD ["node","pdf-worker.mjs"]
+
 FROM base AS app
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /app/node_modules ./node_modules

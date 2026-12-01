@@ -31,8 +31,9 @@ export async function readAccountsWithin(
       context(owner, row.id, row.kind, row.version),
     );
     const stored = BigInt(details.balanceMinor);
+    const { ledgerAnchorIds, ...publicDetails } = details;
     return {
-      ...details,
+      ...publicDetails,
       id: row.id,
       kind: row.kind,
       version: row.version,
@@ -56,7 +57,10 @@ export async function createAccount(
     throw new HttpError(400, "Choose an account type");
   let amount: bigint;
   try {
-    amount = parsePence(input.balance, kind === "current");
+    amount = parsePence(
+      input.balance,
+      kind === "current" || isDebt(kind as AccountKind),
+    );
   } catch (e) {
     throw new HttpError(400, e instanceof Error ? e.message : "Invalid amount");
   }
@@ -72,7 +76,10 @@ export async function createAccount(
   const signature = fingerprint({ owner, kind, ...details });
   return forOwner(owner, async (c) => {
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-      owner + key,
+      "accounts:" + owner,
+    ]);
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+      "planning:" + owner,
     ]);
     const prior = (
       await c.query(
@@ -94,6 +101,9 @@ export async function createAccount(
       "INSERT INTO accounts(id,user_id,kind,payload) VALUES($1,$2,$3,$4)",
       [id, owner, kind, JSON.stringify(payload)],
     );
+    await (
+      await import("./balance-snapshots")
+    ).captureBalanceSnapshot(c, owner);
     const result = { id, version: 1 };
     await c.query(
       "INSERT INTO command_receipts(user_id,key,fingerprint,result) VALUES($1,$2,$3,$4)",

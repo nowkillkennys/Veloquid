@@ -28,6 +28,9 @@ export interface AccountDetails {
   limitMinor?: string | null;
   paymentMinor?: string | null;
   due?: string;
+  displayType?: string;
+  statementAsOf?: string;
+  ledgerAnchorIds?: string[];
 }
 export interface AccountView extends AccountDetails {
   id: string;

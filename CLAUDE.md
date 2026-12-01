@@ -1,28 +1,19 @@
 # Veloquid
 
-- Build the main app in `/Users/daniel/veloquid`.
-- Keep Veloquid’s chosen desktop/mobile UI, screens and flows. Do not redesign it unless asked.
-- Turn the prototype into an organised production app with proper components and persistent data.
-- Review and selectively reuse backend functionality from `/Users/daniel/money-dashboard-uk`, including authentication, financial calculations, safe saving and PDF import/review.
-- Current app data is demo data. Keep the old app and database as a reference/fallback; do not reset or overwrite them without instruction. Do not assume future data is also demo data.
-- Current assets are newly authored SVGs; they may be used. See `ASSET-MANIFEST.json`. Preserve required notices for any reused code.
-- Bank and catalogue/retail-credit connections are placeholders until properly implemented. Never pretend sample data is real.
-- AI is optional and not connected. Do not add external services or send financial documents without permission.
-- Automated tests remain paused until the user resumes them. Compilation/build and source inspection are allowed.
+- Work in `/Users/daniel/veloquid`. The complete chosen desktop/mobile UI is the app UI. Keep every screen and flow; do not redesign or replace it with a reduced shell.
+- The signed-in app is at port 13032. Port 13031 serves only the static `reference-ui` snapshot. Never serve the project root.
+- Current data is demo data; future data may be real. Do not reset or overwrite saved data or the previous app/database in `/Users/daniel/money-dashboard-uk`.
+- Accounts, transactions/transfers, tags, budgets, planner/recurring bills, profile, preferences, institution entries, feedback drafts and reviewed statements now persist. Reports/charts use saved activity. See PORTING.md for exact semantics and limits.
+- Keep bank/provider hand-off previews honest. Bank-feed provider selection is pending: Stripe Financial Connections covers US/Canada; Enable Banking’s published coverage is EEA-only and UK support is unconfirmed. Do not register an Enable Banking UK app based on the old code. TrueLayer Data API v3 documents UK support; evaluate actual bank coverage/access/cost before selecting it. Gemini must stay off under the user’s free-only condition and current UK API requirements (docs/provider-setup.md). Live bank feeds, AI, email and push delivery are unconfigured. Do not add services or send financial documents externally without explicit permission and a known destination.
+- Current SVG assets are locally authored and may be used; see ASSET-MANIFEST.json. Preserve third-party notices, including the reused statement parser's MIT notice.
+- The compatibility UI renderer is transitional. Componentise it gradually without losing functionality or changing the chosen design.
+- Automated tests and runtime mutation journeys remain paused until the user resumes them. Compilation/build, source inspection and read-only visual/operational checks are allowed. Never claim a build establishes financial correctness or security certification.
 
-## Security
+## Security and data integrity
 
-- Build for sensitive financial data even while current data is demo data. Do not claim “bank-grade” or certification without evidence.
-- Use established cryptography: AES-256-GCM for stored provider tokens and other application-encrypted secrets, unique random nonces, authenticated metadata and a versioned key format. Keep keys outside source control and the encrypted database; plan rotation and recovery. Never invent cryptography.
-- Use Argon2id password hashing with current OWASP parameters; never store plaintext passwords or encrypt passwords with AES.
-- Require HTTPS for deployment, secure HttpOnly/SameSite session cookies, expiry/revocation, login rate limits and server-enforced authorisation. Plan passkeys/MFA and server-enforced idle locking before real-data release.
-- Enforce per-user access on every read/write, least-privilege database roles, validated requests and transactional/idempotent financial commands. Never trust a user ID from the browser.
-- Require encrypted database storage and encrypted backups with keys managed separately; document and verify deployment configuration rather than assuming application AES encrypts the whole database.
-- Keep secrets and financial content out of browser storage, logs and source control. Restrict PDF size/type/resources and temporary retention. No document data goes to AI without explicit permission.
-- Before real-data/public use, resume the user-approved verification process, verify backup recovery and complete security review. A passing build is not security verification.
-
-## Current implementation
-
-The complete chosen UI is mounted behind sign-in at port 13032, including desktop/phone layouts and every reference screen/flow. Never replace it with an accounts-only shell or missing-screen placeholders. The compatibility renderer currently reuses the selected UI scripts; gradually organise these into components without dropping screens or changing the design. Account creation, batch add, editing and removal connect to encrypted, owned PostgreSQL records. The profile/About you flow also saves encrypted optional answers, with version checks and save recovery. Custom tag definitions (names, colours, approved icons and optional parents) also persist with owner checks, graph validation and save recovery. Budget targets, tracked tag IDs and period preferences also persist with exact pennies and version checks; tag deletion detaches saved budget references transactionally. Spending still uses demo transactions, and period settings do not recalculate historical spending yet. Planner predictions/series, paid markers and selected accounts now persist with server-generated recurrence dates and exact pennies. Account removal keeps linked predictions unassigned; no planner action posts a transaction or changes balances. The planner chart remains illustrative. Other screens remain explicitly labelled in-memory demos pending backend connections. Bank/statement/AI flows are previews, not integrations.
-
-The static reference snapshot remains at port 13031. Serve only reference-ui with Python, never the main project root. Private .local/compose.env and .local/access.md must never be read/printed, committed or served. No tests have resumed. See README.md and PORTING.md.
+- Retain AES-256-GCM with fresh nonces and purpose/owner/resource/version authenticated context; Argon2id passwords; HttpOnly/SameSite sessions, expiry/revocation, login limits and server-enforced ownership. Never invent cryptography or trust a browser owner ID as authority.
+- Financial commands must validate bounded input, use exact pennies, optimistic versions, atomic balance effects and idempotent receipts. Keep the account-then-planning lock order. Preserve unrelated metadata and financial history.
+- Private `.local/compose.env`, `.local/access.md` and `.local/backup.key` must never be inspected, printed, committed or served. Normal app/backup processes may read required configuration internally. Only pending command UUIDs belong in browser storage; no passwords, account/document bodies or financial records.
+- PDF extraction runs in a separate container without database/key environment or database access. Keep size/page/output/CPU/memory limits, temporary-file cleanup and explicit review before any saved financial change. No PDF goes to AI automatically.
+- Use `node scripts/backup.mjs` for new encrypted backups; the separate backup key is required for recovery. Never regenerate data/backup keys after saving encrypted data.
+- Before real-data/public release, resume verification, rehearse backup recovery, verify TLS and encrypted storage/backups, implement key rotation/recovery, review MFA/idle-lock UX and complete security review. Do not claim “bank-grade” or certification without evidence.

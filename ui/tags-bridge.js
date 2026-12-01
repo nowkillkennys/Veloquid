@@ -58,6 +58,9 @@
   async function refresh() {
     window.veloquidTagsHydrate(await workspace().request("/api/tags"));
     if (window.veloquidBudgetsRefresh) await window.veloquidBudgetsRefresh();
+    if (window.veloquidLedgerRefresh) await window.veloquidLedgerRefresh();
+    if (window.veloquidPreferencesRefresh)
+      await window.veloquidPreferencesRefresh();
   }
   function clearPending() {
     pendingKey = "";
@@ -130,7 +133,9 @@
       clearPending();
       if ($("#feature-dialog").open) $("#feature-dialog").close();
       render();
-      toast("Custom tags saved. Transaction edits are still demo changes.");
+      toast(
+        "Custom tags saved. Transaction assignments and budget links are saved.",
+      );
     } catch (e) {
       error(e.message || "Unable to save. Retry the same tag change.");
     } finally {
@@ -142,10 +147,11 @@
   featureDialog = function (...args) {
     dialogBeforeTags(...args);
     const form = $("#feature-form");
+    form.querySelector("button[type=submit]").hidden = false;
     form.dataset.tagDraftId =
       args[0] === "tag" && !args[1] ? crypto.randomUUID() : "";
     form.querySelector("button[type=submit]").textContent =
-      args[0] === "tag" ? "Save tag" : "Save sample";
+      args[0] === "tag" ? "Save tag" : "Save changes";
   };
   window.addEventListener(
     "submit",
@@ -195,7 +201,7 @@
       if (!row) return;
       if (
         !confirm(
-          "Permanently delete this custom tag? It will be removed from saved budget selections. Demo transactions using it move to Uncategorised, and child tags lose this parent.",
+          "Permanently delete this custom tag? It will be removed from saved budget selections. Saved transactions using it move to Uncategorised, and child tags lose this parent.",
         )
       )
         return;
@@ -240,7 +246,7 @@
       const note = document.createElement("p");
       note.className = "offline-info";
       note.textContent =
-        "Up to 25 custom tags, with colours, icons and optional parents, are saved to your workspace. Transaction assignments and budget spending figures still use demo data.";
+        "Up to 25 custom tags, with colours, icons and optional parents, are saved to your workspace. Transaction assignments are saved and budget spending uses saved outgoing transactions.";
       $("#main").prepend(note);
     }
     if ($("#feature-dialog")?.open && featureFormType === "tag") {

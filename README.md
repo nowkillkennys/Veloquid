@@ -2,29 +2,23 @@
 
 Veloquid is being built as the main application in this folder, preserving the chosen desktop/phone interface. The original app remains separate and unchanged.
 
-## Full chosen UI
+## Connected app
 
-The signed-in app mounts the complete selected desktop/phone interface: dashboard, accounts, bank/catalogue add flows, transactions, tags, budgets, reports, planner, settings, profile wizard, help and onboarding. It uses a transitional compatibility renderer generated from `reference-ui/`, rather than a finished React component port. Do not drop screens while progressively replacing this layer.
+The full chosen desktop/phone UI runs inside the authenticated Next.js app. Accounts, transactions, paired transfers, custom tags, budgets, planner series/recurring bills, profile, preferences, institution entries and reviewed statement history use encrypted owner-scoped PostgreSQL records. Dashboards, reports, budget periods and the 30-day planner projection use saved data. No seeded financial activity is silently presented as saved records.
 
-Account creation (including batch add from the bank flow), editing, removal and inclusion/credit-limit/payment metadata use the authenticated encrypted database. Exact pennies are authoritative on the server; liabilities display as negative balances. Existing matches are retained unchanged. Remove permanently deletes demo account metadata; there is no saved transaction ledger in this foundation yet.
+Manual transactions may update the recorded balance; history imports do not. Transaction edits/deletion reverse applicable prior posted effects atomically. Entries already included in a reviewed closing or manual balance anchor do not move that balance twice. Internal transfers have linked ledger sides and are excluded from spending/income reports. Marking a planner prediction paid does not post a transaction or make a payment. Historical balance charts show recorded snapshots rather than fabricated older values.
 
-Profile names and the optional About you answers (pronoun, approximate yearly salary and goal) are saved in encrypted owner-scoped records. Finish commits the wizard; unfinished answers stay in memory. Skipping a question leaves it blank, and resetting demo examples preserves saved accounts/profile. Concurrent stale saves are rejected. No optional answer is sent to a provider or AI.
+Text PDFs are extracted locally in an isolated worker. Review closing figures/date before saving statement history. Optional rebasing uses the closing balance plus later posted transactions; older anchors cannot replace newer applied anchors. CSV imports require review and preserve balances. PDF transaction-table interpretation, OCR, live bank feeds, external AI, email and push delivery are not configured. See PORTING.md for capabilities, limits and outstanding release requirements.
 
-Custom tags support saved names, colours, approved icons and optional parents (up to 25 custom tags). Create, rename and delete use encrypted owner-scoped records, version checks and save recovery. Duplicate names and parent cycles are rejected. Saved tags are available in transaction/budget selectors; transaction assignments remain demo changes, while budget targets and tag selections are saved. Resetting demo examples preserves saved tag definitions.
-
-Budget create/edit/delete and the preset flow save up to 20 targets, their tracked tag IDs, and period preferences. Amounts use exact server-side pennies. Renaming tags retains budget associations; deleting a tag detaches it from saved budgets transactionally. A budget left without tags is flagged for editing. Resetting demo examples keeps saved budgets. Spending totals remain tied to the selected demo transaction month; changing period settings does not yet recalculate historical periods.
-
-Planner predictions, recurring series, paid markers and account selections are saved in encrypted owner-scoped records. Series dates are generated on the server, including weekly day selection and month-end clamping. Scope controls update/delete one occurrence, following occurrences or the whole series. Removing an account keeps its predictions unassigned for later editing. Paid markers only annotate the planner: no payments, ledger entries or balance changes are made. The existing chart/date strip remains illustrative, and totals cover all selected unpaid occurrences.
-
-Other screens work with labelled, in-memory demo fixtures and reset on reload. Account transactions are not yet persistent; saved budget definitions currently calculate spending from the demo transaction fixtures. Provider hand-off, discovery and statement screens are previews only; they do not contact services or import documents. All current data is demo data.
+The UI compatibility renderer is transitional, generated from reference-ui; it is not yet a complete React component rewrite. Preserve every chosen screen/flow while organising it into components.
 
 ## Local setup
 
 Use Docker. No host dependency install or provider account is needed.
 
     node scripts/local-config.mjs
-    docker compose --env-file .local/compose.env -f compose.yml build app
-    docker compose --env-file .local/compose.env -f compose.yml up -d --wait db app ingress
+    docker compose --env-file .local/compose.env -f compose.yml build app extractor
+    docker compose --env-file .local/compose.env -f compose.yml up -d --wait db app extractor ingress
     node scripts/demo-login.mjs
 
 App: http://127.0.0.1:13032/login
@@ -49,10 +43,20 @@ Only pending account/profile/tag/budget/planner command UUIDs, not credentials o
 
 No bank-grade certification is claimed. Database-volume/disk encryption, encrypted backups/recovery, production TLS/key management/rotation, MFA/passkeys, full accessibility/device checks and independent security review remain release gates. The localhost demo uses HTTP only with an explicit loopback-only exception. The application encryption layer does not prove the Docker volume itself is encrypted.
 
-## Verification
+## Verification and backups
 
-TypeScript compilation, JavaScript syntax checks and the production build passed for the full UI restoration. Containers reported healthy, and the restored dashboard was visually inspected in the existing signed-in tab. No login/account mutation journeys or automated tests were run under the user's testing pause. Runtime correctness and security certification are not established by the build.
+TypeScript compilation, JavaScript syntax checks and production builds are the allowed checks while tests remain paused. Container health and read-only visual inspection are allowed. Financial, password and PDF mutation journeys and calculation tests have not been run; a build is not financial/security validation.
+
+Create a new encrypted backup before migrations:
+
+    node scripts/backup.mjs
+
+Backups use a separate local AES-256-GCM key in private `.local/backup.key`, outside the database and backup directory. Keep that key and the separate application data-encryption configuration securely with your recovery material; losing it loses access to those backups. Older demo backups created before this command may be unwrapped dumps and must stay private. Restore rehearsal and production key management remain release gates. The generated initial demo-access file is not updated after a user changes their password.
+
+Migrations 001–010 are applied locally. Fresh volumes run init scripts automatically; existing volumes require deliberate application of new migrations after backup. Do not reset a volume or regenerate keys to perform an upgrade.
 
 ## Sources and assets
 
 All 34 SVGs are locally authored; see ASSET-MANIFEST.json and ASSET-PROVENANCE.md. No extracted PNG/WebP artwork is used. Follow CLAUDE.md for the fixed UI choice and implementation constraints. THIRD-PARTY-NOTICES.txt retains the previous project's MIT notice for reviewed/reused concepts and patterns; dependency licences still apply.
+
+Provider setup: see docs/provider-setup.md. Enable Banking signup alone is not an active bank connection, and its current published coverage omits the UK. Provider selection is pending UK coverage checks; Stripe Financial Connections is also not a UK-feed replacement. Gemini remains disabled under the current free-only preference. No bank consent or AI upload was performed.

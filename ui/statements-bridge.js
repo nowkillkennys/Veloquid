@@ -1,0 +1,265 @@
+"use strict";
+(() => {
+  let statementVersion = 0,
+    history = [];
+  async function refreshHistory() {
+    const data = await window.veloquidWorkspace.request("/api/statements");
+    statementVersion = data.version;
+    history = data.statements;
+  }
+  let extracted = null,
+    csv = "Date,Description,Amount,Notes\n",
+    review = [],
+    fileName = "",
+    busy = false;
+  function parser(text) {
+    const lines = [];
+    let row = [],
+      field = "",
+      quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === '"') {
+        if (quoted && text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else quoted = !quoted;
+      } else if (ch === "," && !quoted) {
+        row.push(field);
+        field = "";
+      } else if ((ch === "\n" || ch === "\r") && !quoted) {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(field);
+        if (row.some((value) => value.trim())) lines.push(row);
+        row = [];
+        field = "";
+      } else field += ch;
+      if (lines.length > 201) throw new Error("Review up to 200 rows at once.");
+    }
+    if (quoted) throw new Error("A CSV quotation is not closed.");
+    row.push(field);
+    if (row.some((value) => value.trim())) lines.push(row);
+    if (lines.length < 2)
+      throw new Error(
+        "Add at least one transaction row under Date,Description,Amount,Notes.",
+      );
+    if (lines.length > 201) throw new Error("Review up to 200 rows at once.");
+    const header = lines.shift().map((value) => value.trim().toLowerCase());
+    if (
+      header[0] !== "date" ||
+      !["description", "name"].includes(header[1]) ||
+      header[2] !== "amount" ||
+      header.length > 4
+    )
+      throw new Error(
+        "Use columns Date,Description,Amount and optional Notes.",
+      );
+    return lines.map((row, i) => {
+      if (row.length < 3 || row.length > 4)
+        throw new Error(`Check CSV row ${i + 2}.`);
+      let date = row[0].trim();
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(date))
+        date = date.slice(6) + "-" + date.slice(3, 5) + "-" + date.slice(0, 2);
+      const amount = row[2].trim().replace(/^£/, "");
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date + "T12:00:00Z")) ||
+        new Date(date + "T12:00:00Z").toISOString().slice(0, 10) !== date ||
+        !row[1].trim() ||
+        !/^\-?(0|[1-9]\d{0,7})(\.\d{1,2})?$/.test(amount)
+      )
+        throw new Error(
+          `Check date, description and signed decimal amount on row ${i + 2}.`,
+        );
+      return { name: row[1].trim(), date, amount, notes: row[3]?.trim() || "" };
+    });
+  }
+  function candidate(name) {
+    return extracted?.candidates?.[name]?.confidence === "high"
+      ? extracted.candidates[name].value || ""
+      : "";
+  }
+  function feedback(message) {
+    const node = $("#statement-message");
+    if (node) node.textContent = message;
+    toast(message);
+  }
+  featurePages.statementplaceholder = function () {
+    return `<div class="detail-content"><h2>Import a statement</h2><p class="offline-info">PDFs are extracted locally in an isolated worker. No file or extracted text goes to AI or a bank. Files are temporary; review and confirm every saved change.</p><label for="statement-file">PDF or CSV (up to 5 MiB)</label><input id="statement-file" type="file" accept="application/pdf,text/csv,.csv,.pdf" ${busy ? "disabled" : ""}><p id="statement-message" role="status">${fileName ? esc(fileName) : ""}</p>${extracted ? `<details><summary>Extracted PDF text — review against your statement</summary><textarea readonly rows="12">${esc(extracted.text)}</textarea></details><p class="offline-info">PDF layouts differ. Automatic balance candidates can be missing or ambiguous. For transaction history, enter or paste reviewed CSV rows below; PDF transaction tables are not automatically posted.</p>` : ""}<form id="statement-balance-form"><h3>Record a reviewed statement balance</h3><label>Existing account</label><select name="account" required><option value="">Choose an account</option>${accountOptions("")}</select><label>Statement closing date</label><input name="asOf" type="date" min="1900-01-01" max="${new Date().toISOString().slice(0, 10)}" required value="${esc(candidate("observed_on") || new Date().toISOString().slice(0, 10))}"><label>Closing balance / amount owed (£)</label><input name="balance" type="number" step="0.01" required value="${esc(candidate("amount"))}"><label>Credit limit or overdraft (£), optional (blank keeps existing value)</label><input name="limit" type="number" min="0" step="0.01" value="${esc(candidate("credit_limit"))}"><label>Minimum payment (£), optional (blank keeps existing value)</label><input name="payment" type="number" min="0" step="0.01" value="${esc(candidate("minimum_payment"))}"><label>Payment due date, optional (blank keeps existing value)</label><input name="due" type="date" value="${esc(candidate("payment_due_date"))}"><label class="check-row"><input type="checkbox" name="confirmed" required> I checked these figures against the statement and want to save this reviewed statement.</label><label class="check-row"><input type="checkbox" name="applyCurrent"> Also rebase the recorded balance from this closing figure, keeping posted transactions dated after the closing date</label><p class="offline-info">For debts, positive means owed; negative means credit. The default is history only. Rebasing uses an end-of-day closing figure, adds later posted transactions, and does not make a payment. Blank optional fields keep current account metadata.</p><button class="source-action">Save reviewed balance</button></form><h3>Import reviewed transaction history</h3><p>Use Date,Description,Amount,Notes. Dates may be YYYY-MM-DD or DD/MM/YYYY; amounts are signed decimals (negative for outgoing).</p><form id="statement-csv-form"><textarea name="csv" rows="8" maxlength="60000" aria-label="Reviewed CSV">${esc(csv)}</textarea><button class="source-action">Preview rows</button></form>${review.length ? `<form id="statement-import-form"><label>Account</label><select name="account" required>${accountOptions("")}</select><label>Initial tag</label><select name="tagId">${tagItems.map((t) => `<option value="${t.id}" ${t.id === "uncategorised" ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select><div class="statement-review">${review.map((row, i) => `<label class="check-row"><input type="checkbox" name="row" value="${i}" checked><span>${esc(row.date)} · ${esc(row.name)} · ${esc(row.amount)}</span></label><label class="check-row"><input type="checkbox" name="excluded" value="${i}"> This row is an internal movement; exclude it from spending/income reports</label>`).join("")}</div><label class="check-row"><input type="checkbox" name="confirmed" required> I reviewed the selected rows. Import history without changing account balances.</label><p class="offline-info">Matching saved entries are blocked for duplicate review. At most 200 rows per import; 1,000 saved transactions per workspace.</p><button class="source-action">Import selected history</button></form>` : ""}</div>`;
+  };
+  window.addEventListener(
+    "change",
+    (event) => {
+      if (event.target.id !== "statement-file") return;
+      event.stopImmediatePropagation();
+      const file = event.target.files?.[0];
+      if (!file || busy) return;
+      if (file.size > 5 * 1024 * 1024) {
+        feedback("Use a file up to 5 MiB.");
+        return;
+      }
+      fileName = file.name;
+      busy = true;
+      void (async () => {
+        try {
+          if (/\.csv$/i.test(file.name)) {
+            csv = await file.text();
+            review = parser(csv);
+            extracted = null;
+          } else {
+            await window.veloquidWorkspace.checkSession();
+            const response = await fetch("/api/statements/extract", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/pdf",
+                "X-Veloquid-Owner": window.veloquidWorkspace.owner,
+              },
+              body: file,
+              cache: "no-store",
+            });
+            const data = await response.json();
+            if (!response.ok)
+              throw new Error(data.error || "PDF extraction failed");
+            extracted = data;
+            review = [];
+          }
+          render();
+          feedback("File read locally. Review before saving.");
+        } catch (e) {
+          feedback(e.message);
+        } finally {
+          busy = false;
+          const input = $("#statement-file");
+          if (input) input.disabled = false;
+        }
+      })();
+    },
+    true,
+  );
+  window.addEventListener(
+    "submit",
+    (event) => {
+      if (
+        ![
+          "statement-csv-form",
+          "statement-import-form",
+          "statement-balance-form",
+        ].includes(event.target.id)
+      )
+        return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const form = event.target,
+        data = new FormData(form);
+      if (form.id === "statement-csv-form") {
+        try {
+          csv = String(data.get("csv") || "");
+          review = parser(csv);
+          render();
+        } catch (e) {
+          feedback(e.message);
+        }
+        return;
+      }
+      if (!data.has("confirmed")) {
+        feedback("Review and confirm the details before saving.");
+        return;
+      }
+      if (form.id === "statement-import-form") {
+        const rows = data
+          .getAll("row")
+          .map(Number)
+          .map((i) => ({
+            ...review[i],
+            excludeFromReports: data.getAll("excluded").map(Number).includes(i),
+          }))
+          .filter(Boolean)
+          .map((row) => ({
+            ...row,
+            account: String(data.get("account")),
+            tagId: String(data.get("tagId")),
+            affectsBalance: false,
+          }));
+        void window
+          .veloquidLedgerCommand({
+            action: "transaction.import",
+            transactions: rows,
+            source: fileName.slice(0, 64),
+          })
+          .then((done) => {
+            if (done) {
+              review = [];
+              csv = "Date,Description,Amount,Notes\n";
+              render();
+              feedback("History imported. Account balances were kept.");
+            }
+          });
+        return;
+      }
+      const account = accounts.find((a) => a.id === data.get("account"));
+      if (!account) {
+        feedback("Choose an existing account.");
+        return;
+      }
+      const body = {
+        version: statementVersion,
+        account: account.id,
+        accountVersion: account.version,
+        ledgerVersion: window.veloquidLedgerVersion(),
+        asOf: String(data.get("asOf")),
+        balance: String(data.get("balance")),
+        limit: String(data.get("limit") || ""),
+        payment: String(data.get("payment") || ""),
+        due: String(data.get("due") || ""),
+        source: fileName.slice(0, 120),
+        applyCurrent: data.has("applyCurrent"),
+      };
+      const refresh = async () => {
+        await refreshHistory();
+        await window.veloquidLedgerRefresh();
+      };
+      void window
+        .veloquidConnectedCommand(
+          "statement-review",
+          "/api/statements",
+          body,
+          refresh,
+        )
+        .then((done) => {
+          render();
+          if (done)
+            feedback(
+              "Reviewed statement saved. History import remains a separate reviewed action.",
+            );
+        })
+        .catch((e) => feedback(e.message));
+    },
+    true,
+  );
+  const beforeRender = render;
+  render = function () {
+    beforeRender();
+    if (page === "statementplaceholder" && history.length) {
+      const list = document.createElement("section");
+      list.className = "detail-content";
+      list.innerHTML =
+        "<h3>Reviewed statements</h3>" +
+        history
+          .slice()
+          .reverse()
+          .map(
+            (row) =>
+              `<div class="detail-line"><span>${esc(row.accountName)} · ${esc(row.asOf)}<small>${esc(row.source)} · ${row.applied ? "Balance anchor applied" : "History only"}</small></span><strong>${money(Number(row.balanceMinor) / 100)}</strong></div>`,
+          )
+          .join("");
+      $("#main").appendChild(list);
+    }
+  };
+  window.veloquidStatementsMount = async () => {
+    await refreshHistory();
+    await window.veloquidRecover("statement-review", async () => {
+      await refreshHistory();
+      await window.veloquidLedgerRefresh();
+    });
+  };
+})();

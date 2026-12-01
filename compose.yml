@@ -17,7 +17,7 @@ services:
       timeout: 3s
       retries: 30
   app:
-    build: .
+    build: {context: ., target: app}
     environment:
       VELOQUID_ORIGIN: http://127.0.0.1:13032
       VELOQUID_LOCAL_DEMO: 'true'
@@ -25,7 +25,7 @@ services:
       VELOQUID_FINANCE_DATABASE_URL: ${FINANCE_DATABASE_URL}
       VELOQUID_DATA_KEY: ${DATA_KEY}
       VELOQUID_COMMAND_KEY: ${COMMAND_KEY}
-    networks: [private]
+    networks: [private, extraction]
     read_only: true
     tmpfs: [/tmp:mode=1777, /app/.next/cache:mode=1777]
     cap_drop: [ALL]
@@ -35,6 +35,21 @@ services:
       db: {condition: service_healthy}
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  extractor:
+    build: {context: ., target: extractor}
+    networks: [extraction]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 32
+    mem_limit: 640m
+    cpus: 1.0
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4040/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 3s
       timeout: 3s
       retries: 30
@@ -66,4 +81,5 @@ volumes:
 networks:
   private: {internal: true}
   edge: {}
+  extraction: {internal: true}
   # tools service is declared below using a separate profile; no administrator URL reaches app.

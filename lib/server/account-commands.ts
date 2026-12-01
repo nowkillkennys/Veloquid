@@ -1,3 +1,6 @@
+import { loadLedger } from "./ledger-storage";
+import { isDebt } from "@/lib/domain/accounts";
+import { captureBalanceSnapshot } from "./balance-snapshots";
 import { randomUUID } from "node:crypto";
 import {
   accountKinds,
@@ -6,8 +9,9 @@ import {
   type AccountDetails,
 } from "@/lib/domain/accounts";
 import { forOwner } from "./db";
+import { detachLedgerAccount } from "./ledger-storage";
 import { detachPlannerAccount } from "./planner-storage";
-import { seal, fingerprint } from "./encryption";
+import { seal, open, fingerprint } from "./encryption";
 import { HttpError, uuid, onlyFields } from "./http";
 function checkedAccount(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -22,6 +26,7 @@ function checkedAccount(value: unknown) {
     "limit",
     "payment",
     "due",
+    "displayType",
   ]);
   const kind = input.kind as AccountKind;
   if (!accountKinds.includes(kind))
@@ -61,10 +66,30 @@ function checkedAccount(value: unknown) {
       throw new HttpError(400, "Enter a valid due date");
     due = input.due;
   }
+  const displayTypes: Record<AccountKind, string[]> = {
+    current: ["Current account"],
+    savings: ["Savings account"],
+    cash: ["Manual account", "Other account", "Cash wallet"],
+    credit_card: ["Credit card"],
+    catalogue: ["Catalogue / retail credit", "Store card"],
+    loan: ["Loan", "Other credit account"],
+    mortgage: ["Mortgage"],
+  };
+  if (
+    input.displayType !== undefined &&
+    (typeof input.displayType !== "string" ||
+      !displayTypes[kind].includes(input.displayType))
+  )
+    throw new HttpError(400, "Choose a matching account type");
   const details: AccountDetails = {
     name: text(input.name),
+    ...(input.displayType ? { displayType: input.displayType as string } : {}),
     provider: input.provider === "" ? "Manual" : text(input.provider),
-    balanceMinor: money(input.balance, kind === "current"),
+    balanceMinor: money(
+      input.balance,
+      kind === "current" ||
+        ["credit_card", "catalogue", "loan", "mortgage"].includes(kind),
+    ),
     currency: "GBP",
     included: input.included !== false,
     limitMinor: optionalMoney(input.limit),
@@ -110,6 +135,9 @@ export async function accountCommand(
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
       "accounts:" + owner,
     ]);
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+      "planning:" + owner,
+    ]);
     const prior = (
       await c.query(
         "SELECT fingerprint,result FROM command_receipts WHERE user_id=$1 AND key=$2",
@@ -141,7 +169,7 @@ export async function accountCommand(
     } else {
       const row = (
         await c.query(
-          "SELECT version FROM accounts WHERE user_id=$1 AND id=$2 FOR UPDATE",
+          "SELECT version,kind,payload FROM accounts WHERE user_id=$1 AND id=$2 FOR UPDATE",
           [owner, id],
         )
       ).rows[0];
@@ -152,14 +180,38 @@ export async function accountCommand(
           "Account changed. Reload before making this change.",
         );
       if (action === "account.remove") {
+        await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+          "planning:" + owner,
+        ]);
+        await detachLedgerAccount(c, owner, id);
         await detachPlannerAccount(c, owner, id);
         await c.query("DELETE FROM accounts WHERE user_id=$1 AND id=$2", [
           owner,
           id,
         ]);
       } else {
-        const { kind, details } = rows[0],
-          next = version + 1,
+        const { kind, details } = rows[0];
+        const previous = open<AccountDetails>(
+          row.payload,
+          `veloquid:accounts:v1:${owner}:${id}:${row.kind}:${version}`,
+        );
+        const signed = (value: string, type: AccountKind) =>
+          isDebt(type) ? -BigInt(value) : BigInt(value);
+        if (
+          signed(details.balanceMinor, kind) !==
+          signed(previous.balanceMinor, row.kind)
+        ) {
+          const ledger = await loadLedger(c, owner);
+          details.ledgerAnchorIds = ledger.transactions
+            .filter((t) => t.account === id && t.affectsBalance)
+            .map((t) => t.id);
+        } else {
+          if (previous.statementAsOf)
+            details.statementAsOf = previous.statementAsOf;
+          if (previous.ledgerAnchorIds)
+            details.ledgerAnchorIds = previous.ledgerAnchorIds;
+        }
+        const next = version + 1,
           payload = seal(
             details,
             `veloquid:accounts:v1:${owner}:${id}:${kind}:${next}`,
@@ -171,6 +223,7 @@ export async function accountCommand(
         ids.push(id);
       }
     }
+    await captureBalanceSnapshot(c, owner);
     const result = { action, ids };
     await c.query(
       "INSERT INTO command_receipts(user_id,key,fingerprint,result) VALUES($1,$2,$3,$4)",

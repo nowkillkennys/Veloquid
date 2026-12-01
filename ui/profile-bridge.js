@@ -189,7 +189,7 @@
       const notice = $("#profile-wizard-form .offline-info");
       if (notice)
         notice.textContent =
-          "Every question is optional. Finish saves these demo answers to your encrypted Veloquid workspace. Nothing is sent to an external service.";
+          "Every question is optional. Finish saves these optional answers to your encrypted Veloquid workspace. Nothing is sent to an external service.";
       const salary = $("#wizard-salary");
       if (salary) {
         const label = $("label[for=wizard-salary]");

@@ -1,0 +1,12 @@
+BEGIN;
+CREATE TABLE ledger_sets(user_id uuid PRIMARY KEY REFERENCES app_users(id),payload jsonb NOT NULL,version integer NOT NULL CHECK(version>0));
+CREATE TABLE preference_sets(user_id uuid PRIMARY KEY REFERENCES app_users(id),payload jsonb NOT NULL,version integer NOT NULL CHECK(version>0));
+ALTER TABLE ledger_sets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger_sets FORCE ROW LEVEL SECURITY;
+ALTER TABLE preference_sets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE preference_sets FORCE ROW LEVEL SECURITY;
+CREATE POLICY owner_only ON ledger_sets USING(user_id=nullif(current_setting('app.user_id',true),'')::uuid) WITH CHECK(user_id=nullif(current_setting('app.user_id',true),'')::uuid);
+CREATE POLICY owner_only ON preference_sets USING(user_id=nullif(current_setting('app.user_id',true),'')::uuid) WITH CHECK(user_id=nullif(current_setting('app.user_id',true),'')::uuid);
+REVOKE ALL ON ledger_sets,preference_sets FROM PUBLIC;
+GRANT SELECT,INSERT,UPDATE ON ledger_sets,preference_sets TO veloquid_finance;
+COMMIT;

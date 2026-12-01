@@ -9,6 +9,7 @@ interface Bootstrap {
 declare global {
   interface Window {
     veloquidUiMount?: (input: Bootstrap) => Promise<void>;
+    veloquidInitialRouteMissing?: boolean;
   }
 }
 const files = [
@@ -23,6 +24,12 @@ const files = [
   "tags-bridge.js",
   "budgets-bridge.js",
   "planner-bridge.js",
+  "connected-commands.js",
+  "ledger-bridge.js",
+  "preferences-bridge.js",
+  "analytics-bridge.js",
+  "account-controls.js",
+  "statements-bridge.js",
 ];
 let loading: Promise<void> | undefined;
 function loadSelectedUi() {
@@ -46,6 +53,8 @@ export function CompleteUi({ user, accounts }: Bootstrap) {
     let alive = true;
     void (async () => {
       try {
+        if (window.veloquidInitialRouteMissing === undefined)
+          window.veloquidInitialRouteMissing = !location.hash;
         if (!location.hash)
           history.replaceState(
             null,
