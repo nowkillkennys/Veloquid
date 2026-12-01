@@ -6,3 +6,6 @@ node_modules/
 !.env.example
 .DS_Store
 artifacts/
+
+public/ui/
+lib/ui-markup.ts

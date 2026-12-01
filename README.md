@@ -2,11 +2,13 @@
 
 Veloquid is being built as the main application in this folder, preserving the chosen desktop/phone interface. The original app remains separate and unchanged.
 
-## First connected slice
+## Full chosen UI
 
-Implemented: sign-in, sign-out, eight-hour revocable sessions with 30-minute idle expiry, persistent owned GBP accounts, exact penny input, negative liability display, encrypted account details and idempotent account creation. Accounts include current/savings/cash, credit cards, catalogue retail credit, loans and mortgages. Very/JD Williams can be entered as provider names; they are not live integrations.
+The signed-in app mounts the complete selected desktop/phone interface: dashboard, accounts, bank/catalogue add flows, transactions, tags, budgets, reports, planner, settings, profile wizard, help and onboarding. It uses a transitional compatibility renderer generated from `reference-ui/`, rather than a finished React component port. Do not drop screens while progressively replacing this layer.
 
-Remaining screens are preserved in `reference-ui/` and explicitly labelled not yet connected in the new app. No prototype balances/charts are silently presented as real app data. Transactions, debt/PDF review, budgets/reports, goals/subscriptions, planner/tags and provider integration remain later slices.
+Account creation (including batch add from the bank flow), editing, removal and inclusion/credit-limit/payment metadata use the authenticated encrypted database. Exact pennies are authoritative on the server; liabilities display as negative balances. Existing matches are retained unchanged. Remove permanently deletes demo account metadata; there is no saved transaction ledger in this foundation yet.
+
+Other screens work with labelled, in-memory demo fixtures and reset on reload. They are not yet connected to account transactions or persistent budgets/planner records. Provider hand-off, discovery and statement screens are previews only; they do not contact services or import documents. All current data is demo data.
 
 ## Local setup
 
@@ -41,7 +43,7 @@ No bank-grade certification is claimed. Database-volume/disk encryption, encrypt
 
 ## Verification
 
-Fresh TypeScript compilation and production build passed. Independent source review found no concrete P1/P2 issues after follow-ups. Operational container health may be checked, but no login/account runtime journeys or automated tests were run under the user's testing pause. Runtime correctness and security certification are not established by the build.
+TypeScript compilation, JavaScript syntax checks and the production build passed for the full UI restoration. Containers reported healthy, and the restored dashboard was visually inspected in the existing signed-in tab. No login/account mutation journeys or automated tests were run under the user's testing pause. Runtime correctness and security certification are not established by the build.
 
 ## Sources and assets
 

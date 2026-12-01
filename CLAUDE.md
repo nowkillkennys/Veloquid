@@ -21,6 +21,8 @@
 - Keep secrets and financial content out of browser storage, logs and source control. Restrict PDF size/type/resources and temporary retention. No document data goes to AI without explicit permission.
 - Before real-data/public use, resume the user-approved verification process, verify backup recovery and complete security review. A passing build is not security verification.
 
-## First implementation slice
+## Current implementation
 
-The main app is now Next.js/React/TypeScript, with isolated PostgreSQL and Argon2id sessions. Persistent encrypted demo accounts are the first connected screen. The full chosen static UI is preserved in reference-ui and stays at port 13031; the new app is at port 13032. Serve only reference-ui with Python, never the main project root. Private .local/compose.env and .local/access.md must never be read/printed, committed or served. Build/startup logs may be inspected without exposing configuration values. See README.md and PORTING.md. Do not assume the remaining screens or providers are already connected. No tests have resumed.
+The complete chosen UI is mounted behind sign-in at port 13032, including desktop/phone layouts and every reference screen/flow. Never replace it with an accounts-only shell or missing-screen placeholders. The compatibility renderer currently reuses the selected UI scripts; gradually organise these into components without dropping screens or changing the design. Account creation, batch add, editing and removal connect to encrypted, owned PostgreSQL records. Other screens remain explicitly labelled in-memory demos pending backend connections. Bank/statement/AI flows are previews, not integrations.
+
+The static reference snapshot remains at port 13031. Serve only reference-ui with Python, never the main project root. Private .local/compose.env and .local/access.md must never be read/printed, committed or served. No tests have resumed. See README.md and PORTING.md.

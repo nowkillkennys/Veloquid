@@ -24,6 +24,10 @@ export interface AccountDetails {
   provider: string;
   balanceMinor: string;
   currency: "GBP";
+  included?: boolean;
+  limitMinor?: string | null;
+  paymentMinor?: string | null;
+  due?: string;
 }
 export interface AccountView extends AccountDetails {
   id: string;

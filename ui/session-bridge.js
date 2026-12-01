@@ -1,0 +1,351 @@
+"use strict";
+// Compatibility layer for the complete selected UI. Financial writes stay server-owned.
+(() => {
+  const labels = {
+    current: "Current account",
+    savings: "Savings account",
+    cash: "Manual account",
+    credit_card: "Credit card",
+    catalogue: "Catalogue / retail credit",
+    loan: "Loan",
+    mortgage: "Mortgage",
+  };
+  const kinds = {
+    "Current account": "current",
+    "Savings account": "savings",
+    "Credit card": "credit_card",
+    "Manual account": "cash",
+    "Catalogue / retail credit": "catalogue",
+    "Store card": "catalogue",
+    "Other credit account": "loan",
+    Loan: "loan",
+    Mortgage: "mortgage",
+    "Other account": "cash",
+  };
+  let owner = "",
+    busy = false,
+    sessionReady = false,
+    pendingKey = "",
+    pendingBody = null;
+  const storageKey = () => `veloquid-pending-account:${owner}`;
+  function signInAgain() {
+    sessionReady = false;
+    accounts.splice(0);
+    seedAccounts.splice(0);
+    document.querySelector(".complete-ui")?.replaceChildren();
+    location.replace("/login");
+    throw new Error("Sign in again to continue.");
+  }
+  async function request(path, options = {}) {
+    const response = await fetch(path, {
+      ...options,
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Veloquid-Owner": owner,
+        ...options.headers,
+      },
+    });
+    const data = await response.json();
+    if (
+      response.status === 401 ||
+      (response.status === 409 && data.error?.startsWith("Sign-in changed"))
+    )
+      return signInAgain();
+    if (!response.ok) {
+      const error = new Error(data.error || "Unable to complete this change.");
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+  async function checkSession() {
+    sessionReady = false;
+    const data = await request("/api/auth/session");
+    if (data.user?.id !== owner) return signInAgain();
+    sessionReady = true;
+  }
+  function hydrate(rows) {
+    const mapped = rows.map((a) => ({
+      id: a.id,
+      name: a.name,
+      bank: a.provider,
+      type: labels[a.kind],
+      serverKind: a.kind,
+      version: a.version,
+      balance: Number(a.signedMinor) / 100,
+      included: a.included !== false,
+      limit: a.limitMinor == null ? null : Number(a.limitMinor) / 100,
+      payment: a.paymentMinor == null ? null : Number(a.paymentMinor) / 100,
+      due: a.due || "",
+      logo: "assets/account-balance.svg",
+      mark: a.provider.slice(0, 1),
+      color: "",
+    }));
+    accounts.splice(0, accounts.length, ...mapped);
+    seedAccounts.splice(0, seedAccounts.length, ...structuredClone(mapped));
+  }
+  async function refresh() {
+    const data = await request("/api/accounts");
+    hydrate(data.accounts);
+    render();
+  }
+  function clearPending() {
+    pendingKey = "";
+    pendingBody = null;
+    sessionStorage.removeItem(storageKey());
+  }
+  async function resolvePending() {
+    if (!pendingKey) return null;
+    const data = await request(
+      "/api/accounts?command=" + encodeURIComponent(pendingKey),
+    );
+    if (data.receipt) {
+      await refresh();
+      clearPending();
+      return data.receipt;
+    }
+    return null;
+  }
+  async function command(body) {
+    if (!sessionReady)
+      throw new Error("Session needs checking. Reload before saving.");
+    await checkSession();
+    // Resolve an uncertain earlier response before permitting another command.
+    if (pendingKey) {
+      const resolved = await resolvePending();
+      if (resolved) {
+        toast(
+          "Earlier change was saved. Review your accounts before saving another change.",
+        );
+        return null;
+      }
+      if (pendingBody && JSON.stringify(body) !== pendingBody)
+        throw new Error(
+          "Retry the original change or reload before changing its details.",
+        );
+    }
+    if (!pendingKey) {
+      pendingKey = crypto.randomUUID();
+      sessionStorage.setItem(storageKey(), pendingKey);
+    }
+    pendingBody = JSON.stringify(body);
+    let result;
+    try {
+      result = await request("/api/account-commands", {
+        method: "POST",
+        headers: { "Idempotency-Key": pendingKey },
+        body: pendingBody,
+      });
+    } catch (error) {
+      if (error.status === 400 || error.status === 404) {
+        // Keep the key in case an earlier request is still finishing.
+        pendingBody = null;
+      } else if (error.status === 409) {
+        const resolved = await resolvePending();
+        if (resolved) {
+          toast("Earlier change was saved. Review your accounts.");
+          return null;
+        }
+        clearPending();
+        await refresh();
+      }
+      throw error;
+    }
+    try {
+      await refresh();
+    } catch {
+      sessionReady = false;
+      throw new Error(
+        "Change saved. Reload to refresh the account list before making another change.",
+      );
+    }
+    clearPending();
+    return result;
+  }
+  async function saving(work) {
+    if (busy) return;
+    busy = true;
+    document.body.classList.add("account-saving");
+    try {
+      await work();
+    } catch (error) {
+      toast(error.message || "Unable to save. Retry the same change.");
+    } finally {
+      busy = false;
+      document.body.classList.remove("account-saving");
+    }
+  }
+  function details(row, provider) {
+    const kind = kinds[row.type];
+    if (!kind) throw new Error("Choose an account type.");
+    const debt = ["credit_card", "catalogue", "loan", "mortgage"].includes(
+      kind,
+    );
+    return {
+      name: row.name,
+      provider: provider || "Manual",
+      kind,
+      balance: String(debt ? Math.abs(Number(row.balance)) : row.balance),
+      included: row.included !== false,
+      limit: row.limit == null ? null : String(row.limit),
+      payment: row.payment == null ? null : String(row.payment),
+      due: row.due || "",
+    };
+  }
+  window.veloquidSaveFlow = () =>
+    saving(async () => {
+      if (flowCommitted || (flowMethod === "manual" && !flowDraft.name)) return;
+      const rows =
+        flowMethod === "manual"
+          ? [{ ...flowDraft, type: flowType }]
+          : discoveredAccounts().filter(
+              (a) =>
+                flowChosen.has(a.id) &&
+                (!flowMatches[a.id] || flowMatches[a.id] === "new"),
+            );
+      if (!rows.length) {
+        flowCreated = [];
+        flowCommitted = true;
+        flowGo("bankcomplete");
+        return;
+      }
+      const result = await command({
+        action: "accounts.create",
+        accounts: rows.map((row) => details(row, selectedBank.name)),
+      });
+      if (!result) return;
+      flowCreated = accounts.filter((a) => result.ids.includes(a.id));
+      flowCommitted = true;
+      flowGo("bankcomplete");
+    });
+  window.veloquidRemoveAccount = () =>
+    saving(async () => {
+      const account = accounts.find((a) => a.id === selectedAccountId);
+      if (!account) return;
+      if (
+        !confirm("Permanently remove this demo account? This cannot be undone.")
+      )
+        return;
+      const result = await command({
+        action: "account.remove",
+        id: account.id,
+        version: account.version,
+      });
+      if (result) {
+        location.hash = "accounts";
+        render();
+        toast("Account removed.");
+      }
+    });
+  document.addEventListener(
+    "submit",
+    (event) => {
+      if (event.target.id !== "bank-form") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void saving(async () => {
+        const existing = editingAccount
+          ? accounts.find((a) => a.id === selectedAccountId)
+          : null;
+        if (editingAccount && !existing)
+          throw new Error("Reload this account before editing.");
+        const row = {
+          ...existing,
+          name: $("#bank-name").value.trim(),
+          type: $("#bank-type").value,
+          balance: $("#bank-balance").value,
+          included: $("#bank-included").checked,
+          limit: $("#bank-limit")?.value || null,
+        };
+        const account = details(row, existing?.bank || selectedBank.name);
+        const result = await command(
+          existing
+            ? {
+                action: "account.update",
+                id: existing.id,
+                version: existing.version,
+                account,
+              }
+            : { action: "accounts.create", accounts: [account] },
+        );
+        if (result) {
+          selectedAccountId = result.ids[0];
+          $("#bank-dialog").close();
+          location.hash = "accountdetail";
+          render();
+          toast("Account saved.");
+        }
+      });
+    },
+    true,
+  );
+  const renderSelectedUi = render;
+  render = function () {
+    renderSelectedUi();
+    if (page === "accountdetail") {
+      $("#main .account-detail-banner")?.replaceChildren(
+        document.createTextNode("Saved demo account · No live bank connection"),
+      );
+      const notice = $("#main > .offline-info");
+      if (notice)
+        notice.textContent =
+          "Account changes are saved to your workspace. Transactions remain separate demo examples.";
+    }
+    if (page === "bankcomplete") {
+      const heading = $("#main .detail-content h2");
+      if (heading) heading.textContent = "Accounts saved";
+      const paragraph = $("#main .detail-content > p");
+      if (paragraph)
+        paragraph.textContent = `${flowCreated.length} demo account${flowCreated.length === 1 ? "" : "s"} saved to your workspace. Existing matches remain unchanged.`;
+    }
+    if (page === "bankreview")
+      document.querySelectorAll(".review-account small").forEach((el) => {
+        if (el.textContent === "Create in-memory sample account")
+          el.textContent = "Save a new demo account to your workspace";
+      });
+    const note = $(".reference-note > span");
+    if (note)
+      note.textContent =
+        "Veloquid · Demo workspace · Accounts saved; other demo changes reset on reload";
+  };
+  window.addEventListener("focus", () => {
+    if (owner)
+      void checkSession().catch(() => {
+        sessionReady = false;
+        toast("Unable to check sign-in. Reload before saving.");
+      });
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && owner)
+      void checkSession().catch(() => {
+        sessionReady = false;
+        toast("Unable to check sign-in. Reload before saving.");
+      });
+  });
+  window.veloquidUiMount = async (bootstrap) => {
+    owner = bootstrap.user.id;
+    hydrate(bootstrap.accounts);
+    pendingKey = sessionStorage.getItem(storageKey()) || "";
+    if (pendingKey && !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(pendingKey)) clearPending();
+    await checkSession();
+    if (pendingKey) await resolvePending();
+    render();
+    if (!$("#workspace-sign-out")) {
+      const button = document.createElement("button");
+      button.id = "workspace-sign-out";
+      button.type = "button";
+      button.textContent = "Sign out";
+      button.addEventListener("click", () => {
+        void request("/api/auth/logout", { method: "POST", body: "{}" })
+          .then(() => location.replace("/login"))
+          .catch((error) => toast(error.message));
+      });
+      $(".view-switch").appendChild(button);
+    }
+    const form = $("#bank-form");
+    form.querySelector("[type=submit]").textContent = "Save account";
+    form.querySelector(".offline-info").textContent =
+      "Demo account details are saved. No live bank connection is made.";
+  };
+})();
