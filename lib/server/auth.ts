@@ -1,0 +1,99 @@
+import { createHash, randomBytes } from "node:crypto";
+import { verify } from "@node-rs/argon2";
+import { cookies } from "next/headers";
+import { authDb } from "./db";
+import { HttpError, cookieName } from "./http";
+export const tokenHash = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+const DUMMY =
+  "$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+let verifications = 0;
+async function consumeLimits(username: string) {
+  const c = await authDb().connect();
+  let committed = false;
+  try {
+    await c.query("BEGIN");
+    for (const [bucket, max] of [
+      ["global", 100],
+      ["user:" + tokenHash(username), 8],
+    ] as const) {
+      const row = (
+        await c.query(
+          `INSERT INTO login_limits(bucket,started_at,attempts) VALUES($1,now(),1) ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN login_limits.started_at<now()-interval '15 minutes' THEN 1 ELSE login_limits.attempts+1 END,started_at=CASE WHEN login_limits.started_at<now()-interval '15 minutes' THEN now() ELSE login_limits.started_at END RETURNING attempts`,
+          [bucket],
+        )
+      ).rows[0];
+      if (row.attempts > max) {
+        await c.query("COMMIT");
+        committed = true;
+        throw new HttpError(429, "Too many sign-in attempts. Try again later.");
+      }
+    }
+    await c.query("COMMIT");
+    committed = true;
+  } catch (e) {
+    if (!committed) await c.query("ROLLBACK");
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+export async function login(username: unknown, password: unknown) {
+  if (
+    typeof username !== "string" ||
+    typeof password !== "string" ||
+    password.length > 1024
+  )
+    throw new HttpError(400, "Invalid sign-in details");
+  const normalized = username.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(normalized))
+    throw new HttpError(400, "Invalid sign-in details");
+  await consumeLimits(normalized);
+  if (verifications >= 2)
+    throw new HttpError(429, "Sign-in busy. Try again shortly");
+  verifications++;
+  let user;
+  let valid = false;
+  try {
+    user = (
+      await authDb().query(
+        "SELECT id,username,password_hash,disabled FROM app_users WHERE username=$1",
+        [normalized],
+      )
+    ).rows[0];
+    valid = await verify(user?.password_hash ?? DUMMY, password);
+  } finally {
+    verifications--;
+  }
+  if (!valid || !user || user.disabled)
+    throw new HttpError(401, "Username or password is incorrect");
+  const token = randomBytes(32).toString("base64url");
+  await authDb().query(
+    "INSERT INTO app_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",
+    [tokenHash(token), user.id],
+  );
+  return token;
+}
+export async function currentUser() {
+  const token = (await cookies()).get(cookieName())?.value;
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const row = (
+    await authDb().query(
+      `UPDATE app_sessions s SET last_seen_at=now() FROM app_users u WHERE s.user_id=u.id AND s.token_hash=$1 AND s.expires_at>now() AND s.last_seen_at>now()-interval '30 minutes' AND NOT u.disabled RETURNING u.id,u.username`,
+      [tokenHash(token)],
+    )
+  ).rows[0];
+  return row ? { id: String(row.id), username: String(row.username) } : null;
+}
+export async function requireUser() {
+  const user = await currentUser();
+  if (!user) throw new HttpError(401, "Sign in required");
+  return user;
+}
+export async function logout() {
+  const token = (await cookies()).get(cookieName())?.value;
+  if (token && /^[A-Za-z0-9_-]{43}$/.test(token))
+    await authDb().query("DELETE FROM app_sessions WHERE token_hash=$1", [
+      tokenHash(token),
+    ]);
+}

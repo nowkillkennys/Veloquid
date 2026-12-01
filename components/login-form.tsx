@@ -1,0 +1,69 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+export function LoginForm() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        const data = new FormData(e.currentTarget);
+        try {
+          const r = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username: data.get("username"),
+              password: data.get("password"),
+            }),
+          });
+          const result = await r.json();
+          if (!r.ok) throw new Error(result.error || "Unable to sign in");
+          router.replace("/accounts");
+          router.refresh();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Unable to sign in");
+          setBusy(false);
+        }
+      }}
+    >
+      <label htmlFor="username">Username</label>
+      <input
+        id="username"
+        name="username"
+        autoComplete="username"
+        minLength={3}
+        maxLength={64}
+        required
+        disabled={busy}
+      />
+      <label htmlFor="password">Password</label>
+      <input
+        id="password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        maxLength={1024}
+        required
+        disabled={busy}
+      />
+      {error && (
+        <p role="alert" className="error-text">
+          {error}
+        </p>
+      )}
+      <button className="source-action" disabled={busy}>
+        {busy ? "Signing in…" : "Sign in"}
+      </button>
+      <p className="offline-info">
+        Use your provisioned Veloquid demo login. Sign-in details are separate
+        from the old app.
+      </p>
+    </form>
+  );
+}

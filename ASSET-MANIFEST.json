@@ -1,0 +1,176 @@
+{
+  "project": "Veloquid",
+  "description": "Locally authored SVG assets. No extracted binary artwork is included. Institution tiles are generic identifiers, not official logos.",
+  "assets": [
+    {
+      "file": "account-balance.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "faf8b02db10fc0ed8696621c2a12f7ed837af4d47309445677e472375f6454f3"
+    },
+    {
+      "file": "accounts.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "fd347ca2f998e6c2df408977356f77c15af20156c9165db3df775fdb5917ec52"
+    },
+    {
+      "file": "activity.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "c907e32f09c1cd5ff4a421a6cff84985b7f8a349310cd1fca5378caddc34b9b6"
+    },
+    {
+      "file": "budgets.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "7d7e4a0d5b73a38f47cf740a20a5f7b6e4219234326f15638018a32817b45259"
+    },
+    {
+      "file": "car.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "463f1e5c1ed087c40aee9e4e30bcd0cdd33171a65e092a9208ba72f27442d894"
+    },
+    {
+      "file": "dashboard.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "cd5e6f74003af58bf08377b969850ad7abbedb0b95d9fe2825bc2f1b6b79c08f"
+    },
+    {
+      "file": "dining.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "701a750612552d91683e40819ad5a4402cc0274c7ce481847b67e974a02984b6"
+    },
+    {
+      "file": "food.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "e4f55a4d77610aab8093c7c0fa83b355c7b5d82e5e976db52231b4da5023d490"
+    },
+    {
+      "file": "gifts.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "a67978bdfc9def7adcd647f603ddd31f29d0824cb92df50e315777bc9b6ba552"
+    },
+    {
+      "file": "groceries.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "9bdb2dae7caaf394c200c071d220f9d19adaeb75410bb36059493e49aacb0c2c"
+    },
+    {
+      "file": "home.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "09a0a3b3c461ff41b854fffa0eb55a626fcbd66b6cd3e068cdd48214ab78d338"
+    },
+    {
+      "file": "institution-barclays.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "f2a2c54bec492648d4a6c65dd9ca5a070add40ad4c69745b7658c5c87b74f562"
+    },
+    {
+      "file": "institution-halifax.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "71ceeaf8dad973a1226cc656153148a6d4c4428b36205cd1e1f5bf3dc13b31fd"
+    },
+    {
+      "file": "institution-hsbc.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "9effaf914da0a69a387cd620fbbe5c784bc5a517dcb315cd5fb42093f4ad0f18"
+    },
+    {
+      "file": "institution-lloyds.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "8463e4934534e1c63db09f203ce13809eba7daf592ccb7d62e17b4caa667a164"
+    },
+    {
+      "file": "institution-metrobank.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "dfec796a27cc6cc74718d7f8f6bcfa051d6fd6893445ebb31c780120262e9bf9"
+    },
+    {
+      "file": "institution-monzo.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "7dc5da03509dbebd3b259fc60f9457464c64184a7f3e8dca0157526bb973e0df"
+    },
+    {
+      "file": "institution-nationwide.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "b867e0a50c3874c8141a7eb198fb321d8978db495de0c240e7af6a5a794bcc97"
+    },
+    {
+      "file": "institution-natwest.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "bc42dbfb80d7f41abbf916ef5b583728cdb7053b26524d9ced312463c48221d6"
+    },
+    {
+      "file": "institution-revolut.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "faf93275e1cd892a31e5a15231b2c8f74b8f4fb10cbf7edf97d7e6865cfcfa27"
+    },
+    {
+      "file": "institution-santander.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "043ec3d76e97253415481967b6edd8b19dd90038b29cd637715f142d2344bf5e"
+    },
+    {
+      "file": "institution-starlingbank.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "85e34fef6c6ef0fd60ca90afd23d92ce91f8050204d85d1b30a792b3e68584dd"
+    },
+    {
+      "file": "institution-tsb.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "7d0288a66ff73b4054243a8c2754dd535ec7139896d892d2227d91559d459e80"
+    },
+    {
+      "file": "intro-accounts.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "8068136073f4caa694669b92d1b598dbd5bc3387a3735c7fb85d6e9a66ac4a6a"
+    },
+    {
+      "file": "intro-budgets.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "9502251c4a399bd6337dfc95575c8daa0461923021726edc9b2f4934ae4a04c9"
+    },
+    {
+      "file": "intro-planner.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "344eb90d60a6e204e23ddda8617fd8ab244d27e187ee60d41157d6f41fba8829"
+    },
+    {
+      "file": "luggage.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "bb14b8c3a83d332b2708b4926044470776e1ec988a0307e8a7b5dc04af96bd4c"
+    },
+    {
+      "file": "money.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "84d2f175a2423fe5b57ca7a8c7eec97ab74287abd71b34dc3e30081c150c95bf"
+    },
+    {
+      "file": "more.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "5f645f9ab12ecf0e329af7ad32bbde75360ea8dc5344f0de2037e511205408a6"
+    },
+    {
+      "file": "planner.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "ef87bd44b40d1b09cfa8616ccbcbfc696ad7e9b846f477773dc80a12a2abac67"
+    },
+    {
+      "file": "report-intro.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "ac571232b7c66a6dd3c563a6f48c5150c02e8ad942ca13dd32681a9a7228382d"
+    },
+    {
+      "file": "settings.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "9a806583c6a01b933fa62b42b62f26776d67aa98b4f7e4cbfbac42d4190d1c8a"
+    },
+    {
+      "file": "shopping.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "bf48abf8fcde28063bfe3aef1930cb982be479ec649a4d0472b076bdaaa0b812"
+    },
+    {
+      "file": "veloquid.svg",
+      "origin": "Authored locally for Veloquid with SVG primitives",
+      "sha256": "edb31615ceab1305ea7cc55abd0747fa04cf03c045cad6dcef56d3eee8444473"
+    }
+  ]
+}
