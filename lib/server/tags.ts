@@ -1,4 +1,6 @@
 import { forOwner } from "./db";
+import type { PoolClient } from "pg";
+import { detachBudgetTags } from "./budget-storage";
 import { open, seal, fingerprint } from "./encryption";
 import { HttpError, onlyFields, uuid } from "./http";
 interface Tag {
@@ -35,20 +37,31 @@ const icons = [
 ];
 const context = (owner: string, version: number) =>
   `veloquid:tags:v1:${owner}:${version}`;
+export const builtinTagIds = [
+  "tag-0",
+  "tag-1",
+  "tag-2",
+  "tag-3",
+  "tag-4",
+  "tag-5",
+  "tag-6",
+  "uncategorised",
+];
+export async function loadTags(c: PoolClient, owner: string) {
+  const row = (
+    await c.query("SELECT payload,version FROM tag_sets WHERE user_id=$1", [
+      owner,
+    ])
+  ).rows[0];
+  return row
+    ? {
+        version: row.version,
+        ...open<TagSet>(row.payload, context(owner, row.version)),
+      }
+    : { version: 0, tags: [] as Tag[], detailed: false };
+}
 export async function readTags(owner: string) {
-  return forOwner(owner, async (c) => {
-    const row = (
-      await c.query("SELECT payload,version FROM tag_sets WHERE user_id=$1", [
-        owner,
-      ])
-    ).rows[0];
-    return row
-      ? {
-          version: row.version,
-          ...open<TagSet>(row.payload, context(owner, row.version)),
-        }
-      : { version: 0, tags: [], detailed: false };
-  });
+  return forOwner(owner, (c) => loadTags(c, owner));
 }
 function checked(input: Record<string, unknown>): TagSet {
   if (
@@ -117,7 +130,7 @@ export async function saveTags(
     signature = fingerprint({ action: "tags.save", owner, version, data });
   return forOwner(owner, async (c) => {
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-      "tags:" + owner,
+      "planning:" + owner,
     ]);
     const prior = (
       await c.query(
@@ -144,6 +157,15 @@ export async function saveTags(
         409,
         "Tags changed in another tab. Reload before saving again.",
       );
+    const previous = await loadTags(c, owner);
+    const remaining = new Set(data.tags.map((t) => t.id));
+    await detachBudgetTags(
+      c,
+      owner,
+      new Set(
+        previous.tags.filter((t) => !remaining.has(t.id)).map((t) => t.id),
+      ),
+    );
     const next = version + 1,
       payload = seal(data, context(owner, next));
     await c.query(

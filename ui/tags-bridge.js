@@ -49,12 +49,15 @@
     customTagIcons = Object.create(null);
     for (const tag of saved) customTagIcons[tag.name] = tag.icon;
   }
-  async function refresh() {
-    const data = await workspace().request("/api/tags");
+  window.veloquidTagsHydrate = function (data) {
     version = data.version;
     saved = data.tags;
     savedDetailed = data.detailed;
     apply(true);
+  };
+  async function refresh() {
+    window.veloquidTagsHydrate(await workspace().request("/api/tags"));
+    if (window.veloquidBudgetsRefresh) await window.veloquidBudgetsRefresh();
   }
   function clearPending() {
     pendingKey = "";
@@ -127,9 +130,7 @@
       clearPending();
       if ($("#feature-dialog").open) $("#feature-dialog").close();
       render();
-      toast(
-        "Custom tags saved. Transaction and budget edits are still demo changes.",
-      );
+      toast("Custom tags saved. Transaction edits are still demo changes.");
     } catch (e) {
       error(e.message || "Unable to save. Retry the same tag change.");
     } finally {
@@ -194,7 +195,7 @@
       if (!row) return;
       if (
         !confirm(
-          "Permanently delete this custom tag? Demo transactions using it move to Uncategorised, and child tags lose this parent.",
+          "Permanently delete this custom tag? It will be removed from saved budget selections. Demo transactions using it move to Uncategorised, and child tags lose this parent.",
         )
       )
         return;
@@ -239,7 +240,7 @@
       const note = document.createElement("p");
       note.className = "offline-info";
       note.textContent =
-        "Up to 25 custom tags, with colours, icons and optional parents, are saved to your workspace. Transaction assignments and budgets still use demo data.";
+        "Up to 25 custom tags, with colours, icons and optional parents, are saved to your workspace. Transaction assignments and budget spending figures still use demo data.";
       $("#main").prepend(note);
     }
     if ($("#feature-dialog")?.open && featureFormType === "tag") {

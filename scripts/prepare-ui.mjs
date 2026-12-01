@@ -54,3 +54,8 @@ writeFileSync(
   "public/ui/tags-bridge.js",
   readFileSync("ui/tags-bridge.js", "utf8"),
 );
+
+writeFileSync(
+  "public/ui/budgets-bridge.js",
+  readFileSync("ui/budgets-bridge.js", "utf8"),
+);

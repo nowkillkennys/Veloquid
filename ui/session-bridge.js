@@ -307,7 +307,7 @@
     const note = $(".reference-note > span");
     if (note)
       note.textContent =
-        "Veloquid · Demo workspace · Accounts, profile and custom tags saved; other demo changes reset on reload";
+        "Veloquid · Demo workspace · Saved: accounts, profile, tags and budgets · Other changes are demos";
   };
   window.addEventListener("focus", () => {
     if (owner)
@@ -345,6 +345,7 @@
     if (pendingKey) await resolvePending();
     if (window.veloquidProfileMount) await window.veloquidProfileMount();
     if (window.veloquidTagsMount) await window.veloquidTagsMount();
+    if (window.veloquidBudgetsMount) await window.veloquidBudgetsMount();
     render();
     if (!$("#workspace-sign-out")) {
       const button = document.createElement("button");

@@ -10,12 +10,13 @@ The full reference UI is the chosen app UI. It now mounts inside the authenticat
 | Bank/catalogue flows | Full flow retained; saves manual/demo discovered accounts, keeps existing matches unchanged; no provider contact |
 | Profile and About you wizard | Encrypted saved name, optional pronoun, yearly salary and goal; optimistic versions and save recovery |
 | Custom tags | Encrypted saved definitions, colours/icons/parents and detailed-tags preference; create/edit/delete, cycle validation, optimistic versions and recovery |
-| Transactions, budgets, reports, planner, remaining settings | Original interactive demo screens; changes remain in memory |
+| Budgets | Encrypted saved targets, stable tag references and period preferences; create/edit/delete and preset flow; exact pennies, optimistic versions and save recovery; spending remains demo-based |
+| Transactions, reports, planner, remaining settings | Original interactive demo screens; changes remain in memory |
 | PDF extraction/review, real financial ledger | Not integrated; old app remains separate reference |
 | AI and live services | Not connected |
 
-The UI states that accounts, profile and custom tags are saved and other demo changes reset on reload. Its synthetic transactions are separate examples, not transactions loaded for saved accounts. The source preview at port 13031 is a preserved snapshot; port 13032 is the authenticated app.
+The UI states that accounts, profile, custom tags and budget definitions are saved and other demo changes reset on reload. Its synthetic transactions are separate examples, not transactions loaded for saved accounts. The source preview at port 13031 is a preserved snapshot; port 13032 is the authenticated app.
 
 Do not touch the previous app/database. Tests remain paused. Compilation/build and source inspection are allowed. Before real-data release, resume approved verification, validate financial ledger semantics, secure deployment and encrypted backups/recovery, key rotation, MFA and independent security review. Application AES does not establish encrypted Docker volumes or certification.
 
-When persisted transactions/budgets are added, reference custom tags by their stable UUIDs and handle rename/delete within the same server transaction. The present tag bridge only remaps the existing in-memory demo records.
+Saved budgets reference custom tags by stable UUIDs. Tag and budget commands share an owner planning lock; deleting a tag removes its saved budget references and increments the budget version in the same transaction. Persisted transaction integration must likewise use stable tag IDs. Current transaction assignments and spending figures remain in-memory demo data.

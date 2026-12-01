@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       await saveTags(
         user,
         request.headers.get("idempotency-key"),
-        await readWrite(request),
+        await readWrite(request, 16384),
       ),
     );
   } catch (e) {

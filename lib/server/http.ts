@@ -25,6 +25,7 @@ export function appOrigin() {
 }
 export async function readWrite(
   request: Request,
+  maxBytes: 8192 | 16384 | 65536 = 8192,
 ): Promise<Record<string, unknown>> {
   if (
     request.headers.get("origin") !== appOrigin().origin ||
@@ -42,7 +43,7 @@ export async function readWrite(
       const r = await reader.read();
       if (r.done) break;
       count += r.value.byteLength;
-      if (count > 8192) {
+      if (count > maxBytes) {
         await reader.cancel();
         throw new HttpError(413, "Request too large");
       }
