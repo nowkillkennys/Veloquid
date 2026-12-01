@@ -1,8 +1,7 @@
-import { randomBytes, createCipheriv } from "node:crypto";
-import { mkdir, open, readFile, chmod, appendFile, rm } from "node:fs/promises";
-import { createWriteStream } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { encryptBackup } from "./backup-format.mjs";
+import { mkdir, open, readFile, chmod, rm } from "node:fs/promises";
 import { spawn } from "node:child_process";
-import { pipeline } from "node:stream/promises";
 await mkdir(".local/backups", { recursive: true, mode: 0o700 });
 await chmod(".local/backups", 0o700);
 const keyPath = ".local/backup.key";
@@ -25,16 +24,6 @@ const fileName =
   ".local/backups/veloquid-" +
   new Date().toISOString().replace(/[:.]/g, "-") +
   ".pg.aesgcm";
-const header = Buffer.from("VELOQUID-BACKUP-v1\n"),
-  iv = randomBytes(12),
-  cipher = createCipheriv("aes-256-gcm", key, iv);
-cipher.setAAD(header);
-const file = await open(fileName, "wx", 0o600);
-try {
-  await file.writeFile(Buffer.concat([header, iv]));
-} finally {
-  await file.close();
-}
 const child = spawn(
   "docker",
   [
@@ -62,19 +51,17 @@ const done = new Promise((resolve, reject) => {
     code === 0 ? resolve() : reject(new Error("Backup process failed")),
   );
 });
+let backupWritten = false;
+const writing = encryptBackup(child.stdout, fileName, key).then(() => { backupWritten = true; });
 try {
   await Promise.all([
-    pipeline(
-      child.stdout,
-      cipher,
-      createWriteStream(fileName, { flags: "a", mode: 0o600 }),
-    ),
+    writing,
     done,
   ]);
-  await appendFile(fileName, cipher.getAuthTag());
   console.log("Encrypted local backup created: " + fileName);
 } catch {
   child.kill("SIGKILL");
-  await rm(fileName, { force: true });
+  await writing.catch(() => {});
+  if (backupWritten) await rm(fileName, { force: true });
   throw new Error("Encrypted backup failed; do not apply migrations.");
 }

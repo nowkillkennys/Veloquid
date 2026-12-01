@@ -16,7 +16,8 @@ try{
  run('docker',['build','--target','app','-t','veloquid-app','.']);
  run('docker',['build','--target','extractor','-t','veloquid-extractor','.']);
  run('docker',[...compose,'up','-d','--wait','db','app','extractor','ingress']);
- run('docker',[...compose,'run','--rm','--no-deps','verify','--test','tests/banking.test.mjs','tests/provider-adapters.test.mjs','tests/bank-storage.test.mjs','tests/integration.test.mjs']);
+ run('docker',[...compose,'run','--rm','--no-deps','verify','--test','tests/banking.test.mjs','tests/provider-adapters.test.mjs','tests/bank-storage.test.mjs','tests/planner-boundaries.test.mjs','tests/analytics.test.mjs','tests/backup-format.test.mjs','tests/integration.test.mjs','tests/session-boundaries.test.mjs']);
+ run(process.execPath,['scripts/verify-backup-restore.mjs']);
 }catch(error){failure=error;}
 finally{
  // Fail closed: retain the generated scope file if Docker cleanup failed so it

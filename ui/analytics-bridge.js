@@ -285,7 +285,7 @@
       for (let n = 1; n <= count; n++) {
         value -= sum(
           monthTx().filter(
-            (t) => t.amount < 0 && Number(t.date.slice(8)) === n,
+            (t) => !t.transferId && !t.excludeFromReports && t.amount < 0 && Number(t.date.slice(8)) === n,
           ),
         );
         values.push(value);

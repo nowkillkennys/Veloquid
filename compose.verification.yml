@@ -76,6 +76,8 @@ services:
     volumes:
       - ./tests:/app/tests:ro
       - ./lib:/app/lib:ro
+      - ./ui:/app/ui:ro
+      - ./scripts:/app/scripts:ro
     networks: [private, extraction]
     read_only: true
     tmpfs: [/tmp:mode=1777]

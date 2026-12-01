@@ -12,16 +12,16 @@ Verification resumed on 2026-12-01. See docs/verification-results.md and the exe
 
 ## Financial and UI boundaries beyond exercised cases
 
-- Weekly/four-weekly/monthly budget boundaries and historical view dates; tag parent cycles/rename cascades, overlapping budgets, refunds/exclusions and category drill-down across months.
-- Planner weekday intervals/end dates/year bounds, all-occurrence edits/date shifts, overdue/day 30 projection boundary, no-selected-account behavior and completed recurring series.
+- Broader overlapping-budget/category drill-down combinations and browser rendering across historical months. Automated checks cover weekly/four-weekly/monthly boundaries, refunds/exclusions and tag parent cycles/rename/delete cascades.
+- Broader browser planner editing and projection combinations. Automated checks cover weekday intervals/end dates/year bounds, scoped edits/removal, paid-occurrence preservation, overdue/day 30 projection and no-selected-account behavior.
 - Every desktop/phone route and modal, keyboard/focus/accessibility, device sizes/cross-browser behavior, stale multi-tab edits and sign-in changes during asynchronous UI operations.
 - Statement new-file failure/timeout/oversize while old previews exist, sign-in change mid-read, malformed/encrypted/scanned/large PDFs and worker temp cleanup/resource/credential isolation under failures. Only synthetic text-PDF success and malformed rejection plus manual CSV editing were exercised so far.
 - Jobs/worker end-to-end lease expiry, backoff, races with disconnect/reconnect, revocation uncertainty and retry UX. Provider network behavior remains untested; polling is the prepared path and no public webhook receiver is registered.
-- Login/idle/disabled-user/rate-limit edge cases beyond exercised session ownership/password revocation.
+- Multi-device/browser session UX under concurrent requests. HTTP checks cover missing/malformed sessions, logout, idle/absolute expiry, disabled users, login rate limits, oversized requests and password revocation.
 
 ## Operations and release
 
-- Encrypted backup restore rehearsal, corruption/wrong-key failure and recovery procedures with isolated synthetic fixtures first; review actual key custody separately without exposing keys.
+- Operational recovery/key custody with actual deployment keys. The isolated synthetic encrypted backup restore rehearsal and corruption/wrong-key rejection now pass.
 - Production TLS, encrypted host/database volumes/backups, rotation/recovery, MFA/idle-lock UX and independent security review. No bank-grade/certification claim.
 - Storage/retention policy before larger histories: current caps remain 1,000 transactions/sources, 100 retained attempts, 50 connections, 20 budgets and 240 predictions. No silent truncation/deletion.
 - Review/apply bank migrations only after backup and release approval; do not reset saved volumes.
