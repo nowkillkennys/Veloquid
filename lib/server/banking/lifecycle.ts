@@ -136,7 +136,8 @@ const transitions: Record<ConnectionState, readonly ConnectionState[]> = {
 export function transitionConnection(input: Connection, state: ConnectionState, now = new Date()): Connection {
   const c = validateConnection(input);
   if (state === c.state) return c;
-  if (!transitions[c.state].includes(state)) return invalid();
+  if (!transitions[c.state].includes(state) || !Number.isFinite(now.getTime()) ||
+      now.toISOString() < c.updatedAt) return invalid();
   return validateConnection({ ...c, state, generation: c.generation + 1,
     secret: state === "disconnected" ? null : c.secret, updatedAt: now.toISOString() });
 }

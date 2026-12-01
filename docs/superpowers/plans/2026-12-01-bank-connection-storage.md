@@ -48,8 +48,8 @@ This is the encrypted lifecycle-storage portion of the approved design. Provider
 **Consumes:** `ProviderId`, `Environment` from `lib/banking/types.ts`; `ConnectionSecret` from internal contracts.
 **Produces:** validated `Attempt`, `Connection`, `ConnectionView`, `transitionConnection` and `connectionView`.
 
-- [ ] Read the approved design, current encryption/db/http modules, contracts, migration grants and command lock conventions.
-- [ ] Create `lifecycle.ts` with these exact state/data shapes:
+- [x] Read the approved design, current encryption/db/http modules, contracts, migration grants and command lock conventions.
+- [x] Create `lifecycle.ts` with these exact state/data shapes:
 
 ```ts
 export type ConnectionState = 'awaiting_mapping' | 'connected' |
@@ -90,20 +90,20 @@ export interface ConnectionView {
 }
 ```
 
-- [ ] Use strict runtime object/field validation on decrypted data: UUIDs; exact enum values; finite ISO UTC timestamps; safe positive generation; labels trimmed 1–80 characters; bounded token/session fields up to 16 KiB; reject a secret whose provider differs from the connection. Disconnected records require null secret. Reject unknown properties, not just unknown states. Maximum decrypted JSON UTF-8 size is 64 KiB per record.
-- [ ] Generate state with `randomBytes(32).toString('base64url')`; persist only `fingerprint({purpose:'bank-state-v1',state})`. Attempt lifetime is ten minutes. Redirect URL must equal an exact registered server configuration value, never a browser-supplied URL. Keep generation functions internal; no endpoint or browser token is added.
-- [ ] Implement `connectionView(connection)` with explicit field construction; never object spread or deletion of secret fields after spreading. It returns exactly `ConnectionView`.
-- [ ] Implement transition table: awaiting_mapping → connected or disconnect_pending; connected → reconnect_required or disconnect_pending; reconnect_required → awaiting_mapping or disconnect_pending; disconnect_pending → disconnected. Terminal disconnected cannot reconnect in place. Any identity/provider/environment change is rejected; reconnect creates a fresh attempt. Increment generation on every state transition; preserve last sync/consent metadata unless explicitly replaced by a verified caller. Repeated same-state request is a no-op that does not advance generation; it must still require the current optimistic version.
-- [ ] Record deferred cases for secret-provider mismatch, malformed timestamp, 64KiB overflow, explicit DTO redaction and all rejected state transitions.
-- [ ] Run production-target TypeScript compilation in Docker (existing build stage) and `git diff --check`; do not run lifecycle functions as mutation journeys.
-- [ ] Commit with `Add validated bank connection lifecycle types`.
+- [x] Use strict runtime object/field validation on decrypted data: UUIDs; exact enum values; finite ISO UTC timestamps; safe positive generation; labels trimmed 1–80 characters; bounded token/session fields up to 16 KiB; reject a secret whose provider differs from the connection. Disconnected records require null secret. Reject unknown properties, not just unknown states. Maximum decrypted JSON UTF-8 size is 64 KiB per record.
+- [x] Generate state with `randomBytes(32).toString('base64url')`; persist only `fingerprint({purpose:'bank-state-v1',state})`. Attempt lifetime is ten minutes. Redirect URL must equal an exact registered server configuration value, never a browser-supplied URL. Keep generation functions internal; no endpoint or browser token is added.
+- [x] Implement `connectionView(connection)` with explicit field construction; never object spread or deletion of secret fields after spreading. It returns exactly `ConnectionView`.
+- [x] Implement transition table: awaiting_mapping → connected or disconnect_pending; connected → reconnect_required or disconnect_pending; reconnect_required → awaiting_mapping or disconnect_pending; disconnect_pending → disconnected. Terminal disconnected cannot reconnect in place. Any identity/provider/environment change is rejected; reconnect creates a fresh attempt. Increment generation on every state transition; preserve last sync/consent metadata unless explicitly replaced by a verified caller. Repeated same-state request is a no-op that does not advance generation; it must still require the current optimistic version.
+- [x] Record deferred cases for secret-provider mismatch, malformed timestamp, 64KiB overflow, explicit DTO redaction and all rejected state transitions.
+- [x] Run production-target TypeScript compilation in Docker (existing build stage) and `git diff --check`; do not run lifecycle functions as mutation journeys.
+- [x] Commit with `Add validated bank connection lifecycle types`.
 
 ### Task 2: Owner-scoped schema and encrypted repository
 
 **Consumes:** Task1 validated lifecycle types and `seal/open/fingerprint`, `forOwner` helpers.
 **Produces:** database migration and repository operations accepting an existing `PoolClient` inside authenticated `forOwner` transactions.
 
-- [ ] Add transactional migration `011-bank-connections.sql` with two tables:
+- [x] Add transactional migration `011-bank-connections.sql` with two tables:
 
 ```sql
 CREATE TABLE bank_authorisation_attempts (
@@ -122,28 +122,30 @@ CREATE TABLE bank_connections (
 );
 ```
 
-- [ ] Enable and FORCE ROW LEVEL SECURITY on both tables; copy the existing `app.user_id` owner-only USING/WITH CHECK policies from migration010. Revoke PUBLIC privileges; grant finance role only SELECT/INSERT/UPDATE. Do not grant auth role access. Include BEGIN/COMMIT. Do not apply migration or rebuild DB volume.
-- [ ] Use encrypted contexts `veloquid:bank-attempt:v1:${owner}:${id}:${version}` and `veloquid:bank-connection:v1:${owner}:${id}:${version}`. Validate decrypted identity equals query owner/id; context alone is not a substitute for payload validation. Select/update by both owner and resource ID even with RLS.
-- [ ] Define repository functions `insertAttempt(c, attempt)`, `loadAttempt(c, owner, id)`, `insertConnection(c, connection)`, `loadConnection(c, owner, id)`, `saveConnection(c, owner, id, expectedVersion, expectedGeneration, next)` and `listConnectionViews(c, owner)`. Loads return `{version,data}` or null. Inserts have version1 and duplicate IDs fail. Save uses SQL `WHERE user_id=$1 AND id=$2 AND version=$3` and checks current generation while row locked; no matching row is a conflict, never an upsert. Every next payload is revalidated and freshly sealed.
-- [ ] Cap retained connection records at 50 per owner and attempts at 100 per owner, checked under an owner-specific advisory transaction lock using an explicit namespace separate from financial locks. Never take account/planning locks here or call external services while locked. Attempts count includes consumed/cancelled rows; at capacity return a clear error, no silent deletion. List is bounded and ordered by local ID; returns redacted views only. Future retention cleanup requires an explicit policy rather than silently discarding evidence.
-- [ ] Implement `completeAttempt(c, owner, attemptId, state, connection)` with a row lock: verify pending state, time window and state digest using constant-time comparison of equal-length validated digest buffers. Connection owner/provider/environment must match attempt; require fresh connection state awaiting_mapping, generation1, no claimed successful sync. Atomically mark attempt consumed and insert connection in the caller's single transaction. A retry/replay must conflict, not insert again. External exchange is not invoked here; do not claim this local atomicity solves uncertainty in a provider exchange.
-- [ ] `saveConnection` must reject stale generation/version, immutable identity changes and invalid state transitions. Final disconnected transition clears encrypted secret only after the eventual service has confirmed provider revocation; repository cannot claim remote revocation. Deletion is not an exposed operation.
-- [ ] Source-review against Review Focus1–5; add deferred cross-owner ciphertext swap, concurrent completion, stale-generation write, secret-redaction and corruption cases to the verification queue.
-- [ ] Run TypeScript build and `git diff --check`. Inspect schema text only, no database journeys. Commit with `Prepare encrypted owner-scoped bank connection storage`.
+- [x] Enable and FORCE ROW LEVEL SECURITY on both tables; copy the existing `app.user_id` owner-only USING/WITH CHECK policies from migration010. Revoke PUBLIC privileges; grant finance role only SELECT/INSERT/UPDATE. Do not grant auth role access. Include BEGIN/COMMIT. Do not apply migration or rebuild DB volume.
+- [x] Use encrypted contexts `veloquid:bank-attempt:v1:${owner}:${id}:${version}` and `veloquid:bank-connection:v1:${owner}:${id}:${version}`. Validate decrypted identity equals query owner/id; context alone is not a substitute for payload validation. Select/update by both owner and resource ID even with RLS.
+- [x] Define repository functions `insertAttempt(c, attempt)`, `loadAttempt(c, owner, id)`, `insertConnection(c, connection)`, `loadConnection(c, owner, id)`, `saveConnection(c, owner, id, expectedVersion, expectedGeneration, next)` and `listConnectionViews(c, owner)`. Loads return `{version,data}` or null. Inserts have version1 and duplicate IDs fail. Save uses SQL `WHERE user_id=$1 AND id=$2 AND version=$3` and checks current generation while row locked; no matching row is a conflict, never an upsert. Every next payload is revalidated and freshly sealed.
+- [x] Cap retained connection records at 50 per owner and attempts at 100 per owner, checked under an owner-specific advisory transaction lock using an explicit namespace separate from financial locks. Never take account/planning locks here or call external services while locked. Attempts count includes consumed/cancelled rows; at capacity return a clear error, no silent deletion. List is bounded and ordered by local ID; returns redacted views only. Future retention cleanup requires an explicit policy rather than silently discarding evidence.
+- [x] Implement `completeAttempt(c, owner, attemptId, state, connection)` with a row lock: verify pending state, time window and state digest using constant-time comparison of equal-length validated digest buffers. Connection owner/provider/environment must match attempt; require fresh connection state awaiting_mapping, generation1, no claimed successful sync. Atomically mark attempt consumed and insert connection in the caller's single transaction. A retry/replay must conflict, not insert again. External exchange is not invoked here; do not claim this local atomicity solves uncertainty in a provider exchange.
+- [x] `saveConnection` must reject stale generation/version, immutable identity changes and invalid state transitions. Final disconnected transition clears encrypted secret only after the eventual service has confirmed provider revocation; repository cannot claim remote revocation. Deletion is not an exposed operation.
+- [x] Source-review against Review Focus1–5; add deferred cross-owner ciphertext swap, concurrent completion, stale-generation write, secret-redaction and corruption cases to the verification queue.
+- [x] Run TypeScript build and `git diff --check`. Inspect schema text only, no database journeys. Commit with `Prepare encrypted owner-scoped bank connection storage`.
 
 ### Task 3: Documentation and verification handoff
 
 **Consumes:** Tasks1–2, existing disabled endpoint/callback and Docker build.
 **Produces:** reviewable, unapplied storage foundation with honest readiness status.
 
-- [ ] Update provider setup and PORTING: encrypted repository/schema exist in source; migration011 is unapplied; no records, codes or tokens have been created; callback/status remain disabled; no provider transport or live sync exists.
-- [ ] Add all Task1/2 deferred cases to verification queue and include rollback failure, wrong key/version context, zero updated rows, resource limits, and rejection of generation regression. Mark every runtime case unexecuted under the user pause.
-- [ ] Before any eventual migration application, require the normal encrypted backup and schema-role verification workflow when verification resumes. Do not run it in this phase.
-- [ ] Run final Docker Node22 production build and `git diff --check`. Review git diff filenames to ensure no private files/manifest/provider credentials were changed. No tests, authenticated mutations, external provider calls or migration execution.
-- [ ] Review full phase diff independently according to the active execution skill. Fix material issues using allowed source/build checks and report the test limitation explicitly.
-- [ ] Commit docs with `Document unapplied banking lifecycle storage and verification boundary`.
-- [ ] Report source/build status and remaining transport/mapping/sync work; do not describe storage preparation as a bank connection.
+- [x] Update provider setup and PORTING: encrypted repository/schema exist in source; migration011 is unapplied; no records, codes or tokens have been created; callback/status remain disabled; no provider transport or live sync exists.
+- [x] Add all Task1/2 deferred cases to verification queue and include rollback failure, wrong key/version context, zero updated rows, resource limits, and rejection of generation regression. Mark every runtime case unexecuted under the user pause.
+- [x] Before any eventual migration application, require the normal encrypted backup and schema-role verification workflow when verification resumes. Do not run it in this phase.
+- [x] Run final Docker Node22 production build and `git diff --check`. Review git diff filenames to ensure no private files/manifest/provider credentials were changed. No tests, authenticated mutations, external provider calls or migration execution.
+- [x] Review full phase diff independently according to the active execution skill. Fix material issues using allowed source/build checks and report the test limitation explicitly.
+- [x] Commit docs with `Document unapplied banking lifecycle storage and verification boundary`.
+- [x] Report source/build status and remaining transport/mapping/sync work; do not describe storage preparation as a bank connection.
 
 ## Self-review
 
 This plan implements only encrypted lifecycle persistence from the approved design. It does not enable UI consent or provider networking; this prevents unverified callback/exchange logic from handling tokens. All five review-focus conditions have explicit repository/validation work and named deferred verification cases. Provider request retries, callback reauthentication, cross-provider mapping, sync jobs, reconciliation and confirmed remote revocation remain required dependent plans before live use.
+
+Execution: implemented on `feat/bank-provider-foundation`; migration011 remains unapplied, no route calls the repository. Source review caught backward transition timestamps; both pure transition and persistence now reject regression. Docker Node22 build is the compile check; tests and runtime mutation/security journeys remain unexecuted per user instruction. No keys/configuration inspected, no provider transport or live enablement.

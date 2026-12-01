@@ -22,3 +22,18 @@ These checks have not been run. Resume only when the user asks.
 - Callback remains fail-closed; no codes or credentials are stored.
 
 Only compilation, syntax and source checks were performed for this slice. Runtime financial, owner-race and security journeys remain paused.
+
+## Bank connection lifecycle storage — all runtime cases deferred
+
+- Swap ciphertext across owners, IDs, purposes or versions; authenticate failure and no writes. Finance RLS rejects another owner; auth role has no access. Missing owner transaction scope fails closed.
+- Reject malformed/noncanonical UUIDs/timestamps, unknown fields/states, mismatched secret/provider, disconnected secrets, invalid 64KiB plaintext or oversized envelopes; do not echo payloads in errors.
+- Explicit connection views contain only local ID/provider/environment/status/institution label and consent/sync timestamps, with no state/token/session/external IDs.
+- Expired, cancelled, consumed, future-dated or wrong-state attempts cannot complete. Concurrent completion produces one connection; insertion/update failure rolls back both records under `forOwner`.
+- Reject wrong provider/environment/owner on completion; only generation1 awaiting-mapping records with no successful sync can be inserted.
+- Reject stale versions/generations, generation regression, backward update timestamps, immutable identity changes, unsupported transitions and zero-row updates. Same-state writes are true no-ops; cannot replace credentials or metadata.
+- Verify disconnect-pending invalidates earlier worker generation; disconnected clears secret only after future service confirms remote revocation. No implicit reconnect of a terminal record.
+- Concurrent capacity checks enforce 100 retained attempts/50 retained connections; consumed rows still count; no silent deletion or truncation.
+- Verify exact trusted redirect configuration and ten-minute attempt lifetime; only a digest is persisted, fresh state is returned transiently.
+- Before applying migration011: encrypted backup, schema/least-privilege review, rollback rehearsal and resumed verification. Migration remains unapplied.
+
+Docker Node22 compilation/build and source review are allowed evidence; these do not establish the unexecuted concurrency/security properties above.
