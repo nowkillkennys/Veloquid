@@ -3,7 +3,7 @@
   let version = 0,
     saved = [],
     duration = "Monthly",
-    start = "2026-12-01",
+    start = new Date().toISOString().slice(0, 7) + "-01",
     busy = false,
     pendingKey = "",
     pendingBody = "";

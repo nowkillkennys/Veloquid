@@ -73,3 +73,8 @@ Before any live data: provider entitlement/coverage/cost confirmation, private c
 - Save history with reviewed limit/minimum payment/due date, then apply its matching closing balance with blank optional fields: preserve existing reviewed-history metadata and keep current account metadata unchanged unless explicitly supplied.
 - Explicit zero limit/payment replaces a previous value; nonblank supplied metadata updates history as reviewed.
 - Change the account kind after saving history, then request application of that old statement: reject rather than reinterpret its closing balance using a different asset/debt sign convention. No account/history/receipt mutation on rejection.
+
+## Budget default date — runtime checks deferred
+
+- A new owner without saved budgets receives the first day of the current UTC month as the default anchor, including after a month/year rollover; no December2026 demo date leaks into the connected app.
+- Existing saved budget anchors remain unchanged when refreshing, viewing historical reports or reopening settings. The static reference snapshot remains untouched.

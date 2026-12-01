@@ -29,7 +29,7 @@ export async function loadBudgets(c: PoolClient, owner: string) {
         version: 0,
         budgets: [] as Budget[],
         duration: "Monthly",
-        start: "2026-12-01",
+        start: new Date().toISOString().slice(0, 7) + "-01",
       };
 }
 export async function storeBudgets(
