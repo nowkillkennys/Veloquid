@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { validateRuntime } from "./runtime-validation";
 import { open, seal } from "../encryption";
 import { HttpError } from "../http";
 import { recordId, positiveVersion } from "./lifecycle";
@@ -36,14 +37,7 @@ export async function bankLock(c: PoolClient, owner: string) {
   await c.query("SELECT pg_advisory_xact_lock(1848112701,hashtext($1))", [owner]);
 }
 function bounded<K extends Kind>(kind: K, value: Data<K>): Data<K> {
-  if (!value || typeof value !== "object" || Buffer.byteLength(JSON.stringify(value)) > 2 * 1024 * 1024)
-    throw new HttpError(409, "Bank data needs review or exceeds storage capacity");
-  if (kind === "connection") {
-    const data = value as ConnectionRuntime;
-    if (!Array.isArray(data.accounts) || data.accounts.length > 100 || !Array.isArray(data.sources) || data.sources.length > 1000 ||
-        !Array.isArray(data.mappings) || data.mappings.length > 100) throw new HttpError(409, "Bank data capacity reached");
-  }
-  return value;
+  return validateRuntime(kind,value) as Data<K>;
 }
 export async function loadRuntime<K extends Kind>(c: PoolClient, owner: string, id: string, kind: K): Promise<{version:number;data:Data<K>} | null> {
   recordId(owner); recordId(id);

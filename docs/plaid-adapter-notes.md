@@ -10,7 +10,7 @@ Transactions reverse Plaid's outflow-positive amount convention and retain pendi
 
 Sync deliberately does not filter by input from/to: an incremental cursor covers its complete update, including older modifications and removals. Filtering while advancing the cursor would permanently omit those changes. Callers decide their display/import window after durable reconciliation. A record limit failure requires a larger approved limit (maximum 10,000) or a different ingestion strategy; it never silently skips history.
 
-No provider API calls or runtime tests were performed during implementation, in accordance with the current pause. Production coverage and application approval remain unverified.
+Offline adapter and regression tests now run with synthetic responses/keys and no provider network access. No real provider API calls were made. Production coverage and application approval remain unverified; see verification-results.md for current evidence.
 
 Primary references:
 

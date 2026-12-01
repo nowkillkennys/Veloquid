@@ -1,0 +1,30 @@
+// Reproducible isolated verification. Only generated veloquid-check-* projects
+// and their disposable volume are removed. Normal app/config/volume is untouched.
+import {spawnSync} from 'node:child_process';
+import {readFile,rm,access,mkdir} from 'node:fs/promises';
+const folder='.local/verification';
+await mkdir(folder,{recursive:true,mode:0o700});
+function run(cmd,args){const result=spawnSync(cmd,args,{stdio:'inherit'});if(result.error||result.status!==0)throw new Error('Verification command failed; inspect its output.');}
+try{await access(folder+'/state.json');throw new Error('An existing disposable verification run needs finishing first; no containers were changed.');}
+catch(error){if(error.code!=='ENOENT')throw error;}
+run(process.execPath,['scripts/prepare-verification.mjs']);
+const state=JSON.parse(await readFile(folder+'/state.json','utf8'));
+if(!/^veloquid-check-[a-f0-9]{8}$/.test(state.project)||state.config!==folder+'/compose.env'||state.compose!=='compose.verification.yml')throw new Error('Invalid disposable verification scope');
+const compose=['compose','-p',state.project,'--env-file',state.config,'-f',state.compose];
+let failure;
+try{
+ run('docker',['build','--target','app','-t','veloquid-app','.']);
+ run('docker',['build','--target','extractor','-t','veloquid-extractor','.']);
+ run('docker',[...compose,'up','-d','--wait','db','app','extractor','ingress']);
+ run('docker',[...compose,'run','--rm','--no-deps','verify','--test','tests/banking.test.mjs','tests/provider-adapters.test.mjs','tests/bank-storage.test.mjs','tests/integration.test.mjs']);
+}catch(error){failure=error;}
+finally{
+ // Fail closed: retain the generated scope file if Docker cleanup failed so it
+ // can be inspected/resumed; never broaden cleanup to unrelated projects.
+ try{
+  run('docker',[...compose,'down','--volumes','--remove-orphans']);
+  await rm(state.config);await rm(folder+'/state.json');
+ }catch(error){failure??=error;}
+}
+if(failure)throw failure;
+console.log('Verification passed; disposable containers, volume and configuration removed.');

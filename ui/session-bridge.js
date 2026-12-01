@@ -309,6 +309,11 @@
     },
     true,
   );
+  names.bankcomplete = featureTitles.bankcomplete = extraTitles.bankcomplete = "Accounts saved";
+  // Keep the preserved flow layout while describing its connected behaviour.
+  flowHeader = function (step) {
+    return `<div class="flow-progress"><span>Add accounts</span><span>${esc(String(step).replace("Preview complete", "Complete"))}</span></div><p class="offline-info">Manual accounts are saved to your workspace. Live bank connections await provider setup.</p>`;
+  };
   const renderSelectedUi = render;
   render = function () {
     renderSelectedUi();
@@ -325,6 +330,16 @@
         notice.textContent +=
           " Statement closing anchor: " + row.statementAsOf + ".";
     }
+    const institutionNote = document.querySelector("#main .institution-identity small");
+    if (institutionNote) institutionNote.textContent = selectedBank.key === "manual"
+      ? "Manual entry · saved to your workspace"
+      : "Institution label · live connection support unconfirmed";
+    if (page === "bankmanual") {
+      const review = document.querySelector("#flow-manual-form .source-action");
+      if (review) review.textContent = "Review account";
+      const note = document.querySelector("#flow-manual-form .offline-info");
+      if (note) note.textContent = `Type: ${flowType}. These details are saved manually; no bank login or payment is involved.`;
+    }
     if (page === "bankmanual" && ["Credit card", "Loan", "Mortgage"].includes(flowType)) {
       const label = document.querySelector('label[for="flow-account-balance"]');
       if (label) label.textContent = "Signed balance (£), negative if you owe";
@@ -336,15 +351,23 @@
       if (paragraph)
         paragraph.textContent = `${flowCreated.length} demo account${flowCreated.length === 1 ? "" : "s"} saved to your workspace. Existing matches remain unchanged.`;
     }
-    if (page === "bankreview")
+    if (page === "bankreview") {
+      const heading = document.querySelector("#main .detail-content h2");
+      if (heading) heading.textContent = "Review account";
+      const save = document.querySelector("[data-flow-confirm]");
+      if (save) save.textContent = "Save account";
+      for (const note of document.querySelectorAll("#main .offline-info"))
+        if (note.textContent.startsWith("Only new sample accounts"))
+          note.textContent = "Confirm to save this manual account. No bank connection, payment or background sync is started.";
       document.querySelectorAll(".review-account small").forEach((el) => {
         if (el.textContent === "Create in-memory sample account")
-          el.textContent = "Save a new demo account to your workspace";
+          el.textContent = "Save this account to your workspace";
       });
+    }
     const note = $(".reference-note > span");
     if (note)
       note.textContent =
-        "Veloquid · Demo workspace · Veloquid · Saved workspace · No live bank feed";
+        "Veloquid · Saved demo workspace · Live bank feeds disabled";
   };
   window.addEventListener("focus", () => {
     if (owner)

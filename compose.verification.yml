@@ -1,0 +1,89 @@
+# Disposable verification only. Never references the normal Veloquid volume/config.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: veloquid
+      POSTGRES_PASSWORD: ${VERIFY_ADMIN_PASSWORD:?Disposable config required}
+      AUTH_PASSWORD: ${VERIFY_AUTH_PASSWORD:?Disposable config required}
+      FINANCE_PASSWORD: ${VERIFY_FINANCE_PASSWORD:?Disposable config required}
+    volumes:
+      - verification-data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    networks: [private]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d veloquid]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    image: veloquid-app
+    environment:
+      VELOQUID_ORIGIN: http://127.0.0.1:13033
+      VELOQUID_LOCAL_DEMO: 'true'
+      VELOQUID_AUTH_DATABASE_URL: ${VERIFY_AUTH_URL}
+      VELOQUID_FINANCE_DATABASE_URL: ${VERIFY_FINANCE_URL}
+      VELOQUID_DATA_KEY: ${VERIFY_DATA_KEY}
+      VELOQUID_COMMAND_KEY: ${VERIFY_COMMAND_KEY}
+    networks: [private, extraction]
+    read_only: true
+    tmpfs: [/tmp:mode=1777, /app/.next/cache:mode=1777]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  extractor:
+    image: veloquid-extractor
+    networks: [extraction]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 640m
+    pids_limit: 32
+  ingress:
+    image: nginx:alpine
+    user: '101:101'
+    ports: [127.0.0.1:13033:8080]
+    volumes: [./scripts/nginx.conf:/etc/nginx/nginx.conf:ro]
+    networks: [private, edge]
+    read_only: true
+    tmpfs: [/tmp:mode=1777]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on: [app]
+  verify:
+    profiles: [tools]
+    image: veloquid-app
+    entrypoint: [node]
+    working_dir: /app
+    environment:
+      VERIFY_BASE_URL: http://app:3000
+      VERIFY_ORIGIN: http://127.0.0.1:13033
+      VERIFY_ADMIN_URL: ${VERIFY_ADMIN_URL}
+      VERIFY_FINANCE_URL: ${VERIFY_FINANCE_URL}
+      VELOQUID_DATA_KEY: ${VERIFY_DATA_KEY}
+      VELOQUID_COMMAND_KEY: ${VERIFY_COMMAND_KEY}
+      VELOQUID_FINANCE_DATABASE_URL: ${VERIFY_FINANCE_URL}
+      VELOQUID_AUTH_DATABASE_URL: ${VERIFY_AUTH_URL}
+      VELOQUID_ORIGIN: http://127.0.0.1:13033
+      VELOQUID_LOCAL_DEMO: 'true'
+    volumes:
+      - ./tests:/app/tests:ro
+      - ./lib:/app/lib:ro
+    networks: [private, extraction]
+    read_only: true
+    tmpfs: [/tmp:mode=1777]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  verification-data:
+networks:
+  private: {internal: true}
+  extraction: {internal: true}
+  edge: {}

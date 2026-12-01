@@ -45,7 +45,7 @@ No bank-grade certification is claimed. Database-volume/disk encryption, encrypt
 
 ## Verification and backups
 
-TypeScript compilation, JavaScript syntax checks and production builds are the allowed checks while tests remain paused. Container health and read-only visual inspection are allowed. Financial, password and PDF mutation journeys and calculation tests have not been run; a build is not financial/security validation.
+Verification resumed on2026-12-01. The isolated suite exercises financial, authentication, database and synthetic PDF behavior, with representative desktop/phone browser journeys. See docs/verification-results.md for the exact evidence and docs/verification-queue.md for remaining work. Tests/builds do not establish certification or verify live provider behavior.
 
 Create a new encrypted backup before migrations:
 
@@ -62,3 +62,5 @@ All 34 SVGs are locally authored; see ASSET-MANIFEST.json and ASSET-PROVENANCE.m
 Provider setup: see docs/provider-setup.md. Enable Banking signup alone is not an active bank connection, and its current published coverage omits the UK. Provider selection is pending UK coverage checks; Stripe Financial Connections is also not a UK-feed replacement. Gemini remains disabled under the current free-only preference. No bank consent or AI upload was performed.
 
 Bank integration preparation: Plaid and Enable Banking source adapters, existing-UI management and queued syncing are implemented behind a closed release latch. New schemas are unapplied, providers remain disabled, and no live calls were made. See [provider setup](docs/provider-setup.md) for coverage uncertainty, configuration, storage limits and required verification. The optional banking compose override/worker is not enabled.
+
+Verification is resumed. Run `node scripts/verify.mjs` to build and test a fresh isolated Docker project; it cleans up its generated fixtures and volume afterward. See [verification results](docs/verification-results.md) and [remaining checks](docs/verification-queue.md). Live provider access remains disabled.

@@ -36,7 +36,7 @@
     ];
     const url = new URL(location.href);
     url.searchParams.set("view", desktopView ? "desktop" : "phone");
-    history.replaceState(null, "", url);
+    if (url.href !== location.href) history.replaceState(null, "", url);
   }
   async function refresh() {
     const response = await window.veloquidWorkspace.request("/api/preferences");
