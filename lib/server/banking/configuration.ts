@@ -6,10 +6,15 @@ import { createEnableBankingAdapter } from "./enable-banking";
 // Release latch cannot be opened by credentials or environment variables. Resume
 // verification and review provider access/coverage/cost before changing this source.
 export const BANKING_RELEASE_READY = false;
+// User-provided Plaid reply, 2026-12-02: registered businesses only in
+// production. Free Sandbox data is synthetic, not a personal bank feed.
+export const PLAID_PERSONAL_PRODUCTION_ALLOWED = false;
 export function requireBankingRelease(): void {
   if (!BANKING_RELEASE_READY) throw new HttpError(503, "Bank connections await provider confirmation and verification. Manual accounts and statement imports remain available.");
 }
 export function configuredAdapter(provider: ProviderId, environment: Environment): BankAdapter {
+  if (provider === "plaid" && environment === "production" && !PLAID_PERSONAL_PRODUCTION_ALLOWED)
+    throw new HttpError(503, "Plaid production access is unavailable for this personal app. Sandbox uses test data only.");
   requireBankingRelease();
   if (process.env.VELOQUID_BANKING_ENABLED !== "true" ||
       process.env.VELOQUID_BANKING_ENVIRONMENT !== environment ||

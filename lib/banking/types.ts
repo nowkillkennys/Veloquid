@@ -5,7 +5,7 @@ export interface ProviderStatus {
   id: ProviderId;
   name: string;
   enabled: boolean;
-  reason: "awaiting-provider-confirmation" | "ready";
+  reason: "awaiting-provider-confirmation" | "personal-production-unavailable" | "ready";
 }
 export interface BankingStatus {
   environment: Environment | null;

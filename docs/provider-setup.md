@@ -12,9 +12,9 @@ Adapters use documented HTTPS REST operations and Node's standard cryptography A
 
 ## Coverage and access still require replies
 
-The user has an Enable Banking login but no registered API application. Enquiries have been sent by the user to both companies; no terms or offers have been accepted here.
+The user has an Enable Banking login but no registered API application. The user reports a Plaid response on2026-12-02: production is available to registered businesses only, so this personal app was declined; Sandbox remains available with test data. This is a decision, not a pending Plaid approval. The separate Enable Banking enquiry remains unresolved; no terms or offers have been accepted here.
 
-Plaid's official European CSV (generated 2026-11-13, checked 2026-12-01) lists GB personal data access for Monzo, Barclays, Revolut and Capital One. No GB Aqua/NewDay row was found. These are institution-level listings, not proof of specific account access, production entitlement, cost or reliability.
+Historical coverage information only, not access eligibility: Plaid's official European CSV (generated 2026-11-13, checked 2026-12-01) lists GB personal data access for Monzo, Barclays, Revolut and Capital One. No GB Aqua/NewDay row was found. These are institution-level listings, not proof of specific account access, production entitlement, cost or reliability.
 
 - https://plaid.com/docs/institutions/europe/
 - https://plaid.com/documents/eu_institution_coverage.csv
@@ -50,7 +50,7 @@ Stripe Financial Connections covers US/Canadian accounts; UK business eligibilit
 
 ## Before enabling anything
 
-1. Obtain provider confirmation on personal-use eligibility, UK coverage for each account/card, product access, limits and cost. Do not assume free sandbox means free production.
+1. Do not enable Plaid production for this personal app. For another provider, obtain confirmation on personal-use eligibility, UK coverage for each account/card, product access, limits and cost. Do not assume free sandbox means free production.
 2. Complete the remaining verification. Exercise owner isolation, callback replay/logout, uncertain exchange cleanup, pagination, entry-reference ambiguity, pending replacement, manual duplicates, capacity, signs, mapping, generation races, lease expiry, consent and revocation. Rehearse encrypted backup recovery and complete deployment/security review.
 3. Take an encrypted backup, inspect/apply migrations011 and012 to the isolated Veloquid database through the normal admin workflow and verify RLS/role grants. None has been applied yet; do not reset the volume.
 4. Register separate provider sandbox/production applications, approved HTTPS callback URLs and the exact bank/provider redirect hosts. Supply credentials privately via deployment configuration, never chat or tracked files. `createAttempt` uses exact server redirect configuration only. The standard app has no external network access; banking needs the reviewed opt-in network override.
@@ -67,3 +67,10 @@ The user supplied an AI Studio key privately and authorised synthetic live testi
 ## Follow-up audit
 
 Completion-error recovery first reloads durable attempt/connection state under the owner lock. A saved completion is returned without remote revocation; an unresolved database outcome is review-only. Only a known uncommitted outcome is fenced uncertain before best-effort remote cleanup. The management screen includes owner-scoped authorisation history with redacted phases and provider-side review guidance; it never reuses an interrupted code automatically. These paths now have isolated regression checks, including injected transaction outcomes. Real provider/network-fault behavior remains unverified; see verification-results.md.
+
+
+## Monzo direct next step
+
+The supplied [Monzo API documentation](https://docs.monzo.com/#introduction) allows own-account/small explicitly allowed user-set use and documents OAuth, balances, transactions and pots. The supplied [GitHub repository](https://github.com/monzo/docs/) is the Slate documentation source, not an importable connector implementation. Monzo requires a developer client; a confidential server-side client can receive refresh tokens, while non-confidential clients do not. Account-owner approval in the Monzo app is required before tokens have data permissions.
+
+The current Veloquid direct route is still unconfigured setup UI. A server-only OAuth connector, callback/state verification, private client configuration and user-reviewed mapping must be implemented/verified before claiming a connection. Use read endpoints only; do not infer provider token scope restrictions from local read-only behaviour. Preserve parent/pot association and avoid counting total_balance plus separate pots twice. No Monzo client was created, credential supplied or authorisation started during this update.

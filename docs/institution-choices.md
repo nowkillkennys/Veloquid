@@ -19,3 +19,6 @@ Existing banking release gates and migrations011/012 are unchanged. No direct/ag
 ## Repayment source checks
 
 [Aqua's current summary box](https://www.aquacard.co.uk/api-acq/product/legal/9100693AA000DSE00100.pdf) distinguishes purchase, cash and transfer rates, describes daily interest and highest-rate-first allocation, and notes instalment/PayDown exceptions and loss of promotions for missed requirements. Veloquid does not assume a representative published rate is the user's rate or implement those exceptional plans. Users confirm their own statement split, dates and applicable allocation before estimates.
+
+
+Update2026-12-02: the user supplied Plaid's personal-use production denial. Plaid is now explicitly Sandbox/test-data only for this app; production is blocked independently of readiness environment flags. The separate Enable Banking reply remains pending. Monzo direct is the documented own-account route, but its current setup screen is not yet a working OAuth connector.
