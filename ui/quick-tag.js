@@ -10,6 +10,7 @@
   const normal=v=>v.normalize('NFKC').toLocaleLowerCase('en-GB').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
   // Drop trailing location/country/reference tokens so "TESCO STORES 3245 LEEDS GBR" groups as "TESCO STORES".
   function merchantOf(name){const words=name.trim().split(/\s+/);while(words.length>1&&/^(gbr|gb|uk|[\d#*\/-]+)$/i.test(words.at(-1)))words.pop();return words.join(' ').slice(0,80);}
+  window.veloquidMerchantOf=merchantOf;
   const isRef=v=>/^[0-9A-Za-z]{10,}$/.test(v)&&/\d{4,}/.test(v);
   const eligible=t=>t.tagId==='uncategorised'&&!t.manualTag&&!t.transferId&&!t.bankMovement&&!t.excludeFromReports;
   function groups(){const map=new Map();for(const t of transactions){if(!eligible(t))continue;const merchant=merchantOf(t.name),key=normal(merchant);if(!key)continue;const g=map.get(key)||{key,merchant,rows:[],total:0};g.rows.push(t);g.total+=Math.abs(t.amount);map.set(key,g);}return [...map.values()].sort((a,b)=>b.rows.length-a.rows.length||b.total-a.total);}

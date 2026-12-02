@@ -36,6 +36,7 @@ const files = [
   "monzo-connection.js",
   "auto-tags.js",
   "quick-tag.js",
+  "recurring.js",
   "insights-bridge.js",
   "detail-navigation.js",
 ];

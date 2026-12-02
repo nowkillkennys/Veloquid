@@ -36,3 +36,7 @@ Use `node scripts/ai-deployment.mjs disable` to remove the opt-in mount/network/
 ## Verification
 
 New tests cover calculation arithmetic, source/session-bound APR confirmation, immutable snapshots, owner/origin checks, safe model output, request limits and RLS. Run `node scripts/verify.mjs` against generated disposable infrastructure; never test writes against the normal workspace. Browser journeys exercise desktop/phone confirmation, edits, scenarios, reload and unchanged account balances. All provider tests use fake responses unless a separately authorised synthetic live check is explicitly run.
+
+## Recurring payment suggestions
+
+Planner → Suggested now lists repeating payments detected locally in saved transactions (`ui/recurring.js`): same merchant and direction, at least two monthly (26–35-day gaps) or three weekly occurrences, amounts within ±25% of the median. Transfers, pot movements, report-excluded rows, bank references and merchants already in the planner are skipped. Review opens the normal prediction dialog prefilled with the expected next date and frequency; nothing is saved until confirmed. Nothing is sent to AI.
