@@ -26,3 +26,10 @@ export async function applyMonzoCategories(c:PoolClient,owner:string,rows:Transa
  }
  return {rows:out,tagged,created};
 }
+
+// Replaces a bank-reference description with Monzo's payee name, only while the
+// entry still shows the original description (never over a user or rule name).
+export function applyMonzoPayees(rows:Transaction[],payees:Map<string,{payee?:string;description:string}>){
+ let renamed=0;const out=rows.map(row=>{const info=payees.get(row.id);if(!info?.payee||row.transferId||row.bankMovement||row.name!==info.description.slice(0,80)||row.name===info.payee)return row;renamed++;return {...row,name:info.payee};});
+ return {rows:out,renamed};
+}

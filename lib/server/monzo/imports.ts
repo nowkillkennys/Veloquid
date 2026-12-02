@@ -1,6 +1,6 @@
 import {applyAutoTagRules} from '@/lib/domain/auto-tags';
 import {loadTags} from '../tags';
-import {applyMonzoCategories} from './categories';
+import {applyMonzoCategories,applyMonzoPayees} from './categories';
 import {presentMonzoTransactions} from './presentation';
 import {randomUUID} from 'node:crypto';
 import type {PoolClient} from 'pg';
@@ -91,6 +91,7 @@ export async function importMonzo(owner:string,key:unknown,input:unknown,session
   let result;try{result=reconcile({transactions:ledger.transactions,sources:data.sources,mappings,batch:{added:selected.map(r=>external(r.tx)),modified:[],removed:[],nextCursor:null,complete:true},accountIds:accounts.map(a=>a.id),maxRecords:1000});}catch{throw new HttpError(409,'History conflicts with saved records. Review existing entries before importing.');}
   if(result.sources.length+result.transactions.length>1000)throw new HttpError(409,'History capacity reached. Choose a smaller range.');
   for(const {selection,tx} of selected){const source=result.sources.find(r=>r.providerAccountId===tx.accountId&&r.providerTransactionId===tx.id);const posting=result.transactions.find(r=>r.id===source?.ledgerId);if(posting)posting.excludeFromReports=selection.excludeFromReports;}
+  {const payees=new Map<string,{payee?:string;description:string}>();for(const {tx} of selected){if(!tx.payee||tx.potTransfer)continue;const ledgerId=result.sources.find(s=>s.providerAccountId===tx.accountId&&s.providerTransactionId===tx.id)?.ledgerId;if(ledgerId&&!ledger.transactions.some(old=>old.id===ledgerId))payees.set(ledgerId,{payee:tx.payee,description:tx.description});}result.transactions=applyMonzoPayees(result.transactions,payees).rows;}
   result.transactions=applyAutoTagRules(result.transactions,(await loadTags(c,owner)).rules,new Set(result.transactions.filter(t=>!ledger.transactions.some(old=>old.id===t.id)).map(t=>t.id)));
   const categories=new Map<string,{category?:string;amountMinor:string}>();for(const {tx} of selected){const ledgerId=result.sources.find(s=>s.providerAccountId===tx.accountId&&s.providerTransactionId===tx.id)?.ledgerId;if(ledgerId&&!ledger.transactions.some(old=>old.id===ledgerId))categories.set(ledgerId,{category:tx.category,amountMinor:tx.amountMinor});}
   result.transactions=(await applyMonzoCategories(c,owner,result.transactions,categories,new Set((await presentMonzoTransactions(c,owner,result.transactions)).filter(t=>t.bankMovement).map(t=>t.id)))).rows;

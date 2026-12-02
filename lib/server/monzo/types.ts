@@ -11,7 +11,7 @@ export const balanceSchema=z.object({availableMinor:minor,currency:z.string().re
 export type MonzoBalance=z.infer<typeof balanceSchema>;
 export const potSchema=balanceSchema.extend({id:providerId,parentId:providerId,name:z.string().min(1).max(80),deleted:z.boolean()}).strict();
 export type MonzoPot=z.infer<typeof potSchema>;
-export const transactionSchema=z.object({id:providerId,accountId:providerId,amountMinor:minor,currency:z.string().regex(/^[A-Z]{3}$/),created:instant,settled:instant.or(z.literal('')).nullable(),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),description:z.string().max(2048),status:z.enum(['booked','pending','declined','review']),reportSafe:z.boolean().optional(),category:z.string().regex(/^[a-z0-9_]{1,64}$/).optional(),potTransfer:z.object({name:z.string().min(1).max(80)}).strict().optional()}).strict();
+export const transactionSchema=z.object({id:providerId,accountId:providerId,amountMinor:minor,currency:z.string().regex(/^[A-Z]{3}$/),created:instant,settled:instant.or(z.literal('')).nullable(),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),description:z.string().max(2048),status:z.enum(['booked','pending','declined','review']),reportSafe:z.boolean().optional(),category:z.string().regex(/^[a-z0-9_]{1,64}$/).optional(),payee:z.string().min(1).max(80).optional(),potTransfer:z.object({name:z.string().min(1).max(80)}).strict().optional()}).strict();
 export type MonzoTransaction=z.infer<typeof transactionSchema>;
 export interface MonzoPage {rows:MonzoTransaction[];nextCursor:string|null;complete:boolean;}
 export interface MonzoCredentials {clientId:string;clientSecret:string;redirectUri:string;}

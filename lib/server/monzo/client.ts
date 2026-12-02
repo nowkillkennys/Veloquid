@@ -7,13 +7,17 @@ const currency=z.string().regex(/^[A-Z]{3}$/);
 const cleanText=(value:unknown,max:number)=>{const text=z.string().max(max).parse(value);if(/[\u0000-\u001f\u007f]/.test(text))throw new MonzoError('INVALID_RESPONSE');return text;};
 const canonicalTime=(value:unknown)=>new Date(instant.parse(value)).toISOString();
 export function normaliseBalance(raw:unknown){const value=object.parse(raw);return balanceSchema.parse({availableMinor:money(value.balance),currency:currency.parse(value.currency),observedAt:new Date().toISOString()});}
+// Monzo returns `counterparty` on bank transfers in practice, but the public
+// reference does not document it, so it is optional and ignored when absent
+// or malformed rather than rejecting the transaction.
+function payeeOf(raw:unknown){if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};const name=(raw as Record<string,unknown>).name;if(typeof name!=='string'||name.length>256||/[\u0000-\u001f\u007f]/.test(name))return {};const clean=name.trim().replace(/\s+/g,' ').slice(0,80);return clean?{payee:clean}:{};}
 export function normaliseTransaction(raw:unknown,accountId:string){
  const value=object.parse(raw);providerId.parse(accountId);
  if(value.account_id!==undefined&&value.account_id!==accountId)throw new MonzoError('INVALID_RESPONSE');
  const id=providerId.parse(value.id),amountMinor=money(value.amount),unit=currency.parse(value.currency),created=canonicalTime(value.created),settled=value.settled===undefined?null:value.settled===''?'':canonicalTime(value.settled);
  const declined=value.decline_reason!==undefined&&cleanText(value.decline_reason,80).length>0;
  const status=declined?'declined':settled===null||amountMinor==='0'||unit!=='GBP'?'review':settled===''?'pending':'booked';
- return transactionSchema.parse({id,accountId,amountMinor,currency:unit,created,settled,date:created.slice(0,10),description:cleanText(value.description??'',2048),status,reportSafe:typeof value.merchant==='string'?/^merch_[A-Za-z0-9_]+$/.test(value.merchant):false,...(typeof value.category==='string'&&/^[a-z0-9_]{1,64}$/.test(value.category)?{category:value.category}:{})});
+ return transactionSchema.parse({id,accountId,amountMinor,currency:unit,created,settled,date:created.slice(0,10),description:cleanText(value.description??'',2048),status,reportSafe:typeof value.merchant==='string'?/^merch_[A-Za-z0-9_]+$/.test(value.merchant):false,...(typeof value.category==='string'&&/^[a-z0-9_]{1,64}$/.test(value.category)?{category:value.category}:{}),...payeeOf(value.counterparty)});
 }
 export class MonzoClient {
  constructor(private credentials:()=>Promise<MonzoCredentials>,private transport:typeof fetch=fetch){}

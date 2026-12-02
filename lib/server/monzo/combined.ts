@@ -1,6 +1,6 @@
 import {applyAutoTagRules} from '@/lib/domain/auto-tags';
 import {loadTags} from '../tags';
-import {applyMonzoCategories} from './categories';
+import {applyMonzoCategories,applyMonzoPayees} from './categories';
 import {presentMonzoTransactions} from './presentation';
 import {potMovement,decoratePotPosting} from '@/lib/domain/monzo-presentation';
 import {randomUUID} from 'node:crypto';
@@ -76,6 +76,9 @@ export async function confirmCombined(owner:string,session:string,keyValue:unkno
   for(const {tx,selection} of selectedRows){const source=result.sources.find(r=>r.providerAccountId===tx.accountId&&r.providerTransactionId===tx.id),posting=result.transactions.find(t=>t.id===source?.ledgerId);if(posting){posting.excludeFromReports=selection.excludeFromReports;if(tx.potTransfer)Object.assign(posting,decoratePotPosting(posting,tx.description,{potName:tx.potTransfer.name,name:`${BigInt(tx.amountMinor)<0n?'To pot':'From pot'} · ${tx.potTransfer.name}`.slice(0,80)}));}}
   for(const tx of p.rows.filter(tx=>tx.status==='booked'&&!selectedRows.some(r=>r.tx.reviewId===tx.reviewId))){if(!result.sources.some(s=>s.providerAccountId===tx.accountId&&s.providerTransactionId===tx.id))result.sources.push({providerAccountId:tx.accountId,providerTransactionId:tx.id,ledgerId:null,status:'removed',last:external(tx)});}
   if(result.transactions.length+result.sources.length>1000)throw new HttpError(409,'History capacity reached. Select a smaller range.');
+  const payees=new Map<string,{payee?:string;description:string}>();
+  for(const tx of p.rows){if(tx.status!=='booked'||!tx.payee||tx.potTransfer)continue;const ledgerId=result.sources.find(s=>s.providerAccountId===tx.accountId&&s.providerTransactionId===tx.id)?.ledgerId;if(ledgerId&&(body.applyCategoriesToExisting||!ledger.transactions.some(old=>old.id===ledgerId)))payees.set(ledgerId,{payee:tx.payee,description:tx.description});}
+  const named=applyMonzoPayees(result.transactions,payees);result.transactions=named.rows;
   result.transactions=applyAutoTagRules(result.transactions,(await loadTags(c,owner)).rules,new Set(result.transactions.filter(t=>!ledger.transactions.some(old=>old.id===t.id)).map(t=>t.id)));
   // Monzo categories: new rows always; existing saved rows only on explicit request.
   const categories=new Map<string,{category?:string;amountMinor:string}>();
@@ -83,7 +86,7 @@ export async function confirmCombined(owner:string,session:string,keyValue:unkno
   const potIds=new Set((await presentMonzoTransactions(c,owner,result.transactions)).filter(t=>t.bankMovement).map(t=>t.id));
   const categorised=await applyMonzoCategories(c,owner,result.transactions,categories,potIds);result.transactions=categorised.rows;
   await storeLedger(c,owner,ledger.version,result.transactions,ledger.snapshots);data.sources=z.array(sourceSchema).parse(result.sources);data.combined=null;data.preview=null;const stamp=now();data.sync={enabled:body.autoRefresh,choiceIds:p.accounts.map(r=>r.choice.choiceId),days:p.days,lastSuccessAt:stamp,lastAttemptAt:row.data.sync?.lastAttemptAt??null,nextAttemptAt:new Date(Date.now()+900000).toISOString(),error:null,baselines:allAccounts.filter(a=>p.accounts.some(r=>data.mappings.find(m=>m.choiceId===r.choice.choiceId)?.accountId===a.id)).map(a=>({accountId:a.id,version:a.version}))};data.updatedAt=stamp;const version=await saveMonzoState(c,owner,body.id,'connection',row.version,data);await captureBalanceSnapshot(c,owner);
-  const resultDto={connection:connectionView(body.id,version,data),accounts:p.accounts.length,imported:result.transactions.length-ledger.transactions.length,categorised:categorised.tagged};await c.query('INSERT INTO command_receipts(user_id,key,fingerprint,result) VALUES($1,$2,$3,$4)',[owner,key,signature,JSON.stringify(resultDto)]);return resultDto;
+  const resultDto={connection:connectionView(body.id,version,data),accounts:p.accounts.length,imported:result.transactions.length-ledger.transactions.length,categorised:categorised.tagged,named:named.renamed};await c.query('INSERT INTO command_receipts(user_id,key,fingerprint,result) VALUES($1,$2,$3,$4)',[owner,key,signature,JSON.stringify(resultDto)]);return resultDto;
  });
 }
 export async function refreshCombined(owner:string,session:string,id:string,automatic:boolean,categoriseExisting=false){
