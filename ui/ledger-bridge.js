@@ -8,6 +8,7 @@
       amount: Number(row.amountMinor) / 100,
       category:
         tagItems.find((t) => t.id === row.tagId)?.name || "Uncategorised",
+      displayCategory:row.bankMovement?.kind==='pot_transfer'&&row.tagId==='uncategorised'?"Pot transfer":null,
       initial: row.name.slice(0, 1),
     }));
     seedTransactions.splice(
@@ -223,9 +224,17 @@
       toast("Saved workspace kept. Transient filters reset.");
     }
   });
+  if(typeof featureTransactionRows==='function'){
+    const beforeRows=featureTransactionRows;
+    featureTransactionRows=(rows,checks=false)=>beforeRows(rows.map(row=>row.displayCategory?{...row,category:row.displayCategory}:row),checks);
+  }
   const beforeRender = render;
   render = function () {
     beforeRender();
+    if(page==='transactiondetail'){
+      const selected=transactions.find(t=>t.id===transactionId),label=document.querySelector('#main .transaction-summary p');
+      if(label&&selected?.displayCategory)label.textContent=selected.displayCategory;
+    }
     if (page === "transactions") {
       const tools = $("#main .transaction-tools");
       tools.insertAdjacentHTML("beforebegin", period());

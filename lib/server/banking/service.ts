@@ -1,3 +1,5 @@
+import {applyAutoTagRules} from "@/lib/domain/auto-tags";
+import {loadTags} from "../tags";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { forOwner } from "../db";
 import { HttpError, uuid } from "../http";
@@ -231,6 +233,7 @@ export async function runWork(owner:string,id:string) {
       if(!batch||!batch.complete||current.data.state!=="connected") throw conflict();
       const ledger=await loadLedger(c,owner),accounts=await readAccountsWithin(c,owner);
       const result=reconcile({transactions:ledger.transactions,sources:runtime.data.sources,mappings:runtime.data.mappings,batch,accountIds:accounts.map(a=>a.id)});
+      result.transactions=applyAutoTagRules(result.transactions,(await loadTags(c,owner)).rules,new Set(result.transactions.filter(t=>!ledger.transactions.some(old=>old.id===t.id)).map(t=>t.id)));
       await storeLedger(c,owner,ledger.version,result.transactions);
       await storeRuntime(c,owner,id,"connection",runtime.version,{...runtime.data,sources:result.sources,cursor:batch.nextCursor,job:null});
       // Financial records and provider cursor are committed together, without balance posting.

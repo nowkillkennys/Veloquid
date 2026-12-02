@@ -15,6 +15,9 @@ export interface Transaction {
   affectsBalance: boolean;
   excludeFromReports?: boolean;
   transferId?: string;
+  manualTag?: boolean;
+  tagRuleId?: string;
+  bankMovement?: {kind:"pot_transfer";potName:string};
 }
 const context = (owner: string, version: number) =>
   `veloquid:ledger:v1:${owner}:${version}`;
@@ -66,7 +69,7 @@ export async function detachLedgerTags(
       owner,
       data.version,
       data.transactions.map((t) =>
-        removed.has(t.tagId) ? { ...t, tagId: "uncategorised" } : t,
+        removed.has(t.tagId) ? { ...t, tagId: "uncategorised",manualTag:true,tagRuleId:undefined } : t,
       ),
     );
 }

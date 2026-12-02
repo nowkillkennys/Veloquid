@@ -1,3 +1,5 @@
+import {applyAutoTagRules} from "@/lib/domain/auto-tags";
+import {presentMonzoTransactions} from "./monzo/presentation";
 import { nextBalanceSnapshots } from "./balance-snapshots";
 import { randomUUID, createHash } from "node:crypto";
 import type { PoolClient } from "pg";
@@ -21,8 +23,10 @@ export async function readLedger(owner: string) {
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
       "planning:" + owner,
     ]);
+    const ledger=await loadLedger(c,owner);
     return {
-      ...(await loadLedger(c, owner)),
+      ...ledger,
+      transactions:await presentMonzoTransactions(c,owner,ledger.transactions),
       accounts: await readAccountsWithin(c, owner),
       tagSet: await loadTags(c, owner),
     };
@@ -340,6 +344,7 @@ export async function ledgerCommand(
         ...rows.map((row) => ({
           id: randomUUID(),
           ...row,
+          ...(action==='transaction.create'?{manualTag:true}:{}),
           ...(transferId ? { transferId } : {}),
         })),
       ];
@@ -350,7 +355,7 @@ export async function ledgerCommand(
       )
         throw new HttpError(409, "A selected transaction changed");
       transactions = transactions.map((row) =>
-        selected.has(row.id) ? { ...row, tagId } : row,
+        selected.has(row.id) ? { ...row, tagId, manualTag:true, tagRuleId:undefined } : row,
       );
     } else {
       const original = transactions.find((row) => row.id === id);
@@ -371,12 +376,13 @@ export async function ledgerCommand(
       else {
         effect({ ...rows[0], id }, 1n);
         transactions = transactions.map((row) =>
-          row.id === id ? { id, ...rows[0] } : row,
+          row.id === id ? { ...row, ...rows[0],id,manualTag:rows[0].tagId!==row.tagId?true:row.manualTag,tagRuleId:rows[0].tagId!==row.tagId?undefined:row.tagRuleId } : row,
         );
       }
     }
     for (const [account, delta] of deltas)
       await adjust(c, owner, account, delta);
+    if(action==='transaction.import')transactions=applyAutoTagRules(transactions,(await loadTags(c,owner)).rules,new Set(transactions.filter(t=>!current.transactions.some(old=>old.id===t.id)).map(t=>t.id)));
     const next = await storeLedger(
         c,
         owner,

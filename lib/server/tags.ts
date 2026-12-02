@@ -1,3 +1,4 @@
+import {autoTagRuleSchema,type AutoTagRule} from "@/lib/domain/auto-tags";
 import { forOwner } from "./db";
 import type { PoolClient } from "pg";
 import { detachPreferenceTags } from "./preference-storage";
@@ -5,14 +6,15 @@ import { detachLedgerTags } from "./ledger-storage";
 import { detachBudgetTags } from "./budget-storage";
 import { open, seal, fingerprint } from "./encryption";
 import { HttpError, onlyFields, uuid } from "./http";
-interface Tag {
+export interface Tag {
   id: string;
   name: string;
   color: string;
   icon: string;
   parent: string;
 }
-interface TagSet {
+export interface TagSet {
+  rules?: AutoTagRule[];
   tags: Tag[];
   detailed: boolean;
 }
@@ -55,12 +57,10 @@ export async function loadTags(c: PoolClient, owner: string) {
       owner,
     ])
   ).rows[0];
-  return row
-    ? {
-        version: row.version,
-        ...open<TagSet>(row.payload, context(owner, row.version)),
-      }
-    : { version: 0, tags: [] as Tag[], detailed: false };
+  if(!row)return {version:0,tags:[] as Tag[],detailed:false,rules:[] as AutoTagRule[]};
+  const data=open<TagSet>(row.payload,context(owner,row.version));
+  const rules=autoTagRuleSchema.array().max(50).parse(data.rules??[]);
+  return {version:row.version,...data,rules};
 }
 export async function readTags(owner: string) {
   return forOwner(owner, (c) => loadTags(c, owner));
@@ -183,7 +183,7 @@ export async function saveTags(
       ),
     );
     const next = version + 1,
-      payload = seal(data, context(owner, next));
+      payload = seal({...data,rules:previous.rules.filter(r=>builtinTagIds.includes(r.tagId)||remaining.has(r.tagId))}, context(owner, next));
     await c.query(
       "INSERT INTO tag_sets(user_id,payload,version) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload,version=excluded.version",
       [owner, JSON.stringify(payload), next],

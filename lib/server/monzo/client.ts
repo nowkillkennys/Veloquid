@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {monzoAccountLabel} from '@/lib/domain/monzo-presentation';
 import {opaque,providerId,instant,tokenSchema,balanceSchema,potSchema,transactionSchema,MonzoError,type MonzoToken,type MonzoAccount,type MonzoPage,type MonzoCredentials,type MonzoRange} from './types';
 const object=z.record(z.string(),z.unknown());
 const money=(value:unknown)=>{if(typeof value!=='number'||!Number.isSafeInteger(value)||Math.abs(value)>9999999999)throw new MonzoError('INVALID_RESPONSE');return BigInt(value).toString();};
@@ -46,7 +47,7 @@ export class MonzoClient {
    for(const raw of z.array(object).max(100).parse(data.accounts)){
     const id=providerId.parse(raw.id);if(!id.startsWith('acc_')||rows.some(a=>a.id===id))throw new MonzoError('INVALID_RESPONSE');
     const actual=raw.type===undefined?type:cleanText(raw.type,80),closed=raw.closed===undefined?false:z.boolean().parse(raw.closed);
-    rows.push({id,name:cleanText(raw.description??'Monzo account',256).trim().slice(0,80)||'Monzo account',accountType:actual,kind:!closed&&actual===type?'current':'unknown',closed});
+    rows.push({id,name:monzoAccountLabel(cleanText(raw.description??'Monzo account',256).trim().slice(0,80)||'Monzo account',actual),accountType:actual,kind:!closed&&actual===type?'current':'unknown',closed});
    }
   }
   return rows;

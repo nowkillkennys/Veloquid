@@ -1,3 +1,5 @@
+import {applyAutoTagRules} from '@/lib/domain/auto-tags';
+import {loadTags} from '../tags';
 import {randomUUID} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import {z} from 'zod';
@@ -87,6 +89,7 @@ export async function importMonzo(owner:string,key:unknown,input:unknown,session
   let result;try{result=reconcile({transactions:ledger.transactions,sources:data.sources,mappings,batch:{added:selected.map(r=>external(r.tx)),modified:[],removed:[],nextCursor:null,complete:true},accountIds:accounts.map(a=>a.id),maxRecords:1000});}catch{throw new HttpError(409,'History conflicts with saved records. Review existing entries before importing.');}
   if(result.sources.length+result.transactions.length>1000)throw new HttpError(409,'History capacity reached. Choose a smaller range.');
   for(const {selection,tx} of selected){const source=result.sources.find(r=>r.providerAccountId===tx.accountId&&r.providerTransactionId===tx.id);const posting=result.transactions.find(r=>r.id===source?.ledgerId);if(posting)posting.excludeFromReports=selection.excludeFromReports;}
+  result.transactions=applyAutoTagRules(result.transactions,(await loadTags(c,owner)).rules,new Set(result.transactions.filter(t=>!ledger.transactions.some(old=>old.id===t.id)).map(t=>t.id)));
   await storeLedger(c,owner,ledger.version,result.transactions,ledger.snapshots);data.sources=z.array(sourceSchema).parse(result.sources);data.preview=null;data.updatedAt=now();const version=await saveMonzoState(c,owner,body.id,'connection',row.version,data);return {connection:connectionView(body.id,version,data),mapped:0,imported:result.transactions.length-ledger.transactions.length};
  });
 }

@@ -104,3 +104,11 @@ Normal rollout: encrypted backup created before deployment; app/ingress recreate
 - Independent review found the first-import automatic checkbox initially checked. A failing regression reproduced it; the corrected first-import default is off, while already-approved enabled settings remain selected. No deferred important findings. An additional in-flight-disable regression failed before its fix and passed afterward.
 - Desktop/phone synthetic browser journeys: one combined confirmation, nonzero retrieved balances, booked-only history, saved report exclusions, working account-detail Refresh and Manage/reconnect controls, explicit auto opt-in/off. Automatic OAuth return still passed; manual institution flows and116route/view checks passed with no page errors/overflow.
 - Normal deployment is source-only after an encrypted backup; it does not fetch/import a real account or opt existing connections into automatic updates. Existing links can complete their first combined review through Finish account import.
+
+
+## Pot labels and merchant auto-tagging — 2026-12-02
+
+- Fresh disposable suite: 308/308 passed, zero skipped. Desktop/phone journeys covered 76 synthetic National Lottery entries, future import tagging, unchanged balances, pot labels and 118 routes without page errors. No live bank calls or saved-workspace mutation tests were used.
+- Encrypted backup recovery and forced RLS rehearsal passed; extractor isolation passed; disposable resources removed.
+- Independent review found manual-entry tagging and cross-owner draft retention. Both were reproduced with failing regressions and fixed; manual choices remain protected and owner changes clear the draft.
+- Exact known-pot plus parent matching controls presentation. Existing report decisions and custom names remain unchanged. The user explicitly confirmed National Lottery → Gambling; applying that rule to eligible saved entries is a separate requested operation after backup/deployment.

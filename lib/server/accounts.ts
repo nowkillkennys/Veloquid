@@ -1,3 +1,4 @@
+import {monzoAccountLabel} from "@/lib/domain/monzo-presentation";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import {
@@ -34,6 +35,7 @@ export async function readAccountsWithin(
     const { ledgerAnchorIds, ...publicDetails } = details;
     return {
       ...publicDetails,
+      name:details.provider==='Monzo'?monzoAccountLabel(details.name,row.kind):details.name,
       id: row.id,
       kind: row.kind,
       version: row.version,

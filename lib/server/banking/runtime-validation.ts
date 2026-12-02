@@ -23,10 +23,10 @@ function transaction(value:unknown){
  if(!/^[A-Z]{3}$/.test(text(r.currency,3)))fail();minor(r.signedMinor);choice(r.status,['booked','pending']);day(r.date);text(r.description,2048);
 }
 function archived(value:unknown){
- const r=object(value,['id','name','date','amountMinor','account','tagId','notes','affectsBalance'],['excludeFromReports','transferId']);
+ const r=object(value,['id','name','date','amountMinor','account','tagId','notes','affectsBalance'],['excludeFromReports','transferId','manualTag','tagRuleId']);
  recordId(r.id);text(r.name,80);day(r.date);minor(r.amountMinor);if(r.account!==null)recordId(r.account);text(r.tagId,64);
  if(typeof r.notes!=='string'||r.notes.length>200||r.affectsBalance!==false||r.transferId!==undefined)fail();
- if(r.excludeFromReports!==undefined)bool(r.excludeFromReports);
+ if(r.excludeFromReports!==undefined)bool(r.excludeFromReports);if(r.manualTag!==undefined)bool(r.manualTag);if(r.tagRuleId!==undefined)recordId(r.tagRuleId);
 }
 export function validateRuntime(kind:'attempt'|'connection',value:unknown):AttemptRuntime|ConnectionRuntime{
  try {if(Buffer.byteLength(JSON.stringify(value))>2*1024*1024)fail();}catch{return fail();}
