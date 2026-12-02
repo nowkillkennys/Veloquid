@@ -31,3 +31,7 @@ Existing saved rows change only on explicit request: Monzo → **Categorise exis
 ## Starter UK merchant rules
 
 Tags → Automatic tagging rules shows a collapsible list of common UK merchants (`lib/domain/starter-rules.ts`) mapped to built-in tags, plus Netflix/Spotify/Disney Plus → Entertainment (created if missing). One button adds every starter merchant that has no rule yet; existing rules are never replaced. The optional checkbox also tags existing matching uncategorised entries, with the usual protections. Rules apply before Monzo categories. Tags created from rule screens are now added to the dashboard selection.
+
+## Sort uncategorised
+
+Transactions and Tags show a “Sort N uncategorised” link to `#quicktag`. It groups eligible uncategorised entries (not manual Uncategorised, transfers, pot movements or report-excluded) by merchant, with trailing country codes and reference numbers removed. Each group takes one tag. With “Always” (default) a merchant rule is saved and applied to existing matches; any grouped rows the phrase did not cover are tagged directly. Without it, only the grouped rows are tagged (as manual choices).
