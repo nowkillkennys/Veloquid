@@ -1,0 +1,2 @@
+import {z} from 'zod';import {monzoWrite,monzoFailure} from '@/lib/server/monzo/http';import {setCombinedAutoRefresh} from '@/lib/server/monzo/combined';import {json} from '@/lib/server/http';
+export const runtime='nodejs';export async function POST(request:Request){try{const {owner,body}=await monzoWrite(request);const input=z.object({id:z.string().uuid(),enabled:z.boolean()}).strict().parse(body);return json(await setCombinedAutoRefresh(owner,input.id,input.enabled));}catch(e){return monzoFailure(e);}}

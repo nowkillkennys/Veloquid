@@ -16,15 +16,18 @@
       ...structuredClone(transactions),
     );
   }
-  async function refresh() {
-    const data = await window.veloquidWorkspace.request("/api/ledger");
+  async function refresh({background=false}={}) {
+    const expectedOwner=window.veloquidWorkspace.owner;
+    const data = await window.veloquidWorkspace.request("/api/ledger",background?{headers:{"X-Veloquid-Background":"true"}}:{});
+    if(window.veloquidWorkspace.owner!==expectedOwner)return;
     version = data.version;
     saved = data.transactions;
     window.veloquidBalanceSnapshots = data.snapshots || [];
     window.veloquidAccountsHydrate(data.accounts);
     window.veloquidTagsHydrate(data.tagSet);
-    await window.veloquidBudgetsRefresh();
-    await window.veloquidPlannerRefresh();
+    if(!background){await window.veloquidBudgetsRefresh();
+    await window.veloquidPlannerRefresh();}
+    if(window.veloquidWorkspace.owner!==expectedOwner)return;
     apply();
   }
   window.veloquidLedgerRefresh = refresh;

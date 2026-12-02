@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {loadTs} from './helpers/load-ts.mjs';
+process.env.VELOQUID_ORIGIN='http://127.0.0.1:13033';process.env.VELOQUID_LOCAL_DEMO='true';
+test('automatic refresh authentication checks expiry without extending the idle session',async()=>{const queries=[],auth=loadTs('lib/server/auth.ts',{'next/headers':{cookies:async()=>({get:()=>({value:'s'.repeat(43)})})},'./db':{authDb:()=>({query:async sql=>{queries.push(sql);return {rows:[{id:'11111111-1111-4111-8111-111111111111',username:'synthetic'}]};}})}});await auth.requireUser(false);assert.match(queries[0],/^SELECT /);assert.match(queries[0],/last_seen_at>now\(\)-interval '30 minutes'/);await auth.requireUser();assert.match(queries[1],/^UPDATE /);});

@@ -1,0 +1,2 @@
+import {monzoWrite,monzoFailure} from '@/lib/server/monzo/http';import {confirmCombined} from '@/lib/server/monzo/combined';import {json,uuid} from '@/lib/server/http';
+export const runtime='nodejs';export async function POST(request:Request){try{const {owner,session,body}=await monzoWrite(request);return json(await confirmCombined(owner,session,uuid(request.headers.get('idempotency-key')),body));}catch(e){return monzoFailure(e);}}

@@ -74,19 +74,19 @@ export async function login(username: unknown, password: unknown) {
   );
   return token;
 }
-export async function currentUser() {
+export async function currentUser(touch = true) {
   const token = (await cookies()).get(cookieName())?.value;
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const row = (
     await authDb().query(
-      `UPDATE app_sessions s SET last_seen_at=now() FROM app_users u WHERE s.user_id=u.id AND s.token_hash=$1 AND s.expires_at>now() AND s.last_seen_at>now()-interval '30 minutes' AND NOT u.disabled RETURNING u.id,u.username`,
+      touch ? `UPDATE app_sessions s SET last_seen_at=now() FROM app_users u WHERE s.user_id=u.id AND s.token_hash=$1 AND s.expires_at>now() AND s.last_seen_at>now()-interval '30 minutes' AND NOT u.disabled RETURNING u.id,u.username` : `SELECT u.id,u.username FROM app_sessions s JOIN app_users u ON s.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now() AND s.last_seen_at>now()-interval '30 minutes' AND NOT u.disabled`,
       [tokenHash(token)],
     )
   ).rows[0];
   return row ? { id: String(row.id), username: String(row.username) } : null;
 }
-export async function requireUser() {
-  const user = await currentUser();
+export async function requireUser(touch = true) {
+  const user = await currentUser(touch);
   if (!user) throw new HttpError(401, "Sign in required");
   return user;
 }
