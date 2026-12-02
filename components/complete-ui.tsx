@@ -19,6 +19,7 @@ const files = [
   "bank-flow.js",
   "finishing.js",
   "desktop.js",
+  "institution-logos.js",
   "session-bridge.js",
   "profile-bridge.js",
   "tags-bridge.js",

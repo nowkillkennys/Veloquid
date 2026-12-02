@@ -1,6 +1,6 @@
 {
   "project": "Veloquid",
-  "description": "Locally authored SVG assets. No extracted binary artwork is included. Institution tiles are generic identifiers, not official logos.",
+  "description": "Locally authored SVG assets, plus official institution icons (institution-*.png, institution-monzo-logo.svg) downloaded from each institution's own website on 2026-12-02 at the user's request. Those icons are third-party trademarks, used only in this personal, single-user app. The older generic institution-*.svg tiles remain for the reference snapshot.",
   "assets": [
     {
       "file": "account-balance.svg",
@@ -171,6 +171,91 @@
       "file": "veloquid.svg",
       "origin": "Authored locally for Veloquid with SVG primitives",
       "sha256": "edb31615ceab1305ea7cc55abd0747fa04cf03c045cad6dcef56d3eee8444473"
+    },
+    {
+      "file": "institution-apple.png",
+      "origin": "Official icon from https://www.apple.com/apple-touch-icon.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "3dc0747197bf3be9993923f715dd3e2c8602f43053f981dc4f5f145dcf909b17"
+    },
+    {
+      "file": "institution-aqua.png",
+      "origin": "Official icon from https://www.aquacard.co.uk/site-assets/favicon.ico, downloaded 2026-12-02 and converted to PNG; third-party trademark, personal use only",
+      "sha256": "a037dc8a3a82227e5a0b1b2a6df8d74784811e90939612d63e2eeea903350462"
+    },
+    {
+      "file": "institution-barclays.png",
+      "origin": "Official icon from https://www.barclays.co.uk/apple-touch-icon.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "dbd17f9773f80143c3d6d1acdfd989e11d0404d570488f0b22ecdab9c93cef4d"
+    },
+    {
+      "file": "institution-capital-one.png",
+      "origin": "Official icon from https://www.capitalone.co.uk/favicon.ico, downloaded 2026-12-02 and converted to PNG; third-party trademark, personal use only",
+      "sha256": "5cf0eface57ac5fcb44f700e50f88983da3f16e468d56921c900cedb186b835a"
+    },
+    {
+      "file": "institution-halifax.png",
+      "origin": "Official icon from https://www.halifax.co.uk/apple-touch-icon.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "fc3369fe75d3f87db5ea341b6ea0d4bcbcbf29cd0da39ef3f129022fbf7ef44f"
+    },
+    {
+      "file": "institution-hsbc.png",
+      "origin": "Official icon from https://www.hsbc.co.uk/etc.clientlibs/dpws/clientlibs-public/clientlib-site/resources/favicons/apple-touch-icon.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "7565b3902ffa18597a7181a1bf0fbd90932267c0d780d9c89d75d98c3b4c4d4d"
+    },
+    {
+      "file": "institution-jd-williams.png",
+      "origin": "Official icon from https://www.jdwilliams.co.uk/favicon.ico, downloaded 2026-12-02 and converted to PNG; third-party trademark, personal use only",
+      "sha256": "8298b9567dc9795db669470ef5d5be18c1ec3321df61c36a41ce25c545aaf828"
+    },
+    {
+      "file": "institution-lloyds.png",
+      "origin": "Official icon from https://www.lloydsbank.com/apple-touch-icon.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "6b5d7c16dd4efba6b50b9bb8fa1726c3253cd304da439e07f3a98d8296f5b8e3"
+    },
+    {
+      "file": "institution-metrobank.png",
+      "origin": "Official icon from https://www.metrobankonline.co.uk/static/images/apple-icon-180x180.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "1a6e22eaa4239400804a8b4f8ff2968899277d289bdbc82ba3fb7fae770a0140"
+    },
+    {
+      "file": "institution-monzo-logo.svg",
+      "origin": "Official icon from https://monzo.com/favicon.svg, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "ac1aa7a41d4f28504811029e77948c698d188a7f43d8dfa6b97aadf4ca2ca430"
+    },
+    {
+      "file": "institution-nationwide.png",
+      "origin": "Official icon from https://www.nationwide.co.uk/apple-touch-icon.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "183499cb74913bbffecd8bc126f93222738ade3ad7d46e8d635a373db8cd6934"
+    },
+    {
+      "file": "institution-natwest.png",
+      "origin": "Official icon from https://www.natwest.com/apps/settings/wcm/designs/responsive_champion/clientlibs/resources/responsive_natwest_personal_favicon.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "1c6a3aea7812c4e8246f43c9bf39825deb6d0494d61c073bc250f6113119f094"
+    },
+    {
+      "file": "institution-octopus.png",
+      "origin": "Official icon from https://octopus.energy/apple-touch-icon.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "d67b73ff5b411f92b677694310a359fdfea6fda2b64d74de048b5101b49414b1"
+    },
+    {
+      "file": "institution-santander.png",
+      "origin": "Official icon from https://www.santander.co.uk/themes/custom/santander_web18_2_0/favicon.ico, downloaded 2026-12-02 and converted to PNG; third-party trademark, personal use only",
+      "sha256": "3a1adef186219ed41c768c6256ec54c143272f7e3f5d6f7e8fb144ba44fccc24"
+    },
+    {
+      "file": "institution-starlingbank.png",
+      "origin": "Official icon from https://www.starlingbank.com/apple-touch-icon.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "db1f72558f0964598d8df6d59fee5e5cab92a1ece5aafe69c84ff3247c53f609"
+    },
+    {
+      "file": "institution-tsb.png",
+      "origin": "Official icon from https://www.tsb.co.uk/etc.clientlibs/tsb-public/clientlibs/clientlib-site/resources/apple-touch-icon-180x180.png, downloaded 2026-12-02; third-party trademark, personal use only",
+      "sha256": "0f6177202b46aa98adc08d8e61decefd750b10d82e96df127ee70dea79cc15fd"
+    },
+    {
+      "file": "institution-very.png",
+      "origin": "Official icon from https://www.very.co.uk/favicon.ico, downloaded 2026-12-02 and converted to PNG; third-party trademark, personal use only",
+      "sha256": "638a20bc491891f82e0a3c2658d246965aa49f227c36cf992820259e188089ff"
     }
   ]
 }

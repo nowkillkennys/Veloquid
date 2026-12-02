@@ -31,7 +31,7 @@
       ...saved.institutions.map((row) => ({
         ...row,
         key: row.id,
-        logo: "assets/account-balance.svg",
+        logo: window.veloquidInstitutionLogo?.(row.name) || "assets/account-balance.svg",
       })),
     ];
     const url = new URL(location.href);

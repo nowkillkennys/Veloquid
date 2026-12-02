@@ -83,7 +83,7 @@
       parentAccountId: a.parentAccountId || "",
       balanceType: a.balanceType || "",
       balanceObservedAt: a.balanceObservedAt || "",
-      logo: "assets/account-balance.svg",
+      logo: window.veloquidInstitutionLogo?.(a.provider) || "assets/account-balance.svg",
       mark: a.provider.slice(0, 1),
       color: "",
     }));
