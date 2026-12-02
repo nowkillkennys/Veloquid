@@ -17,7 +17,7 @@
   }
   function bankList(){
     const q=bankQuery.trim().toLowerCase(),rows=flowCatalogue.filter(b=>b.key!=='monzo-direct'&&(!q||b.name.toLowerCase().includes(q)||(q.length>=3&&String(b.kind||'').includes(q))));
-    const shown=(q?rows:rows.slice(0,6)).sort((a,b)=>Number(capability(b).live)-Number(capability(a).live));
+    const sorted=[...rows].sort((a,b)=>Number(capability(b).live)-Number(capability(a).live)),shown=q?sorted:sorted.slice(0,6);
     return `<div class="bank-search"><label>Find your bank<input id="bank-search" type="search" value="${esc(bankQuery)}" placeholder="e.g. Monzo, Barclays, Aqua" autocomplete="off"></label><div class="bank-results">${shown.map(b=>{const cap=capability(b);return `<button type="button" data-pick-bank="${esc(b.key)}" class="${cap.live?'live':''}"><span>${esc(b.name)}</span><small>${esc(cap.label)}</small></button>`;}).join('')||`<p>No match. You can still add it manually below with any name.</p>`}</div>${q?'':'<p class="hint">Showing a few. Type to search all.</p>'}</div>`;
   }
   function monzoRow(){
@@ -53,7 +53,7 @@
   },true);
   // Both Monzo catalogue tiles lead to the working direct connection.
   window.addEventListener('click',event=>{const t=event.target.closest?.('[data-catalogue-bank]');if(t?.dataset.catalogueBank==='monzo'){event.preventDefault();event.stopImmediatePropagation();flowGo('monzodirect');}},true);
-  window.addEventListener('hashchange',()=>{if(page==='bankstart')void window.veloquidMonzoRefreshStatus?.().then(()=>{if(page==='bankstart')render();}).catch(()=>{});});
+  window.addEventListener('hashchange',()=>{if(page!=='bankstart'){chosenBank='';bankQuery='';error='';}if(page==='bankstart')void window.veloquidMonzoRefreshStatus?.().then(()=>{if(page==='bankstart')render();}).catch(()=>{});});
   // Honest labels on the remaining catalogue screens.
   let statusPending=false;
   const previous=render;render=function(){previous();
