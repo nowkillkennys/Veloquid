@@ -1,5 +1,7 @@
 import {applyAutoTagRules} from '@/lib/domain/auto-tags';
 import {loadTags} from '../tags';
+import {applyMonzoCategories} from './categories';
+import {presentMonzoTransactions} from './presentation';
 import {randomUUID} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import {z} from 'zod';
@@ -90,6 +92,8 @@ export async function importMonzo(owner:string,key:unknown,input:unknown,session
   if(result.sources.length+result.transactions.length>1000)throw new HttpError(409,'History capacity reached. Choose a smaller range.');
   for(const {selection,tx} of selected){const source=result.sources.find(r=>r.providerAccountId===tx.accountId&&r.providerTransactionId===tx.id);const posting=result.transactions.find(r=>r.id===source?.ledgerId);if(posting)posting.excludeFromReports=selection.excludeFromReports;}
   result.transactions=applyAutoTagRules(result.transactions,(await loadTags(c,owner)).rules,new Set(result.transactions.filter(t=>!ledger.transactions.some(old=>old.id===t.id)).map(t=>t.id)));
+  const categories=new Map<string,{category?:string;amountMinor:string}>();for(const {tx} of selected){const ledgerId=result.sources.find(s=>s.providerAccountId===tx.accountId&&s.providerTransactionId===tx.id)?.ledgerId;if(ledgerId&&!ledger.transactions.some(old=>old.id===ledgerId))categories.set(ledgerId,{category:tx.category,amountMinor:tx.amountMinor});}
+  result.transactions=(await applyMonzoCategories(c,owner,result.transactions,categories,new Set((await presentMonzoTransactions(c,owner,result.transactions)).filter(t=>t.bankMovement).map(t=>t.id)))).rows;
   await storeLedger(c,owner,ledger.version,result.transactions,ledger.snapshots);data.sources=z.array(sourceSchema).parse(result.sources);data.preview=null;data.updatedAt=now();const version=await saveMonzoState(c,owner,body.id,'connection',row.version,data);return {connection:connectionView(body.id,version,data),mapped:0,imported:result.transactions.length-ledger.transactions.length};
  });
 }

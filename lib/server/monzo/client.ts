@@ -13,7 +13,7 @@ export function normaliseTransaction(raw:unknown,accountId:string){
  const id=providerId.parse(value.id),amountMinor=money(value.amount),unit=currency.parse(value.currency),created=canonicalTime(value.created),settled=value.settled===undefined?null:value.settled===''?'':canonicalTime(value.settled);
  const declined=value.decline_reason!==undefined&&cleanText(value.decline_reason,80).length>0;
  const status=declined?'declined':settled===null||amountMinor==='0'||unit!=='GBP'?'review':settled===''?'pending':'booked';
- return transactionSchema.parse({id,accountId,amountMinor,currency:unit,created,settled,date:created.slice(0,10),description:cleanText(value.description??'',2048),status,reportSafe:typeof value.merchant==='string'?/^merch_[A-Za-z0-9_]+$/.test(value.merchant):false});
+ return transactionSchema.parse({id,accountId,amountMinor,currency:unit,created,settled,date:created.slice(0,10),description:cleanText(value.description??'',2048),status,reportSafe:typeof value.merchant==='string'?/^merch_[A-Za-z0-9_]+$/.test(value.merchant):false,...(typeof value.category==='string'&&/^[a-z0-9_]{1,64}$/.test(value.category)?{category:value.category}:{})});
 }
 export class MonzoClient {
  constructor(private credentials:()=>Promise<MonzoCredentials>,private transport:typeof fetch=fetch){}
