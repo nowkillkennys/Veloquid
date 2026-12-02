@@ -28,3 +28,10 @@ See `docs/verification-results.md`, `docs/auto-tagging.md`, `docs/monzo-direct.m
 Branch `feat/bank-provider-foundation`. Implementation commit `12f2fa3`; this handover is committed afterward. User supplied `https://github.com/nowkillkennys/Veloquid.git`; configured as `origin`. Publishing the committed handover and app to `main` in that previously empty repository. Local development branch remains `feat/bank-provider-foundation`.
 
 User should refresh the app and review the labels/rule. If reported National Lottery entries remain uncategorised, inspect merchant-name variants read-only before proposing additional rules; preserve deliberate tags. Continue only the next work the user requests, without rebuilding the chosen UI.
+
+## Update — 2 December 2026 (afternoon)
+
+- Dashboard: 38 legacy Monzo pot movements excluded from reports via `scripts/exclude-existing-pot-movements.mjs --confirmed` after backup (Nov spending £1,923.15 → £1,288.39). New tags (any screen) are added to Dashboard Options automatically; Gambling predates this and needs ticking once by the user.
+- Automation chunks deployed and pushed to main: Monzo categories tag new imports (explicit "Categorise existing entries from Monzo" for saved rows); one-tap starter UK merchant rules (rule limit 150); Sort uncategorised screen (`#quicktag`); rule suggestion banner after manual tagging. See docs/auto-tagging.md.
+- Monzo docs reviewed: no documented counterparty/payee name on list transactions (merchant expansion documented only on single retrieve), webhooks need a public URL (not configured), 90-day limit after 5 minutes post-auth.
+- Tests still skipped at the user's request; only type checks/syntax checks ran. User has not yet pressed "Categorise existing entries from Monzo" or "Add starter rules".
