@@ -107,6 +107,13 @@
       if(refreshButton){refreshButton.textContent=linked?(linked.sync?'Refresh account':'Finish Monzo import'):'Refresh requires a connected bank account';refreshButton.disabled=!linked||busy;if(linked){refreshButton.dataset.monzoAction=linked.sync?'account-sync':'manage';refreshButton.dataset.connectionId=linked.id;}}
       if(credentials){credentials.textContent=linked?'Manage / reconnect Monzo':'Connect a bank account';credentials.disabled=busy;credentials.dataset.monzoAction=linked?'manage':'manage-manual';if(linked)credentials.dataset.connectionId=linked.id;}
     }
+    if(page==='accountdetail'&&!document.querySelector('[data-pot-activity]')){
+      const pot=accounts.find(a=>a.id===selectedAccountId&&a.parentAccountId),content=document.querySelector('#main');
+      if(pot&&content){const rows=transactions.filter(t=>t.bankMovement?.potAccountId===pot.id).sort((a,b)=>b.date.localeCompare(a.date)),parent=accounts.find(a=>a.id===pot.parentAccountId)?.name||'current account';
+        // A movement out of the current account is money into the pot, so the sign is flipped.
+        const month=new Date().toISOString().slice(0,7),inMonth=rows.filter(t=>t.date.startsWith(month)),added=inMonth.filter(t=>t.amount<0).reduce((s,t)=>s-t.amount,0),taken=inMonth.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0);
+        content.insertAdjacentHTML('beforeend',`<div class="detail-content" data-pot-activity><h3>Pot activity</h3><p>Built from ${esc(parent)} movements, so nothing is counted twice. This month: ${esc(money(added))} added, ${esc(money(taken))} taken out.</p>${rows.length?rows.slice(0,30).map(t=>`<div class="detail-line"><span>${esc(t.date)} · ${t.amount<0?'Added from':'Moved to'} ${esc(parent)}</span><strong>${t.amount<0?'+':'−'}${esc(money(Math.abs(t.amount)))}</strong></div>`).join(''):'<p>No pot movements in the saved Monzo history yet.</p>'}${rows.length>30?`<p>Showing the latest 30 of ${rows.length}.</p>`:''}</div>`);}
+    }
     if(page==='accounts'){
     const nodes=[...document.querySelectorAll('.source-account-list [data-account-details]')];
     for(const account of accounts){const node=nodes.find(n=>n.dataset.accountDetails===account.id);if(!node)continue;

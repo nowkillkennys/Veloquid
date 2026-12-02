@@ -7,8 +7,8 @@ export function potMovement(tx:{accountId:string;description:string;amountMinor:
  const matches=pots.filter(p=>p.id===tx.description.trim()&&p.parentId===tx.accountId);
  if(matches.length!==1)return null;
  const potName=matches[0].name,amount=BigInt(tx.amountMinor);
- return {potName,name:`${amount<0n?'To pot':amount>0n?'From pot':'Pot movement'} · ${potName}`.slice(0,80)};
+ return {potName,potId:matches[0].id,name:`${amount<0n?'To pot':amount>0n?'From pot':'Pot movement'} · ${potName}`.slice(0,80)};
 }
-export function decoratePotPosting<T extends Transaction>(row:T,original:string,info:NonNullable<ReturnType<typeof potMovement>>){
- return {...row,name:row.name===original||row.name===original.slice(0,80)?info.name:row.name,bankMovement:{kind:'pot_transfer' as const,potName:info.potName}};
+export function decoratePotPosting<T extends Transaction>(row:T,original:string,info:{potName:string;name:string;potAccountId?:string}){
+ return {...row,name:row.name===original||row.name===original.slice(0,80)?info.name:row.name,bankMovement:{kind:'pot_transfer' as const,potName:info.potName,...(info.potAccountId?{potAccountId:info.potAccountId}:{})}};
 }

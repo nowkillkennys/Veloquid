@@ -17,7 +17,7 @@ export interface Transaction {
   transferId?: string;
   manualTag?: boolean;
   tagRuleId?: string;
-  bankMovement?: {kind:"pot_transfer";potName:string};
+  bankMovement?: {kind:"pot_transfer";potName:string;potAccountId?:string};
 }
 const context = (owner: string, version: number) =>
   `veloquid:ledger:v1:${owner}:${version}`;
