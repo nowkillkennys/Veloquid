@@ -112,3 +112,5 @@ Normal rollout: encrypted backup created before deployment; app/ingress recreate
 - Encrypted backup recovery and forced RLS rehearsal passed; extractor isolation passed; disposable resources removed.
 - Independent review found manual-entry tagging and cross-owner draft retention. Both were reproduced with failing regressions and fixed; manual choices remain protected and owner changes clear the draft.
 - Exact known-pot plus parent matching controls presentation. Existing report decisions and custom names remain unchanged. The user explicitly confirmed National Lottery → Gambling; applying that rule to eligible saved entries is a separate requested operation after backup/deployment.
+
+- Normal rollout completed after encrypted backup; app and ingress healthy. The separately authorised National Lottery → Gambling operation activated the rule and tagged 16 eligible saved entries. This was requested classification, not a test. No further tests run after the user's instruction to skip them.
