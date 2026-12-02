@@ -5,12 +5,11 @@
 // the prediction dialog.
 (() => {
   const normal=v=>v.normalize('NFKC').toLocaleLowerCase('en-GB').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
-  const isRef=v=>/^[0-9A-Za-z]{10,}$/.test(v)&&/\d{4,}/.test(v);
   const day=d=>Date.parse(d+'T12:00:00Z')/86400000;
   const median=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
   function detect(){
     const merchantOf=window.veloquidMerchantOf||(v=>v),groups=new Map();
-    for(const t of transactions){if(t.transferId||t.bankMovement||t.excludeFromReports||!t.amount)continue;const merchant=merchantOf(t.name);if(merchant.length<2||isRef(merchant))continue;const key=normal(merchant)+(t.amount<0?'|out':'|in');const g=groups.get(key)||{merchant,rows:[]};g.rows.push(t);groups.set(key,g);}
+    for(const t of transactions){if(t.transferId||t.bankMovement||t.excludeFromReports||!t.amount)continue;const merchant=merchantOf(t.name);if(merchant.length<2)continue;const key=normal(merchant)+(t.amount<0?'|out':'|in');const g=groups.get(key)||{merchant,rows:[]};g.rows.push(t);groups.set(key,g);}
     const planned=new Set(events.map(e=>normal(e.name))),out=[];
     for(const g of groups.values()){
       const rows=g.rows.sort((a,b)=>a.date.localeCompare(b.date)),dates=[...new Set(rows.map(r=>r.date))];if(dates.length<2)continue;

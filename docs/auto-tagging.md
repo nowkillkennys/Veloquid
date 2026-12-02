@@ -39,3 +39,7 @@ Transactions and Tags show a “Sort N uncategorised” link to `#quicktag`. It 
 ## Rule suggestions
 
 After a manual tag change moves an entry out of Uncategorised (edit dialog or Tag selected), a banner offers “Always tag <merchant> as <tag>”. Accepting saves a merchant rule and tags the other eligible uncategorised matches; “No thanks” hides it for that merchant this session. Bank-reference descriptions and merchants just handled on Sort uncategorised are not suggested.
+
+## Rename rules (payee names)
+
+A rule may carry an optional **Show as** name (`displayName`). Matching entries are renamed on new imports and, with “Also apply to existing matching entries”, on saved eligible entries (not transfers or pot movements). Renaming is safe for Monzo/aggregator deduplication, which uses provider IDs rather than descriptions. Tags still only fill Uncategorised, non-manual entries; a rule whose tag is Uncategorised only renames. On Sort uncategorised, bank-reference groups (8+ characters with 5+ digits) offer “Who is this?”, which saves a rename + tag rule for that reference.
