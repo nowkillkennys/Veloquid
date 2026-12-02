@@ -7,6 +7,7 @@
       ...row,
       amount: Number(row.amountMinor) / 100,
       category:
+        row.bankMovement?.kind==='pot_transfer'&&row.tagId==='uncategorised'?"Pot transfer":
         tagItems.find((t) => t.id === row.tagId)?.name || "Uncategorised",
       displayCategory:row.bankMovement?.kind==='pot_transfer'&&row.tagId==='uncategorised'?"Pot transfer":null,
       initial: row.name.slice(0, 1),

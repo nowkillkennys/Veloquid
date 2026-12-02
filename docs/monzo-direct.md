@@ -46,3 +46,7 @@ References: [Monzo developer documentation](https://docs.monzo.com/), including 
 - The active UI bridge loads after the existing manual institution flow, preserving those handlers; this adds one ordered script.
 
 The independent review’s important findings were reproduced and fixed; there are no deferred review findings. Live activation remains dependent on private setup and user approval.
+
+## Account and pot display (2 December 2026)
+
+Linked pots show the type “Pot”, are listed directly under their parent account in their original order, and the parent shows a combined total “With N pots: £X in total”. Refresh and balance times are shown as relative times (“5 min ago”) instead of raw timestamps. Source-backed pot movements that are still Uncategorised get the client-side category “Pot transfer”, so they no longer appear under the Uncategorised filter, spending chart or budgets; a pot movement the user tags keeps that tag. Report inclusion still follows the saved exclusion flag.

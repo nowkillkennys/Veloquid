@@ -18,6 +18,8 @@
     let result;try{result=await ws().request('/api/monzo/'+pending.action,{method:'POST',headers:{'Idempotency-Key':pending.key},body:JSON.stringify(pending.body)});}catch(error){if([400,403,409,413,415,422].includes(error.status)){pending=null;localStorage.removeItem(pendingStore());}throw error;}
     pending=null;localStorage.removeItem(pendingStore());return result;
   }
+  const ago=iso=>{const t=Date.parse(iso);if(!iso||Number.isNaN(t))return 'not yet';const s=Math.round((Date.now()-t)/1000);if(s<60)return 'just now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';return new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});};
+  window.veloquidAgo=ago;
   function screen(){
     const c=connection();let html=`<div class="detail-content"><h2>Connect Monzo directly</h2><p>Read-only access for your own Monzo account. Your password stays with Monzo. Nothing goes to AI automatically.</p><p role="status">${esc(error||message||(busy?'Working…':''))}</p>`;
     if(!status?.ready)html+=`<div class="detail-line"><span>Connection status</span><strong>Not configured</strong></div><p>Private server setup is required before authorisation. The callback must match your confidential Monzo developer client.</p>${button('status','Check setup')}`;
@@ -27,7 +29,7 @@
       if(returned)html+=`${button('complete','Finish Monzo return')}<p>This verifies the return against your original Veloquid sign-in. It does not import anything.</p>`;
       if(!c||['disconnected','reconnect','revocation_uncertain'].includes(c.phase))html+=button('start','Authorise with Monzo');
       if(c?.phase==='awaiting_approval')html+=`<p>Approve access in the Monzo app, then return here.</p>${button('approval','Check app approval')}`;
-      if(c?.phase==='connected'){html+=`${button('discover',c.sync?'Choose accounts / review import':'Finish account import')}<p>Review accounts, available balances and recent transactions together, then confirm once.</p>`;if(c.sync){html+=`${button('sync','Refresh linked accounts')}${button('categorise','Categorise existing entries from Monzo')}${button('toggle-auto',c.sync.enabled?'Turn auto-refresh off':'Turn auto-refresh on')}<p>Auto-refresh: ${c.sync.enabled?'every 15 minutes while Veloquid is visible and signed in':'off'}. Last successful sync: ${esc(c.sync.lastSuccessAt||'not yet')}.${c.sync.error?' Attention required: '+esc(c.sync.error.replaceAll('_',' ')):''}</p>`;}}
+      if(c?.phase==='connected'){html+=`${button('discover',c.sync?'Choose accounts / review import':'Finish account import')}<p>Review accounts, available balances and recent transactions together, then confirm once.</p>`;if(c.sync){html+=`${button('sync','Refresh linked accounts')}${button('categorise','Categorise existing entries from Monzo')}${button('toggle-auto',c.sync.enabled?'Turn auto-refresh off':'Turn auto-refresh on')}<p>Auto-refresh: ${c.sync.enabled?'every 15 minutes while Veloquid is visible and signed in':'off'}. Last successful sync: ${esc(ago(c.sync.lastSuccessAt))}.${c.sync.error?' Attention required: '+esc(c.sync.error.replaceAll('_',' ')):''}</p>`;}}
       if(c&&!['disconnected'].includes(c.phase))html+=button('disconnect',c.phase==='revocation_uncertain'?'Retry Monzo revocation':'Disconnect Monzo');
       if(c?.phase==='revocation_uncertain')html+='<p>Local reads and imports are stopped. Monzo revocation is unconfirmed; remove Veloquid’s access in Monzo if needed.</p>';
     }
@@ -100,7 +102,7 @@
     if(page==='accountdetail'){
       const linked=status?.connections.find(c=>c.accountIds?.includes(selectedAccountId)&&!['disconnected','revocation_uncertain'].includes(c.phase));
       const detailNotice=document.querySelector('#main .offline-info');if(detailNotice&&(error||message))detailNotice.textContent=error||message;
-      const banner=document.querySelector('#main .account-detail-banner');if(banner)banner.textContent=linked?'Monzo linked · '+(linked.sync?.lastSuccessAt?'Last refreshed '+linked.sync.lastSuccessAt:'Combined import not yet confirmed'):'Manual account · No active bank feed';
+      const banner=document.querySelector('#main .account-detail-banner');if(banner)banner.textContent=linked?'Monzo linked · '+(linked.sync?.lastSuccessAt?'Last refreshed '+ago(linked.sync.lastSuccessAt):'Combined import not yet confirmed'):'Manual account · No active bank feed';
       const controls=[...document.querySelectorAll('#main .account-actions button')],refreshButton=controls.find(b=>b.textContent.startsWith('Refresh account')),credentials=controls.find(b=>b.textContent.startsWith('Update credentials'));
       if(refreshButton){refreshButton.textContent=linked?(linked.sync?'Refresh account':'Finish Monzo import'):'Refresh requires a connected bank account';refreshButton.disabled=!linked||busy;if(linked){refreshButton.dataset.monzoAction=linked.sync?'account-sync':'manage';refreshButton.dataset.connectionId=linked.id;}}
       if(credentials){credentials.textContent=linked?'Manage / reconnect Monzo':'Connect a bank account';credentials.disabled=busy;credentials.dataset.monzoAction=linked?'manage':'manage-manual';if(linked)credentials.dataset.connectionId=linked.id;}
@@ -108,8 +110,9 @@
     if(page==='accounts'){
     const nodes=[...document.querySelectorAll('.source-account-list [data-account-details]')];
     for(const account of accounts){const node=nodes.find(n=>n.dataset.accountDetails===account.id);if(!node)continue;
-      if(account.parentAccountId){const parent=accounts.find(a=>a.id===account.parentAccountId),parentNode=nodes.find(n=>n.dataset.accountDetails===account.parentAccountId);if(parentNode){parentNode.after(node);node.style.marginLeft='16px';node.style.width='calc(100% - 16px)';}const note=document.createElement('small');note.textContent=parent?'Pot of '+parent.name:'Associated parent account is unavailable';node.querySelector('div')?.append(note);}
-      if(account.balanceType==='available'){const note=document.createElement('small');note.textContent='Available · '+account.balanceObservedAt;node.querySelector('div')?.append(note);}
+      if(account.parentAccountId){const parent=accounts.find(a=>a.id===account.parentAccountId),parentNode=nodes.find(n=>n.dataset.accountDetails===account.parentAccountId);if(parentNode){let last=parentNode;while(last.nextElementSibling?.dataset?.potOf===account.parentAccountId)last=last.nextElementSibling;last.after(node);node.dataset.potOf=account.parentAccountId;node.style.marginLeft='16px';node.style.width='calc(100% - 16px)';}const note=document.createElement('small');note.textContent=parent?'Pot of '+parent.name:'Associated parent account is unavailable';node.querySelector('div')?.append(note);}
+      if(!account.parentAccountId&&accounts.some(a=>a.parentAccountId===account.id)){const group=[account,...accounts.filter(a=>a.parentAccountId===account.id)],total=group.reduce((s,a)=>s+BigInt(a.signedMinor||'0'),0n),note=document.createElement('small');note.textContent=`With ${group.length-1} pot${group.length===2?'':'s'}: ${money(Number(total)/100)} in total`;node.querySelector('div')?.append(note);}
+      if(account.balanceType==='available'){const note=document.createElement('small');note.textContent='Available · updated '+ago(account.balanceObservedAt);node.querySelector('div')?.append(note);}
     }
   }};
 })();

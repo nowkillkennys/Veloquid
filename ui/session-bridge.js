@@ -70,7 +70,7 @@
       id: a.id,
       name: a.name,
       bank: a.provider,
-      type: a.displayType || labels[a.kind],
+      type: a.parentAccountId ? "Pot" : a.displayType || labels[a.kind],
       serverKind: a.kind,
       version: a.version,
       balance: Number(a.signedMinor) / 100,
