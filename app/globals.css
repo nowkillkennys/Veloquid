@@ -52,3 +52,6 @@
 .add-account form.add-option>p:empty{display:none}
 .add-account .offline-info a{color:#2196f3}
 @media(max-width:600px){.add-account form.add-option{grid-template-columns:minmax(0,1fr)}}
+.monzo-more{margin:16px 0;padding:12px 16px;border:1px solid #ddd;border-radius:6px;background:#fafafa}
+.monzo-more summary{cursor:pointer;font-weight:500}
+.monzo-more[open] summary{margin-bottom:8px}
