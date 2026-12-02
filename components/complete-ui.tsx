@@ -37,6 +37,7 @@ const files = [
   "auto-tags.js",
   "quick-tag.js",
   "recurring.js",
+  "add-account.js",
   "insights-bridge.js",
   "detail-navigation.js",
 ];

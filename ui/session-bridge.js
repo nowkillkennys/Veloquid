@@ -315,7 +315,7 @@
   names.bankcomplete = featureTitles.bankcomplete = extraTitles.bankcomplete = "Accounts saved";
   // Keep the preserved flow layout while describing its connected behaviour.
   flowHeader = function (step) {
-    return `<div class="flow-progress"><span>Add accounts</span><span>${esc(String(step).replace("Preview complete", "Complete"))}</span></div><p class="offline-info">Manual accounts are saved to your workspace. Live bank connections await provider setup.</p>`;
+    return `<div class="flow-progress"><span>Add accounts</span><span>${esc(String(step).replace("Preview complete", "Complete"))}</span></div><p class="offline-info">Manual accounts are saved to your workspace. Monzo connects live; other banks use statements or manual entry until an Open Banking provider is approved.</p>`;
   };
   const renderSelectedUi = render;
   render = function () {
