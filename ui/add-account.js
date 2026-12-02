@@ -37,7 +37,9 @@
   window.addEventListener('click',event=>{const t=event.target.closest?.('[data-catalogue-bank]');if(t?.dataset.catalogueBank==='monzo'){event.preventDefault();event.stopImmediatePropagation();flowGo('monzodirect');}},true);
   window.addEventListener('hashchange',()=>{if(page==='bankstart')void window.veloquidMonzoRefreshStatus?.().then(()=>{if(page==='bankstart')render();}).catch(()=>{});});
   // Honest labels on the remaining catalogue screens.
+  let statusPending=false;
   const previous=render;render=function(){previous();
+    if(page==='bankstart'&&!window.veloquidMonzoStatus?.()&&!statusPending&&window.veloquidWorkspace?.owner){statusPending=true;void window.veloquidMonzoRefreshStatus?.().then(()=>{if(page==='bankstart')render();}).catch(()=>{}).finally(()=>{statusPending=false;});}
     if(page==='connectionmethod')for(const span of document.querySelectorAll('#main .source-menu button span, #main .source-menu button small')){span.innerHTML=span.innerHTML.replace('File-selection/review placeholder','Read a PDF locally, then review before saving').replace('Populate an in-memory sample account','Saved to your workspace');}
     if(['addaccount','connectionmethod','bankpreview'].includes(page)){const f=document.querySelector('#main .flow-progress span:last-child');if(f)f.textContent=f.textContent.replace(/^3 · /,'2 · ');}
   };
