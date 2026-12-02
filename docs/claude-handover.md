@@ -25,6 +25,6 @@ See `docs/verification-results.md`, `docs/auto-tagging.md`, `docs/monzo-direct.m
 
 ## Git and next steps
 
-Branch `feat/bank-provider-foundation`. Implementation commit `12f2fa3`; this handover is committed afterward. No remote was configured at handover; requested repository URL from user, so pushing remains pending. Do not guess a destination or push to the old app repository.
+Branch `feat/bank-provider-foundation`. Implementation commit `12f2fa3`; this handover is committed afterward. User supplied `https://github.com/nowkillkennys/Veloquid.git`; configured as `origin`. Publishing the committed handover and app to `main` in that previously empty repository. Local development branch remains `feat/bank-provider-foundation`.
 
 User should refresh the app and review the labels/rule. If reported National Lottery entries remain uncategorised, inspect merchant-name variants read-only before proposing additional rules; preserve deliberate tags. Continue only the next work the user requests, without rebuilding the chosen UI.

@@ -23,4 +23,4 @@
 
 - Merchant auto-tag rules are owner-encrypted within tag_sets. Preserve rules on tag edits and remove rules when their target is deleted. Only new imports or explicitly requested backfills may auto-tag; manual entries/tag choices (including Uncategorised), transfers and known pot movements are protected. National Lottery → Gambling was explicitly confirmed by the user. See docs/auto-tagging.md. Pot labels use exact provider-ID plus parent-account matches; existing report decisions/custom labels remain intact.
 
-- Latest handover: `docs/claude-handover.md` (2026-12-02). User currently requests no further tests. National Lottery → Gambling is active; 16 eligible saved entries were tagged after backup/deployment. Git remote is unconfigured; obtain the intended URL before pushing.
+- Latest handover: `docs/claude-handover.md` (2026-12-02). User currently requests no further tests. National Lottery → Gambling is active; 16 eligible saved entries were tagged after backup/deployment. Git origin is `https://github.com/nowkillkennys/Veloquid.git`; the user authorised publishing the committed app and handover to main.
