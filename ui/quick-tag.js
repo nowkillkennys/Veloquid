@@ -18,17 +18,26 @@
   window.addEventListener('submit',event=>{const form=event.target;if(!form.classList?.contains('quick-tag-group'))return;event.preventDefault();event.stopImmediatePropagation();if(busy)return;
     const data=new FormData(form),tagId=String(data.get('tagId')||''),merchant=String(data.get('merchant')||'').trim(),always=data.has('always'),group=groups().find(g=>g.key===form.dataset.quickKey);
     if(!group||!tagId||merchant.length<2){error='Choose a tag and merchant text.';render();return;}
-    busy=true;error=message='';render();
+    suggestion={dismissed:normal(merchantOf(group.rows[0].name))};busy=true;error=message='';render();
     void (async()=>{try{
       let ok;
-      if(always){const snap=await ws().request('/api/tag-rules?merchant='+encodeURIComponent(merchant));const existing=snap.rules.find(r=>normal(r.merchant)===normal(merchant));ok=await window.veloquidConnectedCommand('tagrules','/api/tag-rules',{action:'save',id:existing?.id??null,version:snap.version,ledgerVersion:snap.ledgerVersion,merchant,tagId,enabled:true,applyExisting:true},()=>window.veloquidLedgerRefresh?.());if(ok){await window.veloquidLedgerRefresh?.();await window.veloquidPreferencesRefresh?.();}
+      if(always){ok=await saveRule(merchant,tagId);
         // Rule matching is phrase-based; tag any grouped rows it did not cover.
         const left=group.rows.filter(r=>transactions.find(t=>t.id===r.id)?.tagId==='uncategorised').map(r=>r.id);if(ok&&left.length)ok=await window.veloquidLedgerCommand({action:'transaction.tags',ids:left,tagId});}
       else ok=await window.veloquidLedgerCommand({action:'transaction.tags',ids:group.rows.map(r=>r.id),tagId});
       if(ok)message=`Tagged ${group.merchant}${always?' and saved a rule':''}.`;
     }catch(e){error=e.message||'Unable to tag these entries';}finally{busy=false;if(page==='quicktag')render();}})();
   },true);
-  const previous=render;render=function(){previous();
+  // Rule suggestions: when an entry changes from Uncategorised to a tag by a
+  // manual choice, offer to always tag that merchant (and its other matches).
+  let seen=null,suggestion=null;
+  async function saveRule(merchant,tagId){const snap=await ws().request('/api/tag-rules?merchant='+encodeURIComponent(merchant));const existing=snap.rules.find(r=>normal(r.merchant)===normal(merchant));const ok=await window.veloquidConnectedCommand('tagrules','/api/tag-rules',{action:'save',id:existing?.id??null,version:snap.version,ledgerVersion:snap.ledgerVersion,merchant,tagId,enabled:true,applyExisting:true},()=>window.veloquidLedgerRefresh?.());if(ok){await window.veloquidLedgerRefresh?.();await window.veloquidPreferencesRefresh?.();}return ok;}
+  function track(){const now=new Map(transactions.map(t=>[t.id,t]));if(seen){for(const t of now.values()){const before=seen.get(t.id);if(before&&before.tagId==='uncategorised'&&t.tagId!=='uncategorised'&&t.manualTag&&!t.transferId&&!t.bankMovement){const merchant=merchantOf(t.name);if(merchant.length>=2&&!isRef(merchant)&&!(suggestion&&suggestion.dismissed===normal(merchant)))suggestion={merchant,tagId:t.tagId,others:transactions.filter(o=>o.id!==t.id&&eligible(o)&&normal(merchantOf(o.name))===normal(merchant)).length};}}}seen=new Map([...now].map(([id,t])=>[id,{tagId:t.tagId}]));}
+  window.addEventListener('click',event=>{const target=event.target.closest?.('[data-rule-suggest]');if(!target||!suggestion)return;event.preventDefault();event.stopImmediatePropagation();const s=suggestion;suggestion=null;
+    if(target.dataset.ruleSuggest==='no'){suggestion={dismissed:normal(s.merchant)};render();return;}
+    void saveRule(s.merchant,s.tagId).then(ok=>{if(ok)toast(`Saved: always tag ${s.merchant}.`);}).catch(e=>toast(e.message||'Unable to save rule'));},true);
+  const previous=render;render=function(){previous();track();
+    if(suggestion&&!suggestion.dismissed&&['transactions','transactiondetail','dashboard','quicktag'].includes(page)&&!document.querySelector('[data-rule-suggestion]')){const tag=tagItems.find(t=>t.id===suggestion.tagId);if(tag)document.querySelector('#main')?.insertAdjacentHTML('afterbegin',`<div class="offline-info" data-rule-suggestion><p>Always tag “${esc(suggestion.merchant)}” as ${esc(tag.name)}${suggestion.others?` (and ${suggestion.others} more uncategorised now)`:''}?</p><button class="source-action" data-rule-suggest="yes">Always tag</button> <button class="quiet" data-rule-suggest="no">No thanks</button></div>`);}
     if(['transactions','tags'].includes(page)&&!document.querySelector('[data-quick-tag-link]')){const count=transactions.filter(eligible).length;if(count)document.querySelector('#main')?.insertAdjacentHTML('afterbegin',`<a class="source-action" data-quick-tag-link href="#quicktag">Sort ${count} uncategorised</a>`);}
   };
 })();

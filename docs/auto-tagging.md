@@ -35,3 +35,7 @@ Tags → Automatic tagging rules shows a collapsible list of common UK merchants
 ## Sort uncategorised
 
 Transactions and Tags show a “Sort N uncategorised” link to `#quicktag`. It groups eligible uncategorised entries (not manual Uncategorised, transfers, pot movements or report-excluded) by merchant, with trailing country codes and reference numbers removed. Each group takes one tag. With “Always” (default) a merchant rule is saved and applied to existing matches; any grouped rows the phrase did not cover are tagged directly. Without it, only the grouped rows are tagged (as manual choices).
+
+## Rule suggestions
+
+After a manual tag change moves an entry out of Uncategorised (edit dialog or Tag selected), a banner offers “Always tag <merchant> as <tag>”. Accepting saves a merchant rule and tags the other eligible uncategorised matches; “No thanks” hides it for that merchant this session. Bank-reference descriptions and merchants just handled on Sort uncategorised are not suggested.
