@@ -24,7 +24,7 @@ export class MonzoClient {
  private async request(path:string,params:URLSearchParams,signal:AbortSignal,token?:MonzoToken,form=false,empty=false):Promise<Record<string,unknown>>{
   try{
    const url=new URL(path,'https://api.monzo.com');
-   if(url.origin!=='https://api.monzo.com'||!['/oauth2/token','/oauth2/logout','/accounts','/balance','/pots','/transactions'].includes(url.pathname)||url.hash||url.search)throw new MonzoError('INVALID_INPUT',400);
+   if(url.origin!=='https://api.monzo.com'||!['/oauth2/token','/oauth2/logout','/accounts','/balance','/pots','/transactions','/webhooks'].includes(url.pathname)||url.hash||url.search)throw new MonzoError('INVALID_INPUT',400);
    const headers:Record<string,string>={Accept:'application/json'};
    if(token)headers.Authorization='Bearer '+tokenSchema.parse(token).accessToken;
    if(form)headers['Content-Type']='application/x-www-form-urlencoded';else url.search=params.toString();
@@ -70,5 +70,9 @@ export class MonzoClient {
   const nextCursor=rows.length===100?rows.at(-1)!.id:null;if(nextCursor!==null&&nextCursor===cursor)throw new MonzoError('LIMIT');
   return {rows,nextCursor,complete:rows.length<100};
  }
+ // Webhooks: registration is a write to the user's Monzo account, made only
+ // from an explicit signed-in action (see lib/server/monzo/webhook.ts).
+ async webhooks(token:MonzoToken,accountId:string,signal:AbortSignal){providerId.parse(accountId);if(!accountId.startsWith('acc_'))throw new MonzoError('INVALID_INPUT',400);const response=await this.request('/webhooks',new URLSearchParams({account_id:accountId}),signal,token);return z.array(object).max(100).parse(response.webhooks).map(raw=>({id:providerId.parse(raw.id),url:typeof raw.url==='string'?raw.url:''}));}
+ async registerWebhook(token:MonzoToken,accountId:string,url:string,signal:AbortSignal){providerId.parse(accountId);if(!accountId.startsWith('acc_'))throw new MonzoError('INVALID_INPUT',400);const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash)throw new MonzoError('INVALID_INPUT',400);await this.request('/webhooks',new URLSearchParams({account_id:accountId,url:target.href}),signal,token,true);}
  async revoke(token:MonzoToken,signal:AbortSignal){await this.request('/oauth2/logout',new URLSearchParams(),signal,token,true,true);}
 }
