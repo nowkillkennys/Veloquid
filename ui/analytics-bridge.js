@@ -14,6 +14,13 @@
   const cents = (row) =>
     BigInt(row.amountMinor ?? Math.round(row.amount * 100));
   const sum = (rows) => rows.reduce((total, row) => total + cents(row), 0n);
+  // Refunds: money back into a spending category (not Income, Uncategorised or
+  // pot transfers) reduces that category's spending instead of being ignored.
+  const refund = (t) =>
+    t.amount > 0 && !t.transferId && !t.excludeFromReports &&
+    !["Income", "Uncategorised", "Pot transfer"].includes(t.category);
+  const spendRow = (t) => t.amount < 0 || refund(t);
+  window.veloquidIsRefund = refund;
   monthTx = () =>
     transactions.filter(
       (t) =>
@@ -30,7 +37,7 @@
           (t) =>
             !t.transferId &&
             !t.excludeFromReports &&
-            t.amount < 0 &&
+            spendRow(t) &&
             dashboardFilterTags.has(t.category) &&
             (!category || t.category === category),
         ),
@@ -69,15 +76,16 @@
           !t.excludeFromReports &&
           t.date.startsWith(selected) &&
           dashboardFilterTags.has(t.category) &&
-          (dashboardCredits || t.amount < 0),
+          (dashboardCredits || t.amount < 0 || refund(t)),
       ),
       groups = new Map();
     for (const row of rows) {
       let amount = cents(row);
       if (amount < 0n) amount = -amount;
+      else if (!dashboardCredits && refund(row)) amount = -amount;
       groups.set(row.category, (groups.get(row.category) || 0n) + amount);
     }
-    const entries = [...groups],
+    const entries = [...groups].filter(([, amount]) => amount > 0n),
       total = entries.reduce((value, [, amount]) => value + amount, 0n);
     if (!total)
       return '<p class="pie-title">Spending</p><div class="empty"><h2>Nothing to see yet</h2><p>No saved transactions match this period and category selection.</p></div>';
@@ -102,7 +110,7 @@
               (t) =>
                 !t.transferId &&
                 !t.excludeFromReports &&
-                t.amount < 0 &&
+                spendRow(t) &&
                 t.date.startsWith(value),
             ),
           ),
@@ -156,7 +164,7 @@
             !t.transferId &&
             !t.excludeFromReports &&
             dashboardFilterTags.has(t.category) &&
-            t.amount < 0 &&
+            spendRow(t) &&
             (!category || t.category === category),
         ),
       ),
@@ -208,7 +216,7 @@
         t.date < range.end &&
         !t.transferId &&
         !t.excludeFromReports &&
-        t.amount < 0 &&
+        spendRow(t) &&
         (budget.tags || []).includes(t.category),
     );
   };

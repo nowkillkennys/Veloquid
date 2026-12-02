@@ -56,3 +56,7 @@ Pot detail pages show read-only “Pot activity” derived from the parent curre
 ## Payee names
 
 Monzo responses for bank transfers include a `counterparty` object with the recipient's `name` in practice, although the public API reference does not document it. Veloquid reads `counterparty.name` defensively (optional; ignored when absent or malformed; never stored in reconciliation sources). New imported entries whose description is still the raw bank reference take the payee name before merchant rules run, so rules can match the payee. Existing entries are renamed only via the explicit “Categorise existing entries from Monzo” action, and only while they still show the original description. Merchant expansion (`expand[]=merchant`) is documented only for single-transaction retrieval and is not used.
+
+## Refunds and top-ups
+
+Positive entries in a spending category (not Income, Uncategorised or Pot transfer) are treated as refunds and reduce that category's spending in the dashboard chart, budgets, monthly averages and category reports, instead of being ignored. Documented Monzo top-ups (`is_load: true`, positive amount) are imported as excluded from reports, because they move the user's own money in; existing saved top-ups change only through the explicit “Categorise existing entries from Monzo” action.

@@ -79,6 +79,9 @@ export async function confirmCombined(owner:string,session:string,keyValue:unkno
   const payees=new Map<string,{payee?:string;description:string}>();
   for(const tx of p.rows){if(tx.status!=='booked'||!tx.payee||tx.potTransfer)continue;const ledgerId=result.sources.find(s=>s.providerAccountId===tx.accountId&&s.providerTransactionId===tx.id)?.ledgerId;if(ledgerId&&(body.applyCategoriesToExisting||!ledger.transactions.some(old=>old.id===ledgerId)))payees.set(ledgerId,{payee:tx.payee,description:tx.description});}
   const named=applyMonzoPayees(result.transactions,payees);result.transactions=named.rows;
+  // Documented top-ups (is_load, positive) are the user's own money moving in: not income or spending.
+  const loads=new Set(p.rows.filter(tx=>tx.status==='booked'&&tx.isLoad).map(tx=>result.sources.find(s=>s.providerAccountId===tx.accountId&&s.providerTransactionId===tx.id)?.ledgerId).filter((id):id is string=>Boolean(id)&&(body.applyCategoriesToExisting||!ledger.transactions.some(old=>old.id===id))));
+  result.transactions=result.transactions.map(t=>loads.has(t.id)&&!t.excludeFromReports?{...t,excludeFromReports:true}:t);
   result.transactions=applyAutoTagRules(result.transactions,(await loadTags(c,owner)).rules,new Set(result.transactions.filter(t=>!ledger.transactions.some(old=>old.id===t.id)).map(t=>t.id)));
   // Monzo categories: new rows always; existing saved rows only on explicit request.
   const categories=new Map<string,{category?:string;amountMinor:string}>();
