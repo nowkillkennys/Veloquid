@@ -22,7 +22,7 @@
   const ago=iso=>{const t=Date.parse(iso);if(!iso||Number.isNaN(t))return 'not yet';const s=Math.round((Date.now()-t)/1000);if(s<60)return 'just now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';return new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});};
   window.veloquidAgo=ago;
   function screen(){
-    const c=connection();let html=`<div class="detail-content"><h2>Connect Monzo directly</h2><p>Read-only access for your own Monzo account. Your password stays with Monzo. Nothing goes to AI automatically.</p><p role="status">${esc(error||message||(busy?'Working…':''))}</p>`;
+    const c=connection();let html=`<div class="detail-content"><h2>${c?.phase==='connected'?'Monzo':'Connect Monzo directly'}</h2><p>Read-only access for your own Monzo account. Your password stays with Monzo. Nothing goes to AI automatically.</p><p role="status">${esc(error||message||(busy?'Working…':''))}</p>`;
     if(!status?.ready)html+=`<div class="detail-line"><span>Connection status</span><strong>Not configured</strong></div><p>Private server setup is required before authorisation. The callback must match your confidential Monzo developer client.</p>${button('status','Check setup')}`;
     else{
       if(status.connections.length>1)html+=`<label>Connection<select id="monzo-select">${status.connections.map(row=>`<option value="${esc(row.id)}" ${row.id===c?.id?'selected':''}>${esc(row.phase.replaceAll('_',' '))} · ${esc(row.updatedAt.slice(0,10))}</option>`).join('')}</select></label>`;

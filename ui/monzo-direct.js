@@ -2,7 +2,7 @@
 // A separate direct developer route; never starts an aggregator or fake consent.
 (() => {
   let manualTypePending=false;
-  names.monzodirect=featureTitles.monzodirect=extraTitles.monzodirect='Monzo direct API';
+  names.monzodirect=featureTitles.monzodirect=extraTitles.monzodirect='Monzo';
   featurePages.monzodirect=()=>`<div class="detail-content"><h2>Connect Monzo directly</h2><p>Use Monzo’s personal developer API for your own Monzo account. This is separate from the Open Banking provider route.</p><div class="detail-line"><span>Connection status</span><strong>Not configured</strong></div><p>No authorisation has started. A Monzo developer application, client credentials and an exact callback URL must be configured privately before OAuth can be enabled.</p><ol><li>Create your personal application in Monzo’s developer portal.</li><li>Configure its credentials privately on the Veloquid server.</li><li>Authorise through Monzo and select accounts to import when the direct connector is ready.</li></ol><p>Veloquid will not collect your Monzo password. This setup screen makes no API request and does not connect an account.</p><a class="quiet" href="https://developers.monzo.com/" target="_blank" rel="noopener noreferrer">Monzo developer portal</a><a class="quiet" href="https://docs.monzo.com/" target="_blank" rel="noopener noreferrer">Direct API documentation</a><button class="source-action" data-monzo-manual>Add Monzo manually for now</button><a class="quiet" href="#addaccount">Back to institutions</a></div>`;
   window.addEventListener('click',event=>{
     const target=event.target.closest?.('button,a');
