@@ -33,6 +33,7 @@ const files = [
   "banking-bridge.js",
   "bank-connections.js",
   "monzo-direct.js",
+  "monzo-connection.js",
   "insights-bridge.js",
   "detail-navigation.js",
 ];

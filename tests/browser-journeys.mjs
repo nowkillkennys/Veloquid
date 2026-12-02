@@ -103,3 +103,34 @@ export async function mixedRates(page){
  }
  return {desktop:true,phone:true,zeroPromo:true,reversion:true,editInvalidation:true,reconciliation:true};
 }
+export async function monzo(page){
+ scope(page);let writes=0,ai=0;
+ for(const mode of ['desktop','phone']){
+  let connection={id:'11111111-1111-4111-8111-111111111111',version:1,generation:1,phase:'awaiting_approval',updatedAt:'2026-12-02T12:00:00Z',mappedAccounts:0},mapped=false,local=[];
+  const main='22222222-2222-4222-8222-222222222222',pot='33333333-3333-4333-8333-333333333333',mainAccount='44444444-4444-4444-8444-444444444444',potAccount='55555555-5555-4555-8555-555555555555',booked='66666666-6666-4666-8666-666666666666';
+  const choices=()=>[{choiceId:main,parentChoiceId:null,name:'Synthetic current',kind:'current',availableMinor:'10000',currency:'GBP',observedAt:'2026-12-02T12:00:00Z',disabled:false,accountId:mapped?mainAccount:null},{choiceId:pot,parentChoiceId:main,name:'Synthetic pot',kind:'pot',availableMinor:'2500',currency:'GBP',observedAt:'2026-12-02T12:00:00Z',disabled:false,accountId:mapped?potAccount:null}];
+  const mock=async route=>{const request=route.request(),action=new URL(request.url()).pathname.split('/').at(-1);if(request.method()==='GET'){await route.fulfill({json:{ready:true,configured:true,connections:[connection]}});return;}writes++;const body=request.postDataJSON();let result;
+   if(action==='approval')connection={...connection,version:connection.version+1,phase:'connected'};
+   else if(action==='discover'){connection={...connection,version:connection.version+2};result={connection,choices:choices(),accounts:local};}
+   else if(action==='import'){
+    assert.match(request.headers()['idempotency-key'],/^[a-f0-9-]{36}$/);assert.equal(body.acknowledgeCombined,true);
+    if(body.action==='map'){assert.equal(body.choices.length,2);assert.equal(body.choices[0].accountId,null);mapped=true;local=[{id:mainAccount,name:'Synthetic current',provider:'Monzo',kind:'current',version:1,currency:'GBP',balanceMinor:'0',signedMinor:'0'},{id:potAccount,name:'Synthetic pot',provider:'Monzo',kind:'savings',version:1,currency:'GBP',balanceMinor:'0',signedMinor:'0',parentAccountId:mainAccount}];}
+    else{assert.equal(body.rows.length,1);assert.equal(body.rows[0].rowId,booked);assert.equal(body.rows[0].excludeFromReports,true);}
+    connection={...connection,version:connection.version+1,mappedAccounts:2};result={connection,mapped:2,imported:body.action==='map'?0:1};
+   }else if(action==='review'){assert.equal(body.days,30);connection={...connection,version:connection.version+2};result={connection,previewId:'77777777-7777-4777-8777-777777777777',digest:'a'.repeat(64),range:{from:'2026-11-02T12:00:00Z',to:'2026-12-02T12:00:00Z'},rows:[{rowId:booked,choiceId:main,date:'2026-12-01',description:'Synthetic internal movement',amountMinor:'-100',status:'booked'},{rowId:'88888888-8888-4888-8888-888888888888',choiceId:main,date:'2026-12-01',description:'Synthetic pending',amountMinor:'-200',status:'pending'}],warnings:[]};}
+   else if(action==='balance'){assert.equal(body.acknowledgeAvailable,true);assert.equal(Object.hasOwn(body,'balance'),false);local[0]={...local[0],balanceMinor:'10000',signedMinor:'10000',balanceType:'available',balanceObservedAt:'2026-12-02T12:00:00Z',version:2};connection={...connection,version:connection.version+1};result={connection,accountId:mainAccount,accountVersion:2};}
+   else if(action==='disconnect')connection={...connection,version:connection.version+2,generation:2,phase:'disconnected'};
+   else throw Error('Unexpected Monzo test action '+action);
+   await route.fulfill({json:result||connection});
+  };
+  await page.route('**/api/monzo/**',mock);await page.route('**/api/accounts',route=>route.fulfill({json:{accounts:local}}));
+  await page.setViewportSize(mode==='desktop'?{width:1440,height:1000}:{width:390,height:844});await page.goto(origin+'/?view='+mode+'#monzodirect');await ready(page);await page.getByRole('button',{name:'Check app approval',exact:true}).waitFor();const before=writes;await page.waitForTimeout(100);assert.equal(writes,before,'Rendering must not start bank reads');
+  await page.getByRole('button',{name:'Check app approval',exact:true}).click();await page.getByRole('button',{name:'Discover / refresh accounts',exact:true}).click();await page.locator('#monzo-map-form').waitFor();assert.match(await page.locator('#main').innerText(),/Pot of Synthetic current/);assert.match(await page.locator('#main').innerText(),/£100.00/);assert.match(await page.locator('#main').innerText(),/£25.00/);
+  for(const box of await page.locator('#monzo-map-form [name=map]').all())await box.check();await page.locator('#monzo-map-form [name=combined]').check();await page.getByRole('button',{name:'Save selected account links',exact:true}).click();await page.getByText('Account links saved',{exact:false}).waitFor();
+  await page.getByRole('button',{name:'Discover / refresh accounts',exact:true}).click();await page.locator('#monzo-review-form').waitFor();await page.getByRole('button',{name:'Preview history',exact:true}).click();await page.locator('#monzo-history-form').waitFor();assert.equal(await page.locator('#monzo-history-form [name=row]').count(),1);await page.locator(`#monzo-history-form [name="exclude:${booked}"]`).check();await page.locator('#monzo-history-form [name=combined]').check();await page.getByRole('button',{name:'Import selected booked history',exact:true}).click();await page.getByText('Selected booked history saved',{exact:false}).waitFor();
+  await page.getByRole('button',{name:'Discover / refresh accounts',exact:true}).click();await page.locator('[data-monzo-action=balance]').first().waitFor();page.once('dialog',dialog=>dialog.accept());await page.locator('[data-monzo-action=balance]').first().click();await page.getByText('Available balance saved',{exact:false}).waitFor();await go(page,'accounts');assert.match(await page.locator('.source-account-list').innerText(),/Pot of Synthetic current/);assert.match(await page.locator('.source-account-list').innerText(),/Available ·/);
+  await go(page,'monzodirect');await page.locator('[data-monzo-action=disconnect]').waitFor();await page.locator('[data-monzo-action=disconnect]').click();await page.getByRole('button',{name:'Authorise with Monzo',exact:true}).waitFor();assert.equal(await page.locator('[data-monzo-action=discover]').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  await page.unroute('**/api/monzo/**',mock);await page.unroute('**/api/accounts');
+ }
+ await page.goto(origin+'/#dashboard');await ready(page);return {desktop:true,phone:true,reviewedMapping:true,pendingExcluded:true,historyOnly:true,separateBalance:true,parentGrouping:true,disconnected:true,writes};
+}
