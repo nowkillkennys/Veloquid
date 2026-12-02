@@ -60,3 +60,7 @@ Monzo responses for bank transfers include a `counterparty` object with the reci
 ## Refunds and top-ups
 
 Positive entries in a spending category (not Income, Uncategorised or Pot transfer) are treated as refunds and reduce that category's spending in the dashboard chart, budgets, monthly averages and category reports, instead of being ignored. Documented Monzo top-ups (`is_load: true`, positive amount) are imported as excluded from reports, because they move the user's own money in; existing saved top-ups change only through the explicit “Categorise existing entries from Monzo” action.
+
+## Community research (2 December 2026)
+
+Public Monzo Community threads and open-source clients (not official docs) report: re-approval roughly every 90 days (calls then fail with `forbidden.insufficient_permissions`/`verification_required` — surfaced in the app as a re-approve prompt); `counterparty` {name, sort_code, account_number, user_id}; pot transfers carrying `metadata.pot_account_id` and/or `scheme: uk_retail_pot` (the latter an official Monzo Open Banking code); investment/ISA pots absent from `/pots`; custom categories as `category_<id>`; `categories` maps for splits; no published rate-limit numbers (back off on 429); list ordering reports conflict (Veloquid fails safe if not ascending). Veloquid's pot detection (exact pot ID in description under the correct parent account) matched all observed pot movements and round-ups in the saved data; scheme/metadata signals are not relied on until verified against a real response.
