@@ -40,3 +40,5 @@ New tests cover calculation arithmetic, source/session-bound APR confirmation, i
 ## Recurring payment suggestions
 
 Planner → Suggested now lists repeating payments detected locally in saved transactions (`ui/recurring.js`): same merchant and direction, at least two monthly (26–35-day gaps) or three weekly occurrences, amounts within ±25% of the median. Transfers, pot movements, report-excluded rows, bank references and merchants already in the planner are skipped. Review opens the normal prediction dialog prefilled with the expected next date and frequency; nothing is saved until confirmed. Nothing is sent to AI.
+
+Regular incoming payments detected here that are not tagged Income show **Tag as Income**, which saves a merchant → Income rule and tags matching uncategorised entries. The dashboard shows a small read-only **Tidy up** card when there are uncategorised entries to sort or repeating payments to plan, linking to Sort uncategorised and Planner → Suggested.

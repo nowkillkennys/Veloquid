@@ -24,7 +24,16 @@
   }
   window.veloquidRecurring=detect;
   suggested=function(){const found=detect();suggestionItems.splice(0,suggestionItems.length,...found);
-    return featureNotice('Found in your saved transactions: payments from the same merchant repeating weekly or monthly at a similar amount. Review adds a prediction only after you confirm.')+(found.length?found.map((e,i)=>`<div class="native-event"><div>${esc(e.name)}<small>${esc(e.category)} · ${esc(e.frequency)} · seen ${e.count} times · next about ${esc(fmtDate(e.next))}</small></div><strong>${money(e.amount)}</strong><button data-add-suggestion="${i}">Review</button></div>`).join(''):'<p class="empty">No repeating payments found yet. More history makes detection better.</p>');};
+    return featureNotice('Found in your saved transactions: payments from the same merchant repeating weekly or monthly at a similar amount. Review adds a prediction only after you confirm.')+(found.length?found.map((e,i)=>`<div class="native-event"><div>${esc(e.name)}<small>${esc(e.category)} · ${esc(e.frequency)} · seen ${e.count} times · next about ${esc(fmtDate(e.next))}</small></div><strong>${money(e.amount)}</strong><button data-add-suggestion="${i}">Review</button>${e.amount>0&&e.category!=='Income'?`<button data-income-rule="${i}">Tag as Income</button>`:''}</div>`).join(''):'<p class="empty">No repeating payments found yet. More history makes detection better.</p>');};
   featurePages.suggestions=suggested;
+  // Regular incoming payments: one tap saves an Income rule (and tags matches).
+  window.addEventListener('click',event=>{const t=event.target.closest?.('[data-income-rule]');if(!t)return;event.preventDefault();event.stopImmediatePropagation();const s=suggestionItems[Number(t.dataset.incomeRule)];if(!s||!window.veloquidSaveRule)return;t.disabled=true;void window.veloquidSaveRule(s.name,'tag-0').then(ok=>{if(ok){toast(`Saved: ${s.name} is tagged Income from now on.`);render();}else t.disabled=false;}).catch(e=>{t.disabled=false;toast(e.message||'Unable to save rule');});},true);
+  // Dashboard tidy-up card: what needs attention, with direct links. Read-only.
+  const previous=render;render=function(){previous();
+    if(page!=='dashboard'||document.querySelector('[data-tidy-up]'))return;
+    const uncategorised=window.veloquidQuickTagCount?.()||0,recurring=detect().length;if(!uncategorised&&!recurring)return;
+    const parts=[];if(uncategorised)parts.push(`<a href="#quicktag">${uncategorised} uncategorised to sort</a>`);if(recurring)parts.push(`<a href="#suggestions">${recurring} repeating payment${recurring===1?'':'s'} to plan</a>`);
+    document.querySelector('#main')?.insertAdjacentHTML('afterbegin',`<div class="offline-info" data-tidy-up><strong>Tidy up</strong> · ${parts.join(' · ')}</div>`);
+  };
   window.addEventListener('click',event=>{const t=event.target.closest?.('[data-add-suggestion]');if(!t)return;const s=suggestionItems[Number(t.dataset.addSuggestion)];if(!s?.next)return;setTimeout(()=>{const f=document.querySelector('#feature-dialog form')||document;const set=(n,v)=>{const el=f.querySelector(`[name="${n}"]`);if(el&&v)el.value=v;};set('date',s.next<'2026-12-01'?'':s.next);set('frequency',s.frequency);if(accounts.some(a=>a.id===s.account))set('account',s.account);},0);});
 })();
