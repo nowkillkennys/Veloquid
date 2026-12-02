@@ -16,3 +16,14 @@ test('AI sees aggregates and allowlisted options, never account names or merchan
 test('provider failures stay errors and local options are unchanged',async()=>{
  const before=JSON.stringify(options);await assert.rejects(explainOptions({enabled:true,consent:true,snapshot,options},async()=>{throw new Error('provider failure');}));assert.equal(JSON.stringify(options),before);
 });
+test('AI options include calculated promo-expiry risk and a concrete spending target',()=>{
+ const r={status:'paid',months:12,interestMinor:'1000',promotions:[{endsOn:'2027-06-15',measuredMonth:'2027-06',remainingAtMonthEndMinor:'12345',revertsToBps:3450}]};
+ const choices=buildOptions(snapshot,{kind:'debt',results:{baseline:r,extra25:r,extra50:r}});
+ assert.ok(choices.some(o=>o.id.startsWith('promo-deadline')&&o.text.includes('£123.45')&&o.text.includes('34.50%')));
+ assert.ok(choices.some(o=>o.id==='spending-target-10'&&o.text.includes('£10.00')));
+});
+test('expired promotions never suggest acting before a past deadline',()=>{
+ const r={status:'paid',months:12,interestMinor:'1000',promotions:[{endsOn:'2026-11-30',measuredMonth:'2026-12',remainingAtMonthEndMinor:'12345',revertsToBps:3450}]};
+ const choice=buildOptions(snapshot,{kind:'debt',results:{baseline:r,extra25:r,extra50:r}}).find(o=>o.id.startsWith('promo-deadline'));
+ assert.match(choice.text,/already ended/);assert.equal(choice.text.includes('before the deadline'),false);
+});

@@ -1,4 +1,5 @@
 import {debtInput,portfolioInput,savingsInput,assumptions,type ScenarioResult} from './contracts';
+import {compareMixedDebt,simulateCards} from './mixed-rates';
 const interest=(balance:bigint,bps:number)=>(balance*BigInt(bps)+60000n)/120000n;
 function end(start:string,months:number){
   const [y,m]=start.split('-').map(Number),n=y*12+m-1+Math.max(0,months-1),year=Math.floor(n/12);
@@ -22,10 +23,12 @@ function payoff(balance:bigint,bps:number,payment:bigint,start:string){
 }
 export function compareDebt(input:unknown){
   const data=debtInput.parse(input),balance=BigInt(data.balanceMinor),p=BigInt(data.paymentMinor);
+  if(data.components)return compareMixedDebt({balanceMinor:data.balanceMinor,paymentMinor:data.paymentMinor,startMonth:data.startMonth,components:data.components});
   return {baseline:payoff(balance,data.annualRateBps,p,data.startMonth),extra25:payoff(balance,data.annualRateBps,p+2500n,data.startMonth),extra50:payoff(balance,data.annualRateBps,p+5000n,data.startMonth)};
 }
 export function comparePortfolio(input:unknown){
   const data=portfolioInput.parse(input),budget=BigInt(data.totalPaymentMinor);
+  if(data.debts.some(d=>d.components))return {avalanche:simulateCards(data.debts,data.totalPaymentMinor,data.startMonth,'avalanche'),snowball:simulateCards(data.debts,data.totalPaymentMinor,data.startMonth,'snowball')};
   if(new Set(data.debts.map(d=>d.id)).size!==data.debts.length)throw new Error('Duplicate debt');
   if(data.debts.reduce((n,d)=>n+BigInt(d.paymentMinor),0n)>budget)throw new Error('Budget below payment floors');
   function simulate(strategy:'avalanche'|'snowball'){

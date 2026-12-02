@@ -2,6 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {z} from 'zod';
 import {termSchema,month,minor,type InsightSnapshot} from '@/lib/insights/contracts';
 import {compareDebt,comparePortfolio,planSavings} from '@/lib/insights/calculations';
+import {validateComponents} from '@/lib/insights/mixed-rates';
 import {fingerprint} from '../encryption';
 import {HttpError} from '../http';
 const checkedTerm=termSchema.extend({confirmation:z.string().max(4096)}).strict();
@@ -16,6 +17,8 @@ function owned(snapshot:InsightSnapshot,term:z.infer<typeof termSchema>){
   const account=snapshot.accounts.find(a=>a.id===term.accountId);
   if(!account||account.version!==term.version)throw new HttpError(409,'Account changed. Refresh insights and confirm the rate again.');
   if(!['credit_card','catalogue'].includes(account.kind)||BigInt(account.balanceMinor)<=0n)throw new HttpError(400,'Choose a card or catalogue account with an amount owed.');
+  if(term.simpleBalance){if(term.rateType!=='purchase'||term.annualRateBps===undefined||term.components)throw new HttpError(400,'Confirm a purchase APR or enter a reconciled mixed-rate split.');}
+  else {if(term.rateType!=='mixed'||!term.components||term.allocationConfirmed!==true||term.annualRateBps!==undefined)throw new HttpError(400,'Confirm the complete split and payment allocation.');try{validateComponents(account.balanceMinor,term.components);}catch{throw new HttpError(400,'Split balances must total the recorded balance and have unique priorities.');}}
   if(term.sourceDate){const date=new Date(term.sourceDate+'T12:00:00Z');if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==term.sourceDate||term.sourceDate>new Date().toISOString().slice(0,10))throw new HttpError(400,'Enter a valid source date, not in the future.');}
   return account;
 }
@@ -39,8 +42,8 @@ export function calculateScenarios(owner:string,session:string,snapshot:InsightS
   }
   if(request.action==='debt'){
     const term=request.terms[0],account=verify(owner,session,snapshot,term);
-    return {kind:'debt' as const,results:compareDebt({balanceMinor:account.balanceMinor,annualRateBps:term.annualRateBps,paymentMinor:request.paymentMinor,startMonth:request.startMonth})};
+    return {kind:'debt' as const,results:compareDebt({balanceMinor:account.balanceMinor,annualRateBps:term.annualRateBps??0,...(term.components?{components:term.components}:{}),paymentMinor:request.paymentMinor,startMonth:request.startMonth})};
   }
-  const debts=request.terms.map(t=>{const {paymentMinor,...term}=t;const account=verify(owner,session,snapshot,term);return {id:account.id,balanceMinor:account.balanceMinor,annualRateBps:term.annualRateBps,paymentMinor};});
+  const debts=request.terms.map(t=>{const {paymentMinor,...term}=t;const account=verify(owner,session,snapshot,term);return {id:account.id,balanceMinor:account.balanceMinor,annualRateBps:term.annualRateBps??0,...(term.components?{components:term.components}:{}),paymentMinor};});
   return {kind:'portfolio' as const,results:comparePortfolio({debts,totalPaymentMinor:request.totalPaymentMinor,startMonth:request.startMonth})};
 }

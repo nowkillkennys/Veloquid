@@ -30,6 +30,14 @@ test('confirmed APR powers exact owned-account scenarios and tampering fails',as
  assert.equal((await request('/api/insights',{body:{action:'confirm',period:snapshot.period,snapshotId:snapshot.snapshotId,term:{...term(),accountId:ids[2]}}})).status,400);
  const savings=await request('/api/insights',{body:{action:'savings',period:snapshot.period,snapshotId:snapshot.snapshotId,startMonth:'2026-12',accountId:ids[1],targetMinor:'10000',contributionMinor:'2000'}});assert.equal(savings.status,200);assert.equal(savings.data.results.savings.months,4);
 });
+test('mixed and promotional terms must reconcile and remain bound through calculation',async()=>{
+ const profile={accountId:ids[0],version:term().version,rateType:'mixed',source:'Synthetic split statement',simpleBalance:false,allocationConfirmed:true,components:[{id:'purchase',kind:'purchase',balanceMinor:'5000',annualRateBps:3450,priority:1},{id:'transfer',kind:'balance_transfer',balanceMinor:'5000',annualRateBps:3450,priority:2,promoRateBps:0,promoEndsOn:'2027-01-15'}]};
+ const approved=await request('/api/insights',{body:{action:'confirm',period:snapshot.period,snapshotId:snapshot.snapshotId,term:profile}});assert.equal(approved.status,200);
+ const body={...scenario(),paymentMinor:'1000',terms:[{...profile,confirmation:approved.data.confirmation}]};
+ const r=await request('/api/insights',{body});assert.equal(r.status,200);assert.ok(r.data.results.baseline.promotions.length);assert.ok(r.data.preview.options.some(o=>o.id.startsWith('promo-deadline')));
+ assert.equal((await request('/api/insights',{body:{...body,terms:[{...body.terms[0],components:profile.components.map(c=>({...c,...(c.promoEndsOn?{promoEndsOn:'2027-02-15'}:{})}))}]}})).status,400);
+ assert.equal((await request('/api/insights',{body:{action:'confirm',period:snapshot.period,snapshotId:snapshot.snapshotId,term:{...profile,components:[profile.components[0]]}}})).status,400);
+});
 test('APR confirmation does not survive a different login session',async()=>{await signIn();assert.equal((await request('/api/insights',{body:scenario()})).status,400);});
 test('disabled AI cannot issue requests and stale records are rejected',async()=>{
  assert.equal((await request('/api/insights/explain',{body:{period:snapshot.period,snapshotId:snapshot.snapshotId,consent:true,scenario:null}})).status,503);

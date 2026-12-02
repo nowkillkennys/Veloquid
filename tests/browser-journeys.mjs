@@ -82,3 +82,24 @@ export async function insights(page){
  }
  assert.equal(aiRequests,0);assert.deepEqual(errors,[]);assert.equal(await page.evaluate(async()=>JSON.stringify((await window.veloquidWorkspace.request('/api/accounts')).accounts)),before);return {desktop:true,phone:true,aprEditAndZero:true,portfolio:true,savings:true,noProviderCalls:true,balancesPreserved:true};
 }
+
+export async function providers(page){
+ scope(page);const entries=[];
+ for(const [key,name]of [['capital-one','Capital One'],['aqua','Aqua (NewDay)']]){
+  await go(page,'addaccount');await page.locator('#catalogue-filter').selectOption('card');await page.locator('#catalogue-search').fill(name);await page.locator(`[data-catalogue-bank="${key}"]`).click();await page.locator('[data-flow-go=accounttype]').click();await page.waitForFunction(()=>page==='connectionmethod');assert.equal(await page.locator('#flow-type-form').count(),0);await page.locator('[data-flow-method=manual]').click();await page.waitForFunction(()=>page==='bankmanual');assert.equal(await page.evaluate(()=>flowType),'Credit card');entries.push(name);
+ }
+ await go(page,'addaccount');await page.locator('#catalogue-filter').selectOption('all');await page.locator('#catalogue-search').fill('monzo');assert.equal(await page.locator('[data-catalogue-bank=monzo]').count(),1);assert.equal(await page.locator('[data-catalogue-bank=monzo-direct]').count(),1);await page.locator('[data-catalogue-bank=monzo-direct]').click();await page.waitForFunction(()=>page==='monzodirect');assert.match(await page.locator('#main').innerText(),/Not configured/);assert.equal(await page.locator('#main input').count(),0);
+ await page.locator('[data-monzo-manual]').click();await page.waitForSelector('#flow-type-form');assert.equal(await page.locator('#flow-type-form input:checked').inputValue(),'Current account');assert.match(await page.locator('#flow-type-form').innerText(),/pot or savings product separately/);await page.locator('#flow-type-form input[value="Savings account"]').check();await page.locator('#flow-type-form button').click();await page.waitForFunction(()=>page==='bankmanual');assert.equal(await page.evaluate(()=>flowType),'Savings account');
+ return {cards:entries,monzoDirectSeparate:true,directUnconfigured:true,manualMonzoDefaultsAndSavings:true};
+}
+export async function mixedRates(page){
+ scope(page);const id=await page.evaluate(async()=>{const r=await window.veloquidWorkspace.request('/api/account-commands',{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({action:'accounts.create',accounts:[{name:'Mixed synthetic card',provider:'Fixture',kind:'credit_card',balance:'100',included:true}]})});return r.ids[0];});
+ for(const view of ['desktop','phone']){
+  await page.setViewportSize(view==='desktop'?{width:1440,height:1000}:{width:390,height:844});await page.goto(origin+'/accounts?view='+view+'#insights');await ready(page);await page.waitForSelector('#insight-scenario-form');await page.locator('[name=account]').selectOption(id);await page.locator(`[name="advanced:${id}"]`).check();
+  for(let i=0;i<2;i++){await page.locator(`[name="c:${id}:${i}:amount"]`).fill('50');await page.locator(`[name="c:${id}:${i}:rate"]`).fill('34.5');}
+  await page.locator(`[name="c:${id}:1:promo"]`).check();await page.locator(`[name="c:${id}:1:promoRate"]`).fill('0');await page.locator(`[name="c:${id}:1:ends"]`).fill('2027-01-15');await page.locator('[name=startMonth]').fill('2027-01');await page.locator(`[name="payment:${id}"]`).fill('15');await page.locator(`[name="source:${id}"]`).fill('Synthetic split statement');await page.locator(`[name="simple:${id}"]`).check();await page.locator(`[data-confirm-apr="${id}"]`).click();await page.waitForFunction(id=>document.querySelector(`[data-apr-status="${id}"]`).innerText.startsWith('User-confirmed'),id);await page.locator('#insight-scenario-form .source-action').click();await page.waitForSelector('section[aria-label="Calculated scenarios"]');assert.match(await page.locator('.insights-results').innerText(),/Promotion ends 2027-01-15/);assert.match(await page.locator('.insights-results').innerText(),/34.50%/);
+  await page.locator(`[name="c:${id}:1:ends"]`).fill('2027-02-15');assert.equal(await page.locator('section[aria-label="Calculated scenarios"]').count(),0);await page.locator('#insight-scenario-form .source-action').click();await page.waitForFunction(()=>document.querySelector('#insight-message').innerText.includes('Confirm this APR'));
+  await page.locator(`[name="c:${id}:0:amount"]`).fill('51');await page.locator(`[data-confirm-apr="${id}"]`).click();await page.waitForFunction(()=>document.querySelector('#insight-message').innerText.includes('Split balances must total'));
+ }
+ return {desktop:true,phone:true,zeroPromo:true,reversion:true,editInvalidation:true,reconciliation:true};
+}

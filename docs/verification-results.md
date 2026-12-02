@@ -60,3 +60,14 @@ Actual Plaid/Enable Banking entitlement, UK institution/account coverage, provid
 - Local deployment: encrypted backup created; only013 applied; app and ingress recreated; login and insights script return HTTP200. AI enabled only via opt-in override; banking gates unchanged.
 
 Limits: this is an evidence-backed suggestion selector, not unrestricted financial chat. Rates are transient user-confirmed assumptions, not lender-verified product metadata. Mixed/promotional/fee-bearing debt and savings-interest models remain unsupported. Operational TLS/key rotation/public-release checks remain separate; these test results are not certification.
+
+## 2026-12-02 — Mixed/promotional balances and institution flow
+
+- Full disposable runner:245tests,245passed,0failed,0skipped; encrypted restore and worker isolation passed. A later expired-promotion wording regression passed in the focused AI suite(5/5); the final production image also rebuilt/typechecked successfully.
+- Mixed model: mid-month inclusive expiry, standard-rate reversion, genuine0%, missing-rate/date rejection, leap years, exact split reconciliation, unique priorities, conservation and global highest-rate allocation after a split clears.
+- Authentication: nested split/rate/expiry edits invalidate confirmation; totals must match current owner/version account data. No financial record is written by the calculations.
+- Browser: Capital One and Aqua/NewDay appear under Cards; both skip redundant type selection for manual credit-card entry. Normal Monzo and direct-API setup are separate. Direct setup is unconfigured and makes no provider request. Manual Monzo defaults current and supports separately named savings/pots.
+- Desktop/phone mixed and0% promotion forms, follow-on rates, confirmation edits and mismatched totals pass. Existing insights, core entry, detail/reload/new-tab/Back and import recovery also pass.58routes×2views=116checks, no page errors.
+- Independent review found the mixed avalanche needing to reconsider allocation when a high-rate split clears. A failing regression reproduced it; the corrected engine allocates remaining extra to the next highest-rate split across cards. Combined-model assumptions now disclose the separate simple monthly and mixed daily conventions.
+- Added checked Gemini options for remaining promotional balances and a10% spending-target scenario. Past promotions use past-tense guidance rather than an impossible instruction to act before a past deadline. No additional real financial data or live bank call was sent for these checks.
+- Local rollout preserves existing AI opt-in, per-request consent and daily limits. No new financial schema, bank registration, credentials or banking release changes are included. Normal deployment retains the encrypted-backup-first workflow.
