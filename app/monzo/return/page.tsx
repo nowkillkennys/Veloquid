@@ -1,0 +1,2 @@
+export const dynamic='force-dynamic';
+export default function MonzoReturn(){return <main className="auth-shell"><section className="auth-card"><h1>Return to Veloquid</h1><p>Continue to your signed-in workspace to finish the Monzo connection. Nothing has been imported.</p><a href="/?monzo_return=1#monzodirect">Continue to Veloquid</a><p>If your Veloquid session expired, sign in and start authorisation again.</p></section></main>;}
