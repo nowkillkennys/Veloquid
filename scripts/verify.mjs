@@ -16,7 +16,7 @@ try{
  run('docker',['build','--target','app','-t','veloquid-app','.']);
  run('docker',['build','--target','extractor','-t','veloquid-extractor','.']);
  run('docker',[...compose,'up','-d','--wait','db','app','extractor','ingress']);
- run('docker',[...compose,'run','--rm','--no-deps','verify','--test','--test-concurrency=1','tests/banking.test.mjs','tests/provider-adapters.test.mjs','tests/bank-storage.test.mjs','tests/planner-boundaries.test.mjs','tests/analytics.test.mjs','tests/backup-format.test.mjs','tests/integration.test.mjs','tests/session-boundaries.test.mjs','tests/pdf-boundaries.test.mjs','tests/pdf-api.test.mjs','tests/pdf-worker-unit.test.mjs','tests/pdf-ocr.test.mjs','tests/ui-recovery.test.mjs','tests/statement-ui.test.mjs','tests/detail-navigation.test.mjs']);
+ run('docker',[...compose,'run','--rm','--no-deps','verify','--test','--test-concurrency=1','tests/banking.test.mjs','tests/provider-adapters.test.mjs','tests/bank-storage.test.mjs','tests/planner-boundaries.test.mjs','tests/analytics.test.mjs','tests/backup-format.test.mjs','tests/integration.test.mjs','tests/session-boundaries.test.mjs','tests/pdf-boundaries.test.mjs','tests/pdf-api.test.mjs','tests/pdf-worker-unit.test.mjs','tests/pdf-ocr.test.mjs','tests/ui-recovery.test.mjs','tests/statement-ui.test.mjs','tests/detail-navigation.test.mjs','tests/gemini-connection.test.mjs']);
  run(process.execPath,['scripts/verify-extractor-isolation.mjs']);
  run(process.execPath,['scripts/verify-backup-restore.mjs']);
 }catch(error){failure=error;}

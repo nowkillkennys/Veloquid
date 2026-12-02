@@ -129,3 +129,7 @@ assert.equal(called, 0);
 The tasks cover the approved design and APR amendment: calculators, authenticated evidence, transient confirmed terms, bounded provider adapter, durable quota, preserved UI and isolated verification. No live enablement is implied by possession of an API key. A local request-count cap does not establish Google billing eligibility or guarantee a money cap. Current UI has no dedicated insights screen, so the bridge must add this flow without deleting or redesigning any existing one.
 
 Suggested execution method: native implementation in this session, task by task, because these four tasks share strict contracts. A final independent review follows the complete implementation; no per-task agent fan-out is necessary.
+
+## Execution update: connection test brought forward
+
+The user asked to connect and test AI immediately, before the full assistant. A separate CLI slice from Task3 now provides masked private key setup and one fixed-synthetic Google request through the pinned AI SDK. It has no database/PDF/app-configuration access and does not enable the running app. Four fake-key/mocked-provider tests and TypeScript checks pass; an independent review found no important issues. Live testing remains pending local key setup. The four implementation tasks above remain pending and must not be reported complete on the strength of this connectivity check.
