@@ -4,6 +4,8 @@ services:
     user: '${VELOQUID_MONZO_UID:?Set host UID}:${VELOQUID_MONZO_GID:?Set host GID}'
     environment:
       MONZO_DIRECT_ENABLED: 'true'
+      # Optional: secret webhook path segment (empty = webhook disabled).
+      VELOQUID_MONZO_WEBHOOK_SECRET: ${MONZO_WEBHOOK_SECRET:-}
     volumes:
       - type: bind
         source: ./.local/monzo-client.json
