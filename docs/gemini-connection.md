@@ -33,4 +33,6 @@ Provider errors are summarised without raw request bodies, headers or diagnostic
 
 `node --test tests/gemini-connection.test.mjs` uses temporary fake keys and injected provider responses. It never reads the user's real key or contacts Google. The normal application/extractor deployment retains its existing network isolation. In-app scenarios, consent UI, durable daily limits and financial evidence integration remain implementation tasks in the financial-assistant plan.
 
+`python3 tests/helpers/gemini-prompt-pty.py` runs a host Terminal regression with a long dotted synthetic key. It verifies that an immediate paste is hidden and saved exactly; all files are temporary. The prompt appears only after raw input and its handler are ready.
+
 Official references: [AI SDK Google provider](https://ai-sdk.dev/providers/ai-sdk-providers/google), [Gemini key management](https://aistudio.google.com/docs/api-key), [Gemini terms](https://aistudio.google.com/docs/terms).

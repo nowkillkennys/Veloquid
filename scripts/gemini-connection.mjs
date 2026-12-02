@@ -88,7 +88,6 @@ export function connectionError(error) {
 
 async function hiddenKey() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw safeError('TTY_REQUIRED');
-  process.stdout.write('Paste AI Studio key (hidden), then press Enter. Ctrl+C cancels: ');
   emitKeypressEvents(process.stdin);
   process.stdin.setRawMode(true);
   process.stdin.resume();
@@ -111,6 +110,8 @@ async function hiddenKey() {
       }
     };
     process.stdin.on('keypress',onKey);
+    // Publish readiness only after echo is disabled and the handler is attached.
+    process.stdout.write('Paste AI Studio key (hidden), then press Enter. Ctrl+C cancels: ');
   });
 }
 
