@@ -1,6 +1,8 @@
 # Veloquid
 
 - Work in `/Users/daniel/veloquid`. The current desktop/mobile UI began as scaffolding rebuilt from the MoneyDashboard app; on 2026-12-02 the user approved evolving it away from that design. Simplify, merge or remove screens and change look/placement when the user approves a specific change (e.g. the simplified Add account and Monzo flows). Never drop functionality that saves data, enforces security or provides review gates; don't make unrequested wholesale redesigns.
+- Veloquid is classed as a **demo** wherever it runs (Mac or the gizmo VM) until the user explicitly says otherwise (2026-12-02). Do not describe or treat any deployment as production/released; real Monzo data in it still gets full care.
+- Hosting: Proxmox host “gizmo” (root@192.168.1.99, PVE 9.2.3) runs VM 121 `veloquid` (Debian 13, 2 cores/4 GB/32 GB, user `veloquid`, key-only SSH) for the hosted copy; Cloudflare tunnel is token-managed in LXC 116 (hostnames configured in the Cloudflare dashboard). `prod` (192.168.1.232) is LXC 100 “shareahome”, unrelated. Confirm each change on gizmo with the user.
 - The signed-in app is at port 13032. Port 13031 serves only the static `reference-ui` snapshot. Never serve the project root.
 - Saved records may now include real Monzo account data as well as demo data. Do not reset or overwrite saved data or the previous app/database in `/Users/daniel/money-dashboard-uk`.
 - Accounts, transactions/transfers, tags, budgets, planner/recurring bills, profile, preferences, institution entries, feedback drafts and reviewed statements now persist. Reports/charts use saved activity. See PORTING.md for exact semantics and limits.
