@@ -1,7 +1,7 @@
 import {autoTagRuleSchema,type AutoTagRule} from "@/lib/domain/auto-tags";
 import { forOwner } from "./db";
 import type { PoolClient } from "pg";
-import { detachPreferenceTags } from "./preference-storage";
+import { attachPreferenceTags, detachPreferenceTags } from "./preference-storage";
 import { detachLedgerTags } from "./ledger-storage";
 import { detachBudgetTags } from "./budget-storage";
 import { open, seal, fingerprint } from "./encryption";
@@ -181,6 +181,12 @@ export async function saveTags(
       new Set(
         previous.tags.filter((t) => !remaining.has(t.id)).map((t) => t.id),
       ),
+    );
+    const known = new Set(previous.tags.map((t) => t.id));
+    await attachPreferenceTags(
+      c,
+      owner,
+      new Set(data.tags.filter((t) => !known.has(t.id)).map((t) => t.id)),
     );
     const next = version + 1,
       payload = seal({...data,rules:previous.rules.filter(r=>builtinTagIds.includes(r.tagId)||remaining.has(r.tagId))}, context(owner, next));

@@ -15,3 +15,9 @@ Monzo documents GET /pots with current_account_id and returns each associated po
 Previously saved source-backed raw-ID transactions receive read-only display labels. Technical user_/acc_ account descriptions receive friendly Monzo account labels; custom names stay unchanged. The visible Pot transfer label is separate from the saved category used by budgets. New known pot movements default to report exclusion in combined review; existing explicit report decisions, notes and custom tags remain unchanged. Raw provider provenance stays encrypted for reconciliation/deduplication.
 
 Reference: [Monzo Pots](https://docs.monzo.com/#pots).
+
+## Existing pot movements and dashboard tags
+
+Pot movements saved before report exclusion became the default stay included in spending reports until the user explicitly changes them. `node scripts/exclude-existing-pot-movements.mjs` prints the eligible count only; after an encrypted backup, `--confirmed` sets report exclusion on exactly those rows (exact pot-ID + parent-account match, not transfers, not balance-posting, currently included). Names, amounts, dates, tags, notes and balances are unchanged, and it outputs counts only. It is an operator action for the saved workspace and must never be run as part of the disposable suite.
+
+Tags created after Dashboard Options were saved are now added to the dashboard selection automatically when the tag is created. Tags the user later unticks stay unticked. Tags created before this change (for example Gambling) need ticking once in Dashboard Options.

@@ -44,6 +44,26 @@ export async function storePreferences(
   );
   return next;
 }
+// Newly created tags start visible on the dashboard; tags the user later
+// unticks stay unticked because only tags absent from the previous tag set
+// are added here.
+export async function attachPreferenceTags(
+  c: PoolClient,
+  owner: string,
+  added: Set<string>,
+) {
+  if (!added.size) return;
+  const current = await loadPreferences(c, owner);
+  if (!current) return;
+  const missing = [...added].filter(
+    (id) => !current.data.dashboardTagIds.includes(id),
+  );
+  if (missing.length)
+    await storePreferences(c, owner, current.version, {
+      ...current.data,
+      dashboardTagIds: [...current.data.dashboardTagIds, ...missing],
+    });
+}
 export async function detachPreferenceTags(
   c: PoolClient,
   owner: string,
