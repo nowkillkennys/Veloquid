@@ -1,6 +1,6 @@
 # Veloquid financial assistant
 
-Status: approved in conversation, including the APR confirmation rule below; implementation plan is being prepared.
+Status: implemented and verified on 2026-12-02. The user subsequently authorised synthetic live Gemini testing and optional local enablement; each app request still requires displayed-summary consent.
 
 ## Purpose and agreed constraints
 

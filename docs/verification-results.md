@@ -46,3 +46,17 @@ If a previous verification state file exists, the runner stops without changing 
 ## Still unverified
 
 Actual Plaid/Enable Banking entitlement, UK institution/account coverage, provider requests/consent/OAuth and external bank data have not been exercised. Real-data migration, bank-schema application to the saved workspace, restore rehearsal with actual operational keys, production TLS/host storage encryption, key rotation/recovery, MFA, full accessibility/device testing and independent security review remain separate work. Bank migrations 011/012 were applied only in disposable verification databases; the saved workspace remains on 001–010.
+
+
+## 2026-12-02 — Money insights and optional Gemini
+
+- Final isolated runner: 232 tests,232 passed,0failed,0skipped; encrypted restore and extractor isolation passed.
+- Exact calculation coverage includes0%,34.5%, unknown rates, monthly penny rounding, final partial payments, non-amortising single debts, bounded horizons, portfolio allocation/conservation and a portfolio which recovers after initial growth.
+- APR confirmation binds account/version, exact rate/type/source, snapshot, login session and time. Dated/page-derived confirmation, edits, stale snapshots and owner changes are exercised.
+- Durable RLS counters:10 attempts/day, one active lease, concurrent reservation exclusion, expiry/reclaim and stale-release fencing. Disabled/missing-consent/invalid-output paths cannot return fabricated AI success.
+- Desktop and phone: statement suggestion→confirm/edit,0%, debt comparisons, savings target, reload and unchanged balances pass. Existing core, detail navigation and import recovery pass.57 routes ×2 views =114 checks; no browser page errors.
+- Synthetic live in-app check: no call before consent, exactly one call after consent, HTTP200 and one checked suggestion. No normal saved records, PDFs or real statement text were sent.
+- Final layout inspected in both selected views. Scoped form styling preserves the reference UI.
+- Local deployment: encrypted backup created; only013 applied; app and ingress recreated; login and insights script return HTTP200. AI enabled only via opt-in override; banking gates unchanged.
+
+Limits: this is an evidence-backed suggestion selector, not unrestricted financial chat. Rates are transient user-confirmed assumptions, not lender-verified product metadata. Mixed/promotional/fee-bearing debt and savings-interest models remain unsupported. Operational TLS/key rotation/public-release checks remain separate; these test results are not certification.

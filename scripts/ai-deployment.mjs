@@ -1,0 +1,35 @@
+// Explicit local operational action; never prints or parses normal private config.
+import {lstat,readFile,writeFile,rm} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {dirname,resolve} from 'node:path';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+process.chdir(root);
+const action=process.argv[2];
+if(!['enable','disable'].includes(action)||process.argv.length!==3)throw Error('Usage: node scripts/ai-deployment.mjs enable|disable');
+const environment={...process.env,VELOQUID_AI_UID:String(process.getuid()),VELOQUID_AI_GID:String(process.getgid())};
+function run(command,args,input){const result=spawnSync(command,args,{env:environment,stdio:input?['pipe','inherit','inherit']:'inherit',input,shell:false});if(result.error||result.status!==0)throw Error('AI deployment step failed; activation was not reported successful.');}
+const compose=['compose','--env-file','.local/compose.env','-f','compose.yml'];
+async function verifyIngress(){
+ for(let attempt=0;attempt<5;attempt++){
+  try{const r=await fetch('http://127.0.0.1:13032/login',{redirect:'manual',signal:AbortSignal.timeout(5000)});if(r.status===200)return;}catch{}
+  await new Promise(resolve=>setTimeout(resolve,1000));
+ }
+ throw Error('Deployment did not pass the ingress HTTP check. Inspect local service health before using the app.');
+}
+if(action==='enable'){
+ const info=await lstat('.local/gemini.key');
+ if(!info.isFile()||info.isSymbolicLink()||info.uid!==process.getuid()||info.nlink!==1||(info.mode&0o077))throw Error('Save a private Gemini key first.');
+ run(process.execPath,['scripts/backup.mjs']);
+ // This exact migration has no dependency on banking migrations011/012.
+ run('docker',[...compose,'exec','-T','db','psql','-U','postgres','-d','veloquid','-v','ON_ERROR_STOP=1'],await readFile('migrations/013-ai-usage.sql','utf8'));
+ run('docker',[...compose,'-f','compose.ai.yml','up','-d','--no-build','--no-deps','--force-recreate','--wait','app','ingress']);
+ await verifyIngress();
+ await writeFile('.local/ai-enabled.json',JSON.stringify({enabled:true,model:'gemini-3.5-flash-lite',updatedAt:new Date().toISOString()})+'\n',{mode:0o600});
+ console.log('AI is enabled server-side. Each in-app request still requires explicit summary consent.');
+}else{
+ run('docker',[...compose,'up','-d','--no-build','--no-deps','--force-recreate','--wait','app','ingress']);
+ await verifyIngress();
+ await rm('.local/ai-enabled.json',{force:true});
+ console.log('AI disabled; key retained privately and local scenarios remain available.');
+}

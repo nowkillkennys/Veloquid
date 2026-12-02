@@ -1,0 +1,14 @@
+# Opt-in only. Key stays server-side; no egress is added to DB or extractor.
+services:
+  app:
+    user: '${VELOQUID_AI_UID:?Set host UID}:${VELOQUID_AI_GID:?Set host GID}'
+    environment:
+      VELOQUID_AI_ENABLED: 'true'
+    volumes:
+      - type: bind
+        source: ./.local/gemini.key
+        target: /run/secrets/gemini_api_key
+        read_only: true
+    networks: [private, extraction, ai-egress]
+networks:
+  ai-egress: {}

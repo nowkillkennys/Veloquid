@@ -57,9 +57,9 @@ Stripe Financial Connections covers US/Canadian accounts; UK business eligibilit
 5. Review `compose.banking.example.yml` rather than applying it automatically. Copy/configure privately, with matching environment flags on app/worker, a separately generated32-byte worker key and an explicit allowlist of authenticated owner UUIDs. Do not use the worker key as an encryption/signing/API key. The prepared Enable Banking key is passed server-side only; a production secret manager or restricted mount is preferable to ad hoc copying.
 6. After those checks, review opening the source release latch and per-provider `ACCESS_CONFIRMED`, `BANKING_VERIFIED`, `BANKING_ENABLED` configuration. Do not change the latch just to demonstrate the UI. No activation command was run here.
 
-## Gemini remains disabled
+## Optional Gemini connection
 
-The preference is Gemini only if free and suitable for private financial data. Google's current terms require Paid Services for UK-facing API clients. UK unpaid-quota data-use protections do not remove that eligibility requirement or guarantee zero retention. Paid-service terms exclude product-improvement use but allow limited safety/abuse retention. No old API key was copied, billing activated or statement sent. Local PDF/CSV processing needs no AI service.
+The user supplied an AI Studio key privately and authorised synthetic live testing; the connection and consent-gated in-app path passed. Billing was not activated or changed by this work. Base Compose keeps Gemini disabled; an explicit AI override enables the server-only adapter. Current Google terms require Paid Services for UK-facing API clients. Provider logging/retention and project billing remain separate settings. Raw statements are never sent; local PDF/CSV processing needs no AI service. See financial-assistant.md for the optional deployment, exact limits and supported scenario model.
 
 - https://aistudio.google.com/docs/terms
 - https://aistudio.google.com/docs/billing

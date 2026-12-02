@@ -18,3 +18,20 @@
 .budgets-saving [data-delete-budget],.budgets-saving #feature-form button[type=submit],.budgets-saving #budget-settings-form button{pointer-events:none;opacity:.5}
 .planner-saving [data-paid],.planner-saving #feature-form button[type=submit],.planner-saving #planner-settings-form button{pointer-events:none;opacity:.5}
 .transaction-tools{flex-wrap:wrap}.statement-review{max-height:400px;overflow:auto}.ledger-saving #feature-form button[type=submit],.preferences-saving #dashboard-options-form button[type=submit]{pointer-events:none;opacity:.5}
+
+/* Financial insights extend the selected UI's existing form controls. */
+.complete-ui .screen-insights .detail-content{max-width:800px}
+.complete-ui .screen-insights form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}
+.complete-ui .screen-insights label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px}
+.complete-ui .screen-insights input:not([type=checkbox]),.complete-ui .screen-insights select{width:100%;min-width:0;box-sizing:border-box}
+.complete-ui .screen-insights fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;grid-column:1/-1;min-width:0;margin:0;padding:16px;border:1px solid #ddd}
+.complete-ui .screen-insights legend{max-width:100%;padding:0 6px;font-weight:600;overflow-wrap:anywhere}
+.complete-ui .screen-insights fieldset>p,.complete-ui .screen-insights fieldset>button,.complete-ui .screen-insights .check-row{grid-column:1/-1}
+.complete-ui .screen-insights .check-row{flex-direction:row;align-items:flex-start;gap:10px;line-height:1.5}
+.complete-ui .screen-insights .check-row input{flex:0 0 auto;margin-top:4px}
+.complete-ui .screen-insights form>button,.complete-ui .screen-insights fieldset>button{justify-self:start;align-self:end}
+.complete-ui .screen-insights .settings-links{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.complete-ui .screen-insights details{margin:16px 0;overflow-wrap:anywhere}
+.complete-ui .screen-insights .ai-zone{margin-top:28px;padding-top:20px;border-top:1px solid #ddd}
+.complete-ui .screen-insights #insight-message:not(:empty){padding:12px;background:#f5f5f5}
+@media(max-width:600px){.complete-ui .screen-insights form,.complete-ui .screen-insights fieldset{grid-template-columns:minmax(0,1fr)}.complete-ui .screen-insights .detail-content{padding:16px}}

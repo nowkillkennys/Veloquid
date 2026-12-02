@@ -87,7 +87,7 @@
     if (!extracted) return '';
     const labels = { amount: 'Closing balance (£)', observed_on: 'Statement date', minimum_payment: 'Minimum payment (£)', credit_limit: 'Credit limit (£)', payment_due_date: 'Payment due date', fees: 'Fees (£)', current_apr: 'APR (%)' };
     const rows = Object.entries(extracted.candidates || {}).filter(([, value]) => value.value != null);
-    return `<section aria-label="Suggested statement figures"><h3>Suggested figures — check against the original</h3>${needsOcrReview() ? `<p class="offline-info" role="status">Local OCR was used on page${extracted.extraction.ocrPages.length === 1 ? '' : 's'} ${extracted.extraction.ocrPages.join(', ')}. Enter the checked figures below; OCR suggestions are not filled into the save form.</p>` : ''}${(extracted.extraction?.warnings || []).map(warning => `<p class="offline-info">${esc(warning)}</p>`).join('')}${rows.map(([key, value]) => `<div class="detail-line"><span>${esc(labels[key] || key)}<br><small>${value.confidence === 'high' ? 'Text match — verify' : 'Needs review'} · page ${[...new Set((value.provenance || []).map(item => item.page))].join(', ')}</small></span><strong>${esc(value.value)}</strong></div>`).join('') || '<p>No reliable labelled figures were found. Enter the figures manually.</p>'}<p class="offline-info">AI suggestions are not configured. You can correct the figures in the form below. Nothing is saved until you confirm.</p></section>`;
+    return `<section aria-label="Suggested statement figures"><h3>Suggested figures — check against the original</h3>${needsOcrReview() ? `<p class="offline-info" role="status">Local OCR was used on page${extracted.extraction.ocrPages.length === 1 ? '' : 's'} ${extracted.extraction.ocrPages.join(', ')}. Enter the checked figures below; OCR suggestions are not filled into the save form.</p>` : ''}${(extracted.extraction?.warnings || []).map(warning => `<p class="offline-info">${esc(warning)}</p>`).join('')}${rows.map(([key, value]) => `<div class="detail-line"><span>${esc(labels[key] || key)}<br><small>${value.confidence === 'high' ? 'Text match — verify' : 'Needs review'} · page ${[...new Set((value.provenance || []).map(item => item.page))].join(', ')}</small></span><strong>${esc(value.value)}</strong></div>`).join('') || '<p>No reliable labelled figures were found. Enter the figures manually.</p>'}<p class="offline-info">Nothing is saved until you confirm. For repayment scenarios, review any suggested APR in <a href="#insights">Money insights</a>; no PDF is sent to AI.</p></section>`;
   }
   function feedback(message) {
     const node = $("#statement-message");
@@ -110,6 +110,7 @@
       if (passwordField) passwordField.value = "";
       // Never associate a new filename with an earlier file's candidates/rows.
       extracted = null;
+      window.veloquidOfferAprSuggestion?.(null);
       review = [];
       csv = "Date,Description,Amount,Notes\n";
       fileName = selectedName;
@@ -141,6 +142,11 @@
           csv = nextCsv;
           review = nextReview;
           extracted = nextExtracted;
+          const apr = extracted?.candidates?.current_apr;
+          window.veloquidOfferAprSuggestion?.(apr?.value != null ? {
+            value: apr.value, source: 'User-reviewed imported statement',
+            page: apr.provenance?.[0]?.page, date: extracted?.candidates?.observed_on?.value || undefined,
+          } : null);
           fileName = selectedName;
           success = true;
         } catch (error) {

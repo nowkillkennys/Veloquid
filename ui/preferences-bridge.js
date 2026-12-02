@@ -293,7 +293,7 @@
     }<a class="source-action" href="#planner">Open planner</a>`;
   };
   featurePages.about = () =>
-    `<div class="detail-content about-copy"><img src="assets/veloquid.svg" alt="Veloquid logo"><h2>Veloquid</h2><p>Your accounts, transactions, spending and plans in one saved workspace.</p><p>Bank feeds and AI are not configured. Statement processing is local.</p><a class="source-action" href="#onboarding">View introduction</a></div>`;
+    `<div class="detail-content about-copy"><img src="assets/veloquid.svg" alt="Veloquid logo"><h2>Veloquid</h2><p>Your accounts, transactions, spending and plans in one saved workspace.</p><p>Bank feeds await provider setup. Statement processing is local. Optional Gemini suggestions are available from Money insights.</p><a class="source-action" href="#onboarding">View introduction</a></div>`;
   helpContent.budgets.text =
     "Budget spending follows saved outgoing transactions with the selected tags and saved period settings. Internal transfers and incoming refunds are excluded from gross spending.";
   helpContent.planner.text =

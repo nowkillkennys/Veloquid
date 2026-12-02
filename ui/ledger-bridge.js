@@ -253,12 +253,19 @@
           ? "This entry contributes to its recorded account balance. Edits are saved transactionally."
           : "Historical entry: included in reports and budgets; not posted to the recorded balance.";
     }
-    for (const el of $("#main").querySelectorAll(".offline-info"))
-      el.textContent = el.textContent
-        .replace(/sample records/g, "saved records")
-        .replace(/sample transactions/g, "saved transactions")
-        .replace(/sample month/g, "selected month")
-        .replace(/sample spending/g, "saved spending");
+    // Update text nodes only; replacing the parent textContent destroys links
+    // and controls embedded in notices, including statement APR review.
+    const updateNoticeText = node => {
+      for (const child of node.childNodes || []) {
+        if (child.nodeType === 3) child.nodeValue = child.nodeValue
+          .replace(/sample records/g, "saved records")
+          .replace(/sample transactions/g, "saved transactions")
+          .replace(/sample month/g, "selected month")
+          .replace(/sample spending/g, "saved spending");
+        else updateNoticeText(child);
+      }
+    };
+    for (const el of $("#main").querySelectorAll(".offline-info")) updateNoticeText(el);
   };
   window.veloquidLedgerMount = async () => {
     await refresh();
