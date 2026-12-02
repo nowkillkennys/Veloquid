@@ -1,0 +1,14 @@
+# Opt-in app-only secret mount and egress. No money movement operations exist.
+services:
+  app:
+    user: '${VELOQUID_MONZO_UID:?Set host UID}:${VELOQUID_MONZO_GID:?Set host GID}'
+    environment:
+      MONZO_DIRECT_ENABLED: 'true'
+    volumes:
+      - type: bind
+        source: ./.local/monzo-client.json
+        target: /run/secrets/monzo-client.json
+        read_only: true
+    networks: [private, extraction, monzo-egress]
+networks:
+  monzo-egress: {}

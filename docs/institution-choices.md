@@ -22,3 +22,5 @@ Existing banking release gates and migrations011/012 are unchanged. No direct/ag
 
 
 Update2026-12-02: the user supplied Plaid's personal-use production denial. Plaid is now explicitly Sandbox/test-data only for this app; production is blocked independently of readiness environment flags. The separate Enable Banking reply remains pending. Monzo direct is the documented own-account route, but its current setup screen is not yet a working OAuth connector.
+
+Monzo direct now has its own confidential OAuth, app-approval, current-account/pot discovery and explicit review flow. It remains disabled pending private client configuration. See [Monzo direct](monzo-direct.md); no aggregator access is implied.
