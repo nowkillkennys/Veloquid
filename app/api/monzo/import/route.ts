@@ -1,0 +1,2 @@
+import {monzoWrite,monzoFailure} from '@/lib/server/monzo/http';import {importMonzo} from '@/lib/server/monzo/imports';import {json,uuid} from '@/lib/server/http';
+export const runtime='nodejs';export async function POST(request:Request){try{const {owner,session,body}=await monzoWrite(request);const key=uuid(request.headers.get('idempotency-key'));return json(await importMonzo(owner,key,body,session));}catch(e){return monzoFailure(e);}}

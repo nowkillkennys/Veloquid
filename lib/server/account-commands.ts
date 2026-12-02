@@ -181,6 +181,7 @@ export async function accountCommand(
         );
       if (action === "account.remove") {
         await (await import("./banking/service")).assertAccountUnlinked(c, owner, id);
+        await (await import("./monzo/imports")).assertMonzoAccountUnlinked(c, owner, id);
         await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
           "planning:" + owner,
         ]);
@@ -196,6 +197,7 @@ export async function accountCommand(
           row.payload,
           `veloquid:accounts:v1:${owner}:${id}:${row.kind}:${version}`,
         );
+        if(kind!==row.kind){await (await import("./banking/service")).assertAccountUnlinked(c,owner,id);await (await import("./monzo/imports")).assertMonzoAccountUnlinked(c,owner,id);}
         const signed = (value: string, type: AccountKind) =>
           isDebt(type) ? -BigInt(value) : BigInt(value);
         if (
@@ -212,6 +214,8 @@ export async function accountCommand(
           if (previous.ledgerAnchorIds)
             details.ledgerAnchorIds = previous.ledgerAnchorIds;
         }
+        if(previous.parentAccountId)details.parentAccountId=previous.parentAccountId;
+        if(previous.balanceType&&details.balanceMinor===previous.balanceMinor&&kind===row.kind){details.balanceType=previous.balanceType;details.balanceObservedAt=previous.balanceObservedAt;}
         const next = version + 1,
           payload = seal(
             details,

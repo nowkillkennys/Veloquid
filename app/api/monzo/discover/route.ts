@@ -1,0 +1,2 @@
+import {z} from 'zod';import {monzoWrite,monzoFailure} from '@/lib/server/monzo/http';import {discoverMonzo} from '@/lib/server/monzo/imports';import {json} from '@/lib/server/http';
+export const runtime='nodejs';export async function POST(request:Request){try{const {owner,body}=await monzoWrite(request);const input=z.object({id:z.string().uuid(),version:z.number().int().positive()}).strict().parse(body);return json(await discoverMonzo(owner,input.id,input.version));}catch(e){return monzoFailure(e);}}

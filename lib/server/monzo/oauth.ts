@@ -56,7 +56,7 @@ export class MonzoLifecycle {
    throw new HttpError(409,'Monzo authorisation outcome is uncertain. Reload before reconnecting.');
   }
  }
- async access<T>(owner:string,id:string,work:(token:MonzoToken,signal:AbortSignal)=>Promise<T>,expectedVersion?:number,allowPending=false):Promise<T>{
+ async access<T>(owner:string,id:string,work:(token:MonzoToken,signal:AbortSignal)=>Promise<T>,expectedVersion?:number,allowPending=false,apply?:(state:Connection,result:T)=>Connection):Promise<T>{
   await this.config(owner);const leaseId=randomUUID();
   const claim=await this.store.transaction(owner,async c=>{
    const row=await this.store.load(c,owner,id,'connection');if(!row||!row.data.token||(!allowPending&&row.data.phase!=='connected')||(allowPending&&!['connected','awaiting_approval'].includes(row.data.phase))||(expectedVersion!==undefined&&row.version!==expectedVersion))throw stale();
@@ -71,7 +71,7 @@ export class MonzoLifecycle {
    try{token=await this.provider.refresh(token,AbortSignal.timeout(12000));await this.store.transaction(owner,async c=>{const row=await this.store.load(c,owner,id,'connection');if(!row||row.data.generation!==claim.data.generation||row.data.lease?.id!==leaseId)throw stale();await this.store.save(c,owner,id,'connection',row.version,{...row.data,token,lease:{...row.data.lease,kind:'read'},updatedAt:now()});});}
    catch{const durable=await this.store.transaction(owner,c=>this.store.load(c,owner,id,'connection'));if(!durable||durable.data.token?.accessToken!==token.accessToken||token.accessToken===claim.data.token!.accessToken){await this.failLease(owner,id,leaseId,true);throw new HttpError(409,'Monzo refresh could not be confirmed. Authorise again.');}}
   }
-  try{const result=await work(token,AbortSignal.timeout(90000));await this.store.transaction(owner,async c=>{const row=await this.store.load(c,owner,id,'connection');if(!row||row.data.generation!==claim.data.generation||row.data.lease?.id!==leaseId||Date.parse(row.data.lease.until)<=Date.now()||!['connected','awaiting_approval'].includes(row.data.phase))throw stale();await this.store.save(c,owner,id,'connection',row.version,{...row.data,lease:null,updatedAt:now()});});return result;}
+  try{const result=await work(token,AbortSignal.timeout(90000));await this.store.transaction(owner,async c=>{const row=await this.store.load(c,owner,id,'connection');if(!row||row.data.generation!==claim.data.generation||row.data.lease?.id!==leaseId||Date.parse(row.data.lease.until)<=Date.now()||!['connected','awaiting_approval'].includes(row.data.phase))throw stale();await this.store.save(c,owner,id,'connection',row.version,{...(apply?apply(row.data,result):row.data),lease:null,updatedAt:now()});});return result;}
   catch(error){await this.failLease(owner,id,leaseId,false);throw error;}
  }
  private async failLease(owner:string,id:string,leaseId:string,reconnect:boolean){await this.store.transaction(owner,async c=>{const row=await this.store.load(c,owner,id,'connection');if(row?.data.lease?.id===leaseId)await this.store.save(c,owner,id,'connection',row.version,{...row.data,lease:null,phase:reconnect?'reconnect':row.data.phase,preview:reconnect?null:row.data.preview,generation:row.data.generation+(reconnect?1:0),updatedAt:now()});});}

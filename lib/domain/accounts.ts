@@ -31,6 +31,9 @@ export interface AccountDetails {
   displayType?: string;
   statementAsOf?: string;
   ledgerAnchorIds?: string[];
+  parentAccountId?: string;
+  balanceType?: "available";
+  balanceObservedAt?: string;
 }
 export interface AccountView extends AccountDetails {
   id: string;
