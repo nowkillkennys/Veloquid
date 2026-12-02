@@ -33,7 +33,7 @@
     <form id="quick-manual-form" class="add-option"><strong>Add manually</strong>
       <label>Account name<input name="name" maxlength="60" required placeholder="e.g. Aqua credit card"></label>
       <label>Type<select name="type">${types.map(t=>`<option>${t}</option>`).join('')}</select></label>
-      <label>Balance (£) <small>for cards and loans, enter the amount owed</small><input name="balance" type="number" min="-1000000" max="1000000" step="0.01" required value="0"></label>
+      <label>Balance (£) <small>for cards and loans, enter the amount owed (negative if in credit)</small><input name="balance" type="number" min="-1000000" max="1000000" step="0.01" required value="0"></label>
       <label>Bank or provider (optional)<input name="bank" maxlength="60" list="quick-bank-list" placeholder="Search, e.g. Barclays" value="${esc(chosenBank)}"></label>
       <datalist id="quick-bank-list">${flowCatalogue.filter(b=>b.key!=='monzo-direct').map(b=>`<option value="${esc(b.name)}">`).join('')}</datalist>
       <p role="alert">${esc(error)}</p><button class="source-action">Save account</button></form>
@@ -43,7 +43,7 @@
     const d=new FormData(event.target),name=String(d.get('name')||'').trim(),type=String(d.get('type')),balance=Number(d.get('balance')),bank=String(d.get('bank')||'').trim().slice(0,60);
     if(!name||!types.includes(type)||!Number.isFinite(balance)){error='Enter a name, type and balance.';render();return;}
     error='';selectedBank=flowCatalogue.find(b=>b.name.toLowerCase()===bank.toLowerCase())||{name:bank||'Manual',key:'manual',logo:'assets/account-balance.svg'};
-    flowMethod='manual';flowType=type;flowCommitted=false;flowDraft={name,balance:debt(type)?Math.abs(balance):balance,included:true,limit:null,payment:null,due:''};
+    flowMethod='manual';flowType=type;flowCommitted=false;flowDraft={name,balance:debt(type)?-balance:balance,included:true,limit:null,payment:null,due:''};
     void window.veloquidSaveFlow?.();
   },true);
   window.addEventListener('input',event=>{if(event.target.id!=='bank-search')return;const pos=event.target.selectionStart;bankQuery=event.target.value;render();const f=document.getElementById('bank-search');if(f){f.focus();f.setSelectionRange(pos,pos);}});
