@@ -59,7 +59,7 @@ export async function loadTags(c: PoolClient, owner: string) {
   ).rows[0];
   if(!row)return {version:0,tags:[] as Tag[],detailed:false,rules:[] as AutoTagRule[]};
   const data=open<TagSet>(row.payload,context(owner,row.version));
-  const rules=autoTagRuleSchema.array().max(50).parse(data.rules??[]);
+  const rules=autoTagRuleSchema.array().max(150).parse(data.rules??[]);
   return {version:row.version,...data,rules};
 }
 export async function readTags(owner: string) {
