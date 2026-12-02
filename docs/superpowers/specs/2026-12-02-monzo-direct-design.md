@@ -1,6 +1,6 @@
 # Monzo direct: personal read-only connection
 
-Status: proposed for review. The user authorised building a Monzo connection to test real data, and is on Manage OAuth Clients without having created a client. This document defines the new subsystem before implementation. The existing direct setup screen is not yet a working connector.
+Status: approved and implemented; live activation awaits private confidential-client setup and user Monzo approval. The selected UI now includes the full read-only connection and reviewed-import flow.
 
 ## Outcome and boundaries
 

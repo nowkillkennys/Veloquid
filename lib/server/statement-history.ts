@@ -217,6 +217,8 @@ export async function saveStatement(
         throw new HttpError(400, "Rebased balance exceeds supported range");
       details.balanceMinor = stored.toString();
       details.statementAsOf = asOf;
+      delete details.balanceType;
+      delete details.balanceObservedAt;
       details.ledgerAnchorIds = [];
       if (limitMinor !== null) details.limitMinor = limitMinor;
       if (paymentMinor !== null) details.paymentMinor = paymentMinor;

@@ -26,6 +26,10 @@ test('available balance is a separate explicit versioned action and active mappi
  await assert.rejects(db.forOwner(owner,c=>api.assertMonzoAccountUnlinked(c,owner,account.id)));
 });
 
+test('overlapping previews retain the saved report exclusion by default',async()=>{
+ const views=await db.forOwner(owner,c=>storage.listMonzoConnections(c,owner));const review=await api.reviewMonzo(owner,'synthetic-session',{id,version:views[0].version,days:30,choices:[discovery.choices[0].choiceId]}),tx=review.rows.find(r=>r.status==='booked');assert.equal(tx.excludeFromReports,true);
+ await api.importMonzo(owner,randomUUID(),{action:'history',id,version:review.connection.version,previewId:review.previewId,digest:review.digest,acknowledgeCombined:true,rows:[{rowId:tx.rowId,excludeFromReports:tx.excludeFromReports}]},'synthetic-session');const ledger=loadTs('lib/server/ledger-storage.ts');assert.equal((await db.forOwner(owner,c=>ledger.loadLedger(c,owner))).transactions[0].excludeFromReports,true);
+});
 test('manual deletion tombstones survive repeated history previews',async()=>{
  const ledger=loadTs('lib/server/ledger-storage.ts'),views=await db.forOwner(owner,c=>storage.listMonzoConnections(c,owner));
  await db.forOwner(owner,async c=>{const saved=await ledger.loadLedger(c,owner);await ledger.storeLedger(c,owner,saved.version,[],saved.snapshots);});
@@ -36,4 +40,11 @@ test('editing ledger after a preview makes the financial command stale',async()=
  const views=await db.forOwner(owner,c=>storage.listMonzoConnections(c,owner));const review=await api.reviewMonzo(owner,'synthetic-session',{id,version:views[0].version,days:30,choices:[discovery.choices[0].choiceId]}),tx=review.rows.find(r=>r.status==='booked'),ledger=loadTs('lib/server/ledger-storage.ts');
  await db.forOwner(owner,async c=>{const saved=await ledger.loadLedger(c,owner);await ledger.storeLedger(c,owner,saved.version,saved.transactions,saved.snapshots);});
  await assert.rejects(api.importMonzo(owner,randomUUID(),{action:'history',id,version:review.connection.version,previewId:review.previewId,digest:review.digest,acknowledgeCombined:true,rows:[{rowId:tx.rowId,excludeFromReports:false}]},'synthetic-session'));
+});
+test('manual postings and statement rebases stop labelling changed amounts as retrieved available balances',async()=>{
+ const ledger=loadTs('lib/server/ledger-storage.ts'),commands=loadTs('lib/server/ledger.ts',{'./db':db}),statements=loadTs('lib/server/statement-history.ts',{'./db':db});let account=(await accounts.readAccounts(owner)).find(a=>a.kind==='current'),saved=await db.forOwner(owner,c=>ledger.loadLedger(c,owner));assert.equal(account.balanceType,'available');
+ await commands.ledgerCommand(owner,randomUUID(),{action:'transaction.create',version:saved.version,transaction:{name:'Synthetic manual adjustment',date:now().slice(0,10),amount:'-1',account:account.id,tagId:'uncategorised',notes:'',affectsBalance:true}});
+ account=(await accounts.readAccounts(owner)).find(a=>a.id===account.id);assert.equal(account.balanceType,undefined);assert.equal(account.balanceObservedAt,undefined);
+ const view=(await db.forOwner(owner,c=>storage.listMonzoConnections(c,owner)))[0],fresh=await api.discoverMonzo(owner,id,view.version),choice=fresh.choices[0];await api.applyMonzoBalance(owner,randomUUID(),{id,version:fresh.connection.version,choiceId:choice.choiceId,accountVersion:account.version,observedAt:choice.observedAt,acknowledgeAvailable:true});account=(await accounts.readAccounts(owner)).find(a=>a.id===account.id);saved=await db.forOwner(owner,c=>ledger.loadLedger(c,owner));
+ await statements.saveStatement(owner,randomUUID(),{version:0,account:account.id,accountVersion:account.version,ledgerVersion:saved.version,asOf:now().slice(0,10),balance:'95',limit:'',payment:'',due:'',source:'Synthetic reviewed statement',applyCurrent:true});account=(await accounts.readAccounts(owner)).find(a=>a.id===account.id);assert.equal(account.balanceType,undefined);assert.equal(account.balanceObservedAt,undefined);assert.equal(account.statementAsOf,now().slice(0,10));
 });

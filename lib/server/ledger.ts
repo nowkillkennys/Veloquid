@@ -105,6 +105,8 @@ async function adjust(c: PoolClient, owner: string, id: string, delta: bigint) {
   if (amount > 1000000000000n || amount < -1000000000000n)
     throw new HttpError(400, "Resulting balance exceeds the supported range");
   data.balanceMinor = amount.toString();
+  delete data.balanceType;
+  delete data.balanceObservedAt;
   await c.query(
     "UPDATE accounts SET payload=$3,version=$4 WHERE user_id=$1 AND id=$2",
     [

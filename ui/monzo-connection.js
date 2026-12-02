@@ -10,12 +10,12 @@
   function updateConnection(value){if(!value)return;status??={ready:true,configured:true,connections:[]};status.connections=status.connections.filter(c=>c.id!==value.id).concat(value);selectedId=value.id;if(discovery)discovery.connection=value;}
   async function accountsRefresh(){const expected=owner,generation=epoch,value=await ws().request('/api/accounts');if(owner===expected&&epoch===generation&&ws().owner===expected)window.veloquidAccountsHydrate(value.accounts);}
   async function refresh(){const expected=owner,generation=epoch,value=await ws().request('/api/monzo/status');if(owner===expected&&epoch===generation&&ws().owner===expected)status=value;}
-  async function task(action){if(busy||!owner)return;const expected=owner,generation=epoch;busy=true;error='';message='';if(page==='monzodirect')render();try{await ws().checkSession();if(owner!==expected||epoch!==generation||ws().owner!==expected)return;await action(()=>owner===expected&&epoch===generation&&ws().owner===expected);}catch(e){if(owner===expected&&epoch===generation)error=e.message||'Monzo request failed. Reload and try again.';}finally{if(owner===expected&&epoch===generation){busy=false;if(page==='monzodirect')render();}}}
+  async function task(action){if(busy||!owner)return;const expected=owner,generation=epoch;busy=true;error='';message='';if(page==='monzodirect')render();try{await ws().checkSession();if(owner!==expected||epoch!==generation||ws().owner!==expected)return;await action(()=>owner===expected&&epoch===generation&&ws().owner===expected);}catch(e){if(owner===expected&&epoch===generation){error=e.message||'Monzo request failed. Reload and try again.';try{await refresh();}catch{}if(e.status===409){discovery=preview=null;}}}finally{if(owner===expected&&epoch===generation){busy=false;if(page==='monzodirect')render();}}}
   async function post(action,body){return ws().request('/api/monzo/'+action,{method:'POST',body:JSON.stringify(body)});}
   async function save(action,body){
     if(pending&&JSON.stringify(pending.body)!==JSON.stringify(body))throw Error('Retry the pending save before making another change.');
     pending??={key:crypto.randomUUID(),action,body};localStorage.setItem(pendingStore(),pending.key);
-    const result=await ws().request('/api/monzo/'+pending.action,{method:'POST',headers:{'Idempotency-Key':pending.key},body:JSON.stringify(pending.body)});
+    let result;try{result=await ws().request('/api/monzo/'+pending.action,{method:'POST',headers:{'Idempotency-Key':pending.key},body:JSON.stringify(pending.body)});}catch(error){if([400,403,409,413,415,422].includes(error.status)){pending=null;localStorage.removeItem(pendingStore());}throw error;}
     pending=null;localStorage.removeItem(pendingStore());return result;
   }
   function screen(){
@@ -44,7 +44,7 @@
     }
     if(preview&&c?.id===preview.connection.id&&c.phase==='connected'){
       html+=`<hr><h3>Review history before saving</h3><p>${esc(preview.range.from)} to ${esc(preview.range.to)}. Only selected booked entries save; balances stay unchanged. Pending, declined and unclear entries are review only.</p><form id="monzo-history-form">`;
-      for(const row of preview.rows)html+=`<fieldset><legend>${esc(row.date)} · ${esc(row.description)}</legend><p>${esc(cash(row.amountMinor))} · ${esc(row.status)}</p>${row.status==='booked'?`<label><input type="checkbox" name="row" value="${esc(row.rowId)}" checked> Import entry</label><label><input type="checkbox" name="exclude:${esc(row.rowId)}"> Exclude from spending reports (for example an internal pot movement)</label>`:''}</fieldset>`;
+      for(const row of preview.rows)html+=`<fieldset><legend>${esc(row.date)} · ${esc(row.description)}</legend><p>${esc(cash(row.amountMinor))} · ${esc(row.status)}</p>${row.status==='booked'?`<label><input type="checkbox" name="row" value="${esc(row.rowId)}" checked> Import entry</label><label><input type="checkbox" name="exclude:${esc(row.rowId)}" ${row.excludeFromReports?'checked':''}> Exclude from spending reports (for example an internal pot movement)</label>`:''}</fieldset>`;
       html+=`<label><input name="combined" type="checkbox" required> I reviewed the selected entries and understand existing demo data can affect reports.</label><button class="source-action" ${busy?'disabled':''}>Import selected booked history</button></form>`;
     }
     if(pending)html+=button('retry','Retry pending save');

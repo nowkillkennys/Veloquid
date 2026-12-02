@@ -32,3 +32,13 @@ test('refresh is one-use; disconnect invalidates an in-flight read result',async
  await assert.rejects(f.service.access(owner,result.id,async()=>1));
  const active=f.rows.get('connection'+result.id);await f.service.disconnect(owner,result.id,active.version);release();await assert.rejects(read);assert.equal(f.refresh,1);
 });
+test('same-identity reauthorisation retains mappings and source tombstones',async()=>{
+ const f=fixture(),start=await f.service.start(owner,session),returned={state:new URL(start.authorizationUrl).searchParams.get('state'),code:'synthetic-code',error:null,expiresAt:new Date(Date.now()+300000).toISOString()},first=await f.service.complete(owner,session,returned);
+ const row=f.rows.get('connection'+first.id);row.data.mappings=[{choiceId:randomUUID(),accountId:randomUUID(),parentAccountId:null}];row.data.sources=[{providerAccountId:'acc_fixture',providerTransactionId:'tx_fixture',ledgerId:randomUUID(),status:'removed',last:{providerAccountId:'acc_fixture',providerTransactionId:'tx_fixture',currency:'GBP',signedMinor:'-100',status:'booked',date:'2026-12-01',description:'Synthetic'}}];
+ await f.service.disconnect(owner,first.id,row.version);const retry=await f.service.start(owner,session),second=await f.service.complete(owner,session,{...returned,state:new URL(retry.authorizationUrl).searchParams.get('state')});assert.equal(second.id,first.id);const saved=f.rows.get('connection'+second.id);assert.equal(saved.data.mappings.length,1);assert.equal(saved.data.sources[0].status,'removed');assert.equal([...f.rows.values()].filter(r=>r.kind==='connection').length,1);
+});
+test('lost refresh acknowledgement followed by disconnect does not resume provider reads',async()=>{
+ const f=fixture(),start=await f.service.start(owner,session),c=await f.service.complete(owner,session,{state:new URL(start.authorizationUrl).searchParams.get('state'),code:'synthetic-code',error:null,expiresAt:new Date(Date.now()+300000).toISOString()});const row=f.rows.get('connection'+c.id);row.data.phase='connected';row.data.token.expiresAt=new Date(Date.now()-1000).toISOString();
+ const original=f.store.transaction.bind(f.store);let lost=false,reads=0;f.store.transaction=async(o,fn)=>{const result=await original(o,fn),saved=f.rows.get('connection'+c.id);if(!lost&&saved.data.token?.accessToken==='rotated'&&saved.data.lease?.kind==='read'){lost=true;saved.data.generation++;saved.data.phase='revocation_uncertain';saved.data.lease=null;throw Error('lost acknowledgement with concurrent disconnect');}return result;};
+ await assert.rejects(f.service.access(owner,c.id,async()=>{reads++;return 1;}));assert.equal(reads,0);
+});

@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {randomUUID,randomBytes} from 'node:crypto';import {loadTs} from './helpers/load-ts.mjs';
+process.env.VELOQUID_COMMAND_KEY=randomBytes(32).toString('hex');
+test('aggregator mapping checks Monzo ownership before attaching a second feed',async()=>{
+ const owner=randomUUID(),id=randomUUID(),accountId=randomUUID(),external='synthetic-bank-account';const crypto=loadTs('lib/server/encryption.ts');let checked=0;
+ const conn={id,ownerId:owner,state:'awaiting_mapping',generation:1};const runtime={accounts:[{providerAccountId:external,name:'Synthetic',currency:'GBP',kind:'current'}],mappings:[],sources:[],cursor:null,job:null};
+ const api=loadTs('lib/server/banking/service.ts',{'../db':{forOwner:async(o,fn)=>fn({query:async()=>({rows:[]})})},'../accounts':{readAccountsWithin:async()=>[{id:accountId,version:1,kind:'current',currency:'GBP'}]},'./configuration':{requireBankingRelease:()=>{}},'./storage':{loadConnection:async()=>({version:1,data:conn}),listConnectionViews:async()=>[],saveConnection:async()=>{}},'./runtime-storage':{bankLock:async()=>{},loadRuntime:async()=>({version:1,data:runtime}),storeRuntime:async()=>{}},'./lifecycle':{transitionConnection:(c,state)=>({...c,state}),connectionView:c=>c},'../monzo/imports':{assertMonzoAccountUnlinked:async()=>{checked++;throw Object.assign(Error('Already linked to Monzo'),{status:409});}}});
+ await assert.rejects(api.mapAccounts(owner,id,1,[{choiceId:crypto.fingerprint({purpose:'bank-choice-v1',owner,id,external}),accountId,accountVersion:1}]),{status:409});assert.equal(checked,1);
+});

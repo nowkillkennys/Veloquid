@@ -173,6 +173,7 @@ export async function mapAccounts(owner:string,id:string,runtimeVersion:number,c
       const runtime=await loadRuntime(c,owner,other.id,"connection");
       if(runtime?.data.mappings.some(m=>mappings.some(n=>n.accountId===m.accountId))) throw new HttpError(409,"An account already has an active bank feed. Disconnect it before linking another.");
     }
+    for(const mapping of mappings)await (await import("../monzo/imports")).assertMonzoAccountUnlinked(c,owner,mapping.accountId);
     await storeRuntime(c,owner,id,"connection",r.version,{...r.data,mappings});
     await saveConnection(c,owner,id,conn.version,conn.data.generation,transitionConnection(conn.data,"connected"));
   });
