@@ -84,3 +84,5 @@ Limits: this is an evidence-backed suggestion selector, not unrestricted financi
 - Re-running whole login suites against one retained disposable database hit the intended100-attempt global limiter; no application limit was weakened. The final full run used a fresh disposable database and passed.
 
 Remaining: user must register a confidential Monzo client with the deployed exact callback, configure credentials privately, choose the real-data workspace and approve Monzo on-device. Actual institution payloads/coverage/permissions are unverified until that happens. No real balances/history have been read or imported. These checks are not security certification.
+
+Normal rollout: encrypted backup created before deployment; app/ingress recreated with existing AI override retained. Login200, invalid callback400, public return bridge200, unauthenticated Monzo status401, connector script200; no-store/no-referrer verified. Server flags Monzo=false/AI=true; table checks confirm011/012/014 remain absent. No real bank call, registration or import was performed.

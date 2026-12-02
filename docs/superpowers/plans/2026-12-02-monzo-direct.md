@@ -38,14 +38,14 @@ Public DTOs never contain raw provider credentials/IDs/cursors. A discovered cho
 
 **Files:** Create `lib/server/monzo/{types,client}.ts`, `tests/monzo-client.test.mjs`.
 
-**Interfaces:** `MonzoClient` produces `exchange(code,signal): Promise<MonzoToken>`, `refresh(token,signal): Promise<MonzoToken>`, `accounts(token,signal): Promise<MonzoAccount[]>`, `balance(token,accountId,signal): Promise<MonzoBalance>`, `pots(token,accountId,signal): Promise<MonzoPot[]>`, `transactions(token,accountId,range,cursor,signal): Promise<MonzoPage>`, `revoke(token,signal): Promise<void>`. Constructor accepts a private credential reader and injectable fetch for tests. `MonzoToken` has accessToken, refreshToken|null, expiresAt and providerUserId; `MonzoBalance` has availableMinor/currency/observedAt. `MonzoPage` has normalised rows, nextCursor and complete. All stored/DTO types come from strict Zod schemas in types.ts. Export pure normaliseBalance(raw) and normaliseTransaction(raw) helpers from client.ts for boundary tests.
+**Interfaces:** `MonzoClient` produces `exchange(code,signal): Promise<MonzoToken>`, `refresh(token,signal): Promise<MonzoToken>`, `accounts(token,signal): Promise<MonzoAccount[]>`, `balance(token,accountId,signal): Promise<MonzoBalance>`, `pots(token,accountId,signal): Promise<MonzoPot[]>`, `transactions(token,accountId,range,cursor,signal): Promise<MonzoPage>`, `revoke(token,signal): Promise<void>`. Constructor accepts a private credential reader and injectable fetch for tests. `MonzoToken` has accessToken, refreshToken|null, expiresAt and providerUserId; `MonzoBalance` has availableMinor/currency/observedAt. `MonzoPage` has normalised rows, nextCursor and complete. All stored/DTO types come from strict Zod schemas in types.ts. Export pure normaliseBalance(raw) and normaliseTransaction(raw,accountId) helpers from client.ts for boundary tests.
 
 - [x] Write tests first with synthetic transport: exact host/path/method, code/refresh form fields, rejected redirects, safe expiry/token type, unsupported account/currency, pending/declined rows and exact signed pennies. Add the Review Focus page/ID cases.
 
 ```js
 assert.equal(normaliseBalance({balance:10000,total_balance:12500,currency:'GBP'}).availableMinor,'10000');
 assert.throws(()=>normaliseBalance({balance:1.2,currency:'GBP'}));
-assert.equal(normaliseTransaction({id:'tx_fixture',amount:-1234,currency:'GBP',created:'2026-12-01T12:00:00Z',settled:''}).status,'pending');
+assert.equal(normaliseTransaction({id:'tx_fixture',amount:-1234,currency:'GBP',created:'2026-12-01T12:00:00Z',settled:''},'acc_fixture').status,'pending');
 ```
 
 - [x] Run `node --test tests/monzo-client.test.mjs`; confirm missing implementation fails. Use the existing load-ts helper with fake transport.
@@ -132,13 +132,15 @@ assert.equal(balanceAfterHistoryImport,balanceBeforeHistoryImport);
 
 ### Task 6: Private setup, deployment and user-controlled real-data check
 
+Local implementation, independent review, verification and disabled deployment are complete. Remaining unchecked real-data steps require the user’s confidential client registration, private credentials and on-device approval.
+
 **Files:** Create `scripts/{configure-monzo,monzo-deployment}.mjs`, `compose.monzo.yml`, `docs/monzo-direct.md`; update CLAUDE.md/provider docs/verification results and the isolated test runner.
 
 **Interfaces:** `node scripts/configure-monzo.mjs` is masked local-only setup; no secret arguments or overwrite by default. `node scripts/monzo-deployment.mjs enable|disable` internally uses the normal backup/config processes, applies only014 and deploys the opt-in app mount/network while preserving existing AI configuration. It never prints credentials or activates other bank providers.
 
 - [x] Test private0600/0700 secret setup, exact byte preservation, no echo/overwrites, wrong client type/configuration, enable/disable composition and no secret sent to extractor/DB. Fake credentials only.
-- [ ] Run the complete disposable suite, backup/restore, extractor isolation and desktop/phone routes. Complete an independent review; reproduce/fix important findings and rerun relevant checks. Record evidence, limitations and any design rulings.
-- [ ] Build/deploy the callback/return route disabled first and verify safe HTTP behaviour. Then give the user the exact verified callback URI for the Monzo confidential client. If Monzo refuses loopback registration, stop and resolve HTTPS with the user; do not create a tunnel automatically.
+- [x] Run the complete disposable suite, backup/restore, extractor isolation and desktop/phone routes. Complete an independent review; reproduce/fix important findings and rerun relevant checks. Record evidence, limitations and any design rulings.
+- [x] Build/deploy the callback/return route disabled first and verify safe HTTP behaviour. Then give the user the exact verified callback URI for the Monzo confidential client. If Monzo refuses loopback registration, stop and resolve HTTPS with the user; do not create a tunnel automatically.
 - [ ] After the user privately configures credentials and chooses the real-data test workspace, take an encrypted backup, apply014 only and enable the Monzo override. Start authorisation only on the user's explicit app action. The user signs in/approves Monzo on their device; no banking password enters Veloquid.
 - [ ] Preview real data first and report only counts/status for verification. The user explicitly chooses any saved import/balance application. Never run synthetic mutation journeys against real records or send them to Gemini automatically. If credentials/approval are not available, report the precise remaining prerequisite while leaving the completed connector safely disabled.
 

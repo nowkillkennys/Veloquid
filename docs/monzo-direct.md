@@ -31,3 +31,16 @@ No bank password enters Veloquid, and no bank records go to Gemini automatically
 `node scripts/verify.mjs` exercises the disposable database, encrypted restore and extractor isolation. `tests/monzo-strict-browser.mjs` additionally verifies actual cross-site Strict-cookie behaviour with fake local origins; supply PLAYWRIGHT_MODULE and CHROME_PATH for the local browser runtime. The `monzo` journey in `tests/browser-journeys.mjs` exercises desktop/phone UI with intercepted synthetic Monzo responses, never a live bank.
 
 References: [Monzo developer documentation](https://docs.monzo.com/), including authentication, refreshing access, pots, balances and pagination. Build/test evidence is not security certification; operational TLS, key recovery/rotation and public-release review remain separate.
+
+## Implementation decisions
+
+- Retained the user-selected Veloquid feature checkout rather than creating another working folder. A different checkout would require moving the local changes; no main merge or remote push was requested for this task.
+- Skill bookkeeping uses the compatible system Git via PATH; the installed alternate Git reports a CPU incompatibility. Product/runtime configuration was unaffected.
+- One private Monzo client is bound to one selected workspace because the provider permits one active token per client/user. Multiple independent workspaces would need a different ownership/client design.
+- Transaction normalisation requires the requested account context to reject cross-account contamination; callers must supply it.
+- Already-completed full-suite evidence was recorded directly rather than rerunning the same checks through the skill wrapper. Exact commands/counts are recorded in verification-results.md.
+- Encrypted callback transport has its own tested module; this adds a module without granting callback ownership authority.
+- Account mapping and history use one action-discriminated import endpoint; balances remain a separate command. Encrypted sources store the reconciliation engine’s full contract rather than a preliminary hash-only shape. No normal-data schema conversion was needed.
+- The active UI bridge loads after the existing manual institution flow, preserving those handlers; this adds one ordered script.
+
+The independent review’s important findings were reproduced and fixed; there are no deferred review findings. Live activation remains dependent on private setup and user approval.
