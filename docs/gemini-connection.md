@@ -13,6 +13,8 @@ node scripts/gemini-connection.mjs setup
 
 Paste the AI Studio key at the hidden prompt and press Enter. The script creates `.local/gemini.key` with mode0600 in a private directory. It never prints the key, accepts keys in command arguments or overwrites an existing key. `.local` is ignored by Git. Do not paste the key in chat, screenshots or browser developer tools. Configuration alone does not make any API request.
 
+Keys are treated as opaque credentials: dotted authorization-key formats are accepted, including keys longer than legacy API keys. Local checks reject whitespace, control characters and values over4096 ASCII bytes; Google determines whether the credential is valid.
+
 ## Run the authorised synthetic test
 
 ```sh

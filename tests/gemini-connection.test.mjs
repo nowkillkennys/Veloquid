@@ -26,6 +26,19 @@ test('key setup is private, does not overwrite and rejects unsafe reads', async 
   } finally { await rm(root,{recursive:true,force:true}); }
 });
 
+test('opaque dotted authorization keys longer than legacy keys round trip privately', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'veloquid-ai-auth-test-'));
+  try {
+    const file = join(root,'gemini.key');
+    const key = 'AQ.Ab' + 'synthetic_only-'.repeat(40) + '.part_two+/=';
+    await saveKey(file,key);
+    assert.equal(await readKey(file),key);
+    for (const invalid of [key+' ',key+'\t',key+'\r',key+'\x1b',key+'é','x'.repeat(4097)]) {
+      await assert.rejects(saveKey(join(root,'invalid'),invalid));
+    }
+  } finally { await rm(root,{recursive:true,force:true}); }
+});
+
 test('synthetic connection has explicit consent, fixed input and one bounded call', async () => {
   let calls = 0;
   const invoke = async input => {

@@ -6,7 +6,11 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { emitKeypressEvents } from 'node:readline';
 
 export const modelId = 'gemini-3.5-flash-lite';
-const keyValid = value => typeof value === 'string' && /^[A-Za-z0-9_-]{20,256}$/.test(value);
+const MAX_KEY_BYTES = 4096;
+// Credentials are opaque. Accept printable ASCII, including dots in auth keys;
+// Google decides validity. Only local size/whitespace/control bounds apply here.
+const keyValid = value => typeof value === 'string' && value.length >= 20 &&
+  value.length <= MAX_KEY_BYTES && /^[\x21-\x7e]+$/.test(value);
 const safeError = code => Object.assign(new Error(code), {safeCode:code});
 
 export async function saveKey(file, value) {
@@ -25,8 +29,8 @@ export async function readKey(file) {
   const handle = await open(file,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const info = await handle.stat();
-    if (!info.isFile() || info.uid !== process.getuid() || info.nlink !== 1 || (info.mode & 0o077) || info.size < 20 || info.size > 256) throw safeError('KEY_PRIVATE_FILE_REQUIRED');
-    const bytes = Buffer.alloc(257);
+    if (!info.isFile() || info.uid !== process.getuid() || info.nlink !== 1 || (info.mode & 0o077) || info.size < 20 || info.size > MAX_KEY_BYTES) throw safeError('KEY_PRIVATE_FILE_REQUIRED');
+    const bytes = Buffer.alloc(MAX_KEY_BYTES + 1);
     const {bytesRead} = await handle.read(bytes,0,bytes.length,0);
     const value = bytes.subarray(0,bytesRead).toString('utf8');
     bytes.fill(0);
@@ -103,7 +107,7 @@ async function hiddenKey() {
       if (key?.name === 'backspace') { value=value.slice(0,-1); return; }
       if (text && !key?.ctrl && !key?.meta) {
         value += text;
-        if (value.length > 256 || /[\r\n\0]/.test(value)) finish(safeError('KEY_INVALID'));
+        if (value.length > MAX_KEY_BYTES || /[\r\n\0]/.test(value)) finish(safeError('KEY_INVALID'));
       }
     };
     process.stdin.on('keypress',onKey);
