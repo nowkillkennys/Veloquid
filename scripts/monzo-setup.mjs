@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs';
 import {mkdir,lstat,open} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {join} from 'node:path';
@@ -15,7 +16,8 @@ export async function writePrivateMonzo(root,input){
  const file=await open(join(folder,'monzo-client.json'),constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
  try{await file.writeFile(JSON.stringify(config)+'\n');await file.sync();}finally{await file.close();}
 }
-export const monzoComposeFiles=({ai,monzo})=>['compose.yml',...(ai?['compose.ai.yml']:[]),...(monzo?['compose.monzo.yml']:[])];
+// Optional private per-host overrides (e.g. the hosted demo's origin) live in .local/compose.host.yml.
+export const monzoComposeFiles=({ai,monzo})=>['compose.yml',...(ai?['compose.ai.yml']:[]),...(monzo?['compose.monzo.yml']:[]),...(existsSync('.local/compose.host.yml')?['.local/compose.host.yml']:[])];
 export async function hiddenInput(prompt,{input=process.stdin,output=process.stdout}={}){
  if(!input.isTTY||!output.isTTY)throw Error('Run private setup in a local terminal');
  emitKeypressEvents(input);input.setRawMode(true);input.resume();

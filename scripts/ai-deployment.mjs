@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs';
 // Explicit local operational action; never prints or parses normal private config.
 import {lstat,readFile,writeFile,rm} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
@@ -11,7 +12,7 @@ let monzo=false;try{await lstat('.local/monzo-enabled.json');monzo=true;}catch(e
 const monzoFiles=monzo?['-f','compose.monzo.yml']:[];
 const environment={...process.env,VELOQUID_MONZO_UID:String(process.getuid()),VELOQUID_MONZO_GID:String(process.getgid()),VELOQUID_AI_UID:String(process.getuid()),VELOQUID_AI_GID:String(process.getgid())};
 function run(command,args,input){const result=spawnSync(command,args,{env:environment,stdio:input?['pipe','inherit','inherit']:'inherit',input,shell:false});if(result.error||result.status!==0)throw Error('AI deployment step failed; activation was not reported successful.');}
-const compose=['compose','--env-file','.local/compose.env','-f','compose.yml'];
+const compose=['compose','--env-file','.local/compose.env','-f','compose.yml',...(existsSync('.local/compose.host.yml')?['-f','.local/compose.host.yml']:[])];
 async function verifyIngress(){
  for(let attempt=0;attempt<5;attempt++){
   try{const r=await fetch('http://127.0.0.1:13032/login',{redirect:'manual',signal:AbortSignal.timeout(5000)});if(r.status===200)return;}catch{}
