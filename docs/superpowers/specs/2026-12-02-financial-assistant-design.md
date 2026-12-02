@@ -1,6 +1,6 @@
 # Veloquid financial assistant
 
-Status: design for user review; implementation has not started.
+Status: approved in conversation, including the APR confirmation rule below; implementation plan is being prepared.
 
 ## Purpose and agreed constraints
 
@@ -25,7 +25,7 @@ No bank schema changes or banking release-latch changes are needed. No unrestric
 
 ## Financial inputs and calculations
 
-Start with scenario-only terms entered and confirmed by the user. Do not persist new APR metadata in this first slice. Clearly label these as assumptions, not verified bank terms. Account-term persistence and provider enrichment can be added separately using the established encrypted/versioned command patterns.
+Start with scenario-only terms entered and confirmed by the user. A rate extracted from a statement is an unconfirmed suggestion: for example, Capital One purchase APR 34.5%, with source statement date and page when available. Offer confirm and edit before any calculation uses that rate. Confirmation must bind to the exact account, rate, rate type and source; changing any of these clears confirmation. Record the confirmation time in the transient scenario. Preserve the distinction between user-confirmed and provider-verified information. Do not persist new APR metadata in this first slice. Account-term persistence and provider enrichment can be added separately using the established encrypted/versioned command patterns.
 
 For each eligible revolving debt, require the balance, purchase annual rate and a fixed monthly payment. Unknown rates block interest/payoff estimates; explicit 0% is valid. An amount owed of zero or a credit balance is not a debt to repay. Mixed-rate balances, promotional expiries, fees and contractual minimum-payment formulas are outside this first model: display a limitation and require an appropriate simple-balance scenario rather than silently treating them as homogeneous debt.
 
@@ -49,7 +49,7 @@ Use schema-constrained output with a small fixed set of insight types, plain-tex
 
 Do not send raw statements, passwords, account numbers, full names or unneeded transaction descriptions. Use pseudonymous account labels and allowlisted aggregate evidence. Treat merchant/document text as untrusted data. Render output as escaped text, without HTML or executable links.
 
-Before a cloud request, show the intended destination and data summary and require explicit user action. Apply bounded request size, snapshot size, input/output tokens, a request timeout, cancellation, no automatic retries and a persistent per-owner daily request allowance. A request-count cap is not a monetary spending guarantee; live enablement also requires an agreed provider budget/quota. Do not log prompts, outputs or financial payloads. Disabling AI must leave manual tracking and local scenarios functional.
+Before a cloud request, show the intended destination and data summary and require explicit user action. Apply bounded request size, snapshot size, input/output tokens, a request timeout, cancellation, no automatic retries and a persistent per-owner daily request allowance. A request-count cap is not a monetary spending guarantee; live enablement also requires an agreed provider budget/quota. The user has an AI Studio key; no key has been provided to the app. Use a separate opt-in Compose override with a read-only secret file and an explicit enable switch; the normal app remains on internal-only networks. Never open or print the private secret file during development. Do not log prompts, outputs or financial payloads. Disabling AI must leave manual tracking and local scenarios functional.
 
 ## API and failure behaviour
 
