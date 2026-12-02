@@ -10,7 +10,7 @@ The complete chosen desktop/phone UI runs behind sign-in at port 13032. It uses 
 | Dashboard / Quick View / reports | Saved transactions, selectable report months and periods, actual category totals, recorded six-month means, budget progress and untagged counts; internal/report-excluded movements omitted |
 | Balance history | Latest recorded aggregate balance per UTC day on account/ledger mutations; no invented older history |
 | Custom tags | Saved names/colours/icons/parents; uniqueness/cycle validation; stable IDs in transactions and budgets; deletion moves transactions to Uncategorised and detaches budgets/preferences atomically |
-| Budgets | Saved targets, tracked tags, period settings and presets; gross outgoing spend in anchored weekly/four-weekly/monthly periods; incoming refunds reported separately |
+| Budgets | Saved targets, tracked tags, period settings and presets; outgoing spend in anchored weekly/four-weekly/monthly periods, net of refunds (positive entries in a tracked spending tag) |
 | Planner | Saved finite series, scoped edits/deletes, paid markers, account selection and a calculated 30-day projection; overdue predictions counted on day one; no actual payments or interest estimation |
 | Recurring bills | Subscription destination lists saved recurring planner series and opens the existing add/edit flow |
 | Profile / preferences | Encrypted saved optional answers, privacy/layout, launch view, dashboard filters, report settings, in-app reminder switches, communication preferences, local feedback draft and custom institution directory |

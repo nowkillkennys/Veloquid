@@ -14,10 +14,10 @@ const row = (date, amountMinor = '-1000', extra = {}) => ({ id: date, date, amou
 const dates = rows => Array.from(rows, row => row.date);
 const points = svg => /<polyline points="([^"]+)"/.exec(svg)[1].split(' ').map(point => point.split(',').map(Number));
 
-test('monthly budgets clamp month-end anchor and count gross spending excluding refunds/transfers', () => {
+test('monthly budgets clamp month-end anchor, net refunds in tracked tags and exclude transfers', () => {
   const a = analytics({ transactions: [row('2026-02-27'), row('2026-02-28'), row('2026-03-30'), row('2026-03-31'), row('2026-03-10', '200'), row('2026-03-11', '-900', { transferId: 'transfer' }), row('2026-03-12', '-900', { excludeFromReports: true }), row('2026-03-13', '-900', { category: 'Travel' })] });
   const budget = { tags: ['Food'] };
-  assert.deepEqual(dates(a.budgetTx(budget)), ['2026-02-28', '2026-03-30']); assert.equal(a.budgetUsed(budget), 20);
+  assert.deepEqual(dates(a.budgetTx(budget)), ['2026-02-28', '2026-03-30', '2026-03-10']); assert.equal(a.budgetUsed(budget), 18);
 });
 test('weekly and four-weekly budgets include start and exclude next period boundary', () => {
   for (const [duration, anchor, start, end] of [['Weekly', '2026-03-01', '2026-03-15', '2026-03-22'], ['Four-weekly', '2026-02-01', '2026-03-01', '2026-03-29']]) {
@@ -41,15 +41,15 @@ test('quarterly report rows include all calendar boundaries and omit transfers/e
   const report = a.reportRows(); assert.equal(report.start, '2026-01-01'); assert.equal(report.end, '2026-03-31'); assert.equal(report.span, 3);
   assert.deepEqual(dates(report.rows), ['2026-01-01', '2026-03-31']);
 });
-test('spend and pie distinguish gross outgoing from optional money-in-and-out totals', () => {
+test('spend and pie net category refunds and keep optional money-in-and-out totals', () => {
   const a = analytics({ transactions: [row('2026-03-01', '-1001'), row('2026-03-02', '201'), row('2026-03-03', '-999', { transferId: 't' }), row('2026-02-01', '-300')] });
-  assert.equal(a.spend(), 10.01); assert.equal(a.previousSpend(), 3);
-  assert.match(a.pie(), /pie-total">10\.01</); a.dashboardCredits = true; assert.match(a.pie(), /pie-total">12\.02</);
+  assert.equal(a.spend(), 8); assert.equal(a.previousSpend(), 3);
+  assert.match(a.pie(), /pie-total">8\.00</); a.dashboardCredits = true; assert.match(a.pie(), /pie-total">12\.02</);
   a.dashboardView = 1; assert.match(a.pie(), /pie-total">3\.00</);
 });
-test('quickview uses six recorded calendar months, ignores refunds/transfers, and totals saved budgets', () => {
+test('quickview uses six recorded calendar months, nets refunds, ignores transfers, and totals saved budgets', () => {
   const a = analytics({ transactions: [row('2025-09-30', '-99999'), row('2025-10-01', '-1000'), row('2026-03-01', '-2000'), row('2026-03-02', '500'), row('2026-03-03', '-9000', { transferId: 't' })], budgets: [{ tags: ['Food'], limit: 50 }] });
-  const html = a.quickview(); assert.match(html, /Recorded monthly mean \(2025-10 to 2026-03\): 5\.00/); assert.match(html, /Spend 20\.00 \/ targets 50\.00/); assert.match(html, /2 untagged transactions/); assert.match(html, /Recorded balances today 150\.00/);
+  const html = a.quickview(); assert.match(html, /Recorded monthly mean \(2025-10 to 2026-03\): 4\.16/); assert.match(html, /Spend 15\.00 \/ targets 50\.00/); assert.match(html, /2 untagged transactions/); assert.match(html, /Recorded balances today 150\.00/);
 });
 test('spending graph cumulatively counts only selected-month outgoing records', () => {
   const a = analytics({ transactions: [row('2026-02-28', '-99000'), row('2026-03-01', '-1000'), row('2026-03-02', '500'), row('2026-03-31', '-1000'), row('2026-03-15', '-9000', { transferId: 't' })] });
