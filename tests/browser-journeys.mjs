@@ -134,3 +134,17 @@ export async function monzo(page){
  }
  await page.goto(origin+'/#dashboard');await ready(page);return {desktop:true,phone:true,reviewedMapping:true,pendingExcluded:true,historyOnly:true,separateBalance:true,parentGrouping:true,disconnected:true,writes};
 }
+export async function monzoReturn(page){
+ scope(page);const http=await import('node:http');let completes=0,sawReturnMarker=false;
+ const provider=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end('<a href="'+origin+'/api/monzo/callback?state='+ 's'.repeat(43)+'&code=synthetic-return-code">Return from synthetic Monzo</a>');});
+ await new Promise(resolve=>provider.listen(0,'0.0.0.0',resolve));const providerUrl='http://localhost:'+provider.address().port;
+ const routes=async p=>{await p.route('**/api/monzo/status',route=>route.fulfill({json:{ready:true,configured:true,connections:[]}}));await p.route('**/api/monzo/complete',route=>{completes++;return route.fulfill({json:{id:'11111111-1111-4111-8111-111111111111',version:1,generation:1,phase:'awaiting_approval',updatedAt:'2026-12-02T12:00:00Z',mappedAccounts:0}});});};
+ const observer=request=>{const url=new URL(request.url());if(url.origin===origin&&url.pathname==='/accounts'&&url.searchParams.get('monzo_return')==='1')sawReturnMarker=true;};
+ page.on('request',observer);await routes(page);let other;
+ try{
+  await page.goto(providerUrl);await page.getByText('Return from synthetic Monzo',{exact:true}).click();await page.getByRole('button',{name:'Check app approval',exact:true}).waitFor({timeout:10000});assert.equal(sawReturnMarker,true);assert.equal(completes,1);assert.equal(new URL(page.url()).pathname,'/accounts');assert.equal(new URL(page.url()).searchParams.has('monzo_return'),false);
+  other=await page.context().browser().newContext();const fresh=await other.newPage();await routes(fresh);await fresh.goto(providerUrl);await fresh.getByText('Return from synthetic Monzo',{exact:true}).click();await fresh.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('monzo_return')==='1',{timeout:10000});await fresh.getByText('Your original Veloquid sign-in is not available in this browser.',{exact:false}).waitFor();assert.equal(completes,1);
+  await fresh.getByLabel('Username').fill('verify.browser');await fresh.getByLabel('Password',{exact:true}).fill('Synthetic-Verification-Only-2026!');await fresh.getByRole('button',{name:'Sign in',exact:true}).click();await fresh.getByRole('button',{name:'Authorise with Monzo',exact:true}).waitFor();assert.equal(completes,1,'A different login must not finish the original OAuth attempt');
+  return {automaticSameBrowserReturn:true,returnMarkerPreserved:true,completionOnce:true,differentBrowserExplained:true,noSessionTransfer:true};
+ }finally{page.off('request',observer);await page.unroute('**/api/monzo/status');await page.unroute('**/api/monzo/complete');await other?.close();await new Promise(resolve=>provider.close(resolve));}
+}

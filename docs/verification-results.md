@@ -86,3 +86,11 @@ Limits: this is an evidence-backed suggestion selector, not unrestricted financi
 Remaining: user must register a confidential Monzo client with the deployed exact callback, configure credentials privately, choose the real-data workspace and approve Monzo on-device. Actual institution payloads/coverage/permissions are unverified until that happens. No real balances/history have been read or imported. These checks are not security certification.
 
 Normal rollout: encrypted backup created before deployment; app/ingress recreated with existing AI override retained. Login200, invalid callback400, public return bridge200, unauthenticated Monzo status401, connector script200; no-store/no-referrer verified. Server flags Monzo=false/AI=true; table checks confirm011/012/014 remain absent. No real bank call, registration or import was performed.
+
+## 2026-12-02 — Monzo automatic return repair
+
+- Reproduced the old manual bridge not returning automatically, the root redirect dropping `monzo_return`, and the UI not automatically completing a valid return. Browser and unit regressions failed before the repair.
+- Public bridge now creates a fresh same-origin navigation directly to `/accounts?monzo_return=1#monzodirect`, retaining the Strict main session. Root compatibility preserves only the exact bounded marker. UI removes it before one authenticated completion attempt. Backend cookie/state/owner/session validation is unchanged.
+- Missing-session login shows an explanation and restarts authorisation after a new login; it cannot transfer an old pending return to a different session.
+- Actual Chrome against the disposable Next app and a synthetic cross-site provider passed automatic same-browser return, marker preservation, completion once, missing-session explanation and no completion after different login. Complete desktop/phone Monzo flow and116route/view checks passed. Independent read-only review found no actionable defects.
+- Final disposable suite:285/285,0failed,0skipped. The new root-page regression initially exposed a missing source mount in the verifier; the targeted read-only mount was added and the suite passed. No live Monzo API call, real record mutation or credential inspection was used for these checks.

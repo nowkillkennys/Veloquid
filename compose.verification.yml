@@ -75,6 +75,7 @@ services:
       VELOQUID_LOCAL_DEMO: 'true'
     volumes:
       - ./tests:/app/tests:ro
+      - ./app/page.tsx:/app/app/page.tsx:ro
       - ./lib:/app/lib:ro
       - ./app/api/statements/extract:/app/app/api/statements/extract:ro
       - ./ui:/app/ui:ro

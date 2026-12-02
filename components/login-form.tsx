@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-export function LoginForm() {
+export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -24,7 +24,7 @@ export function LoginForm() {
           });
           const result = await r.json();
           if (!r.ok) throw new Error(result.error || "Unable to sign in");
-          router.replace("/accounts");
+          router.replace(monzoReturn?"/accounts#monzodirect":"/accounts");
           router.refresh();
         } catch (err) {
           setError(err instanceof Error ? err.message : "Unable to sign in");
