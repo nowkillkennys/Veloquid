@@ -38,7 +38,7 @@ Public DTOs never contain raw provider credentials/IDs/cursors. A discovered cho
 
 **Files:** Create `lib/server/monzo/{types,client}.ts`, `tests/monzo-client.test.mjs`.
 
-**Interfaces:** `MonzoClient` produces `exchange(code,signal): Promise<MonzoToken>`, `refresh(token,signal): Promise<MonzoToken>`, `accounts(token,signal): Promise<MonzoAccount[]>`, `balance(token,accountId,signal): Promise<MonzoBalance>`, `pots(token,accountId,signal): Promise<MonzoPot[]>`, `transactions(token,accountId,range,cursor,signal): Promise<MonzoPage>`, `revoke(token,signal): Promise<void>`. Constructor accepts a private credential reader and injectable fetch for tests. `MonzoToken` has accessToken, refreshToken|null, expiresAt and providerUserId; `MonzoBalance` has availableMinor/currency/observedAt. `MonzoPage` has normalised rows, nextCursor and complete. All stored/DTO types come from strict Zod schemas in types.ts.
+**Interfaces:** `MonzoClient` produces `exchange(code,signal): Promise<MonzoToken>`, `refresh(token,signal): Promise<MonzoToken>`, `accounts(token,signal): Promise<MonzoAccount[]>`, `balance(token,accountId,signal): Promise<MonzoBalance>`, `pots(token,accountId,signal): Promise<MonzoPot[]>`, `transactions(token,accountId,range,cursor,signal): Promise<MonzoPage>`, `revoke(token,signal): Promise<void>`. Constructor accepts a private credential reader and injectable fetch for tests. `MonzoToken` has accessToken, refreshToken|null, expiresAt and providerUserId; `MonzoBalance` has availableMinor/currency/observedAt. `MonzoPage` has normalised rows, nextCursor and complete. All stored/DTO types come from strict Zod schemas in types.ts. Export pure normaliseBalance(raw) and normaliseTransaction(raw) helpers from client.ts for boundary tests.
 
 - [ ] Write tests first with synthetic transport: exact host/path/method, code/refresh form fields, rejected redirects, safe expiry/token type, unsupported account/currency, pending/declined rows and exact signed pennies. Add the Review Focus page/ID cases.
 
@@ -102,12 +102,12 @@ assert.equal(provider.exchangeCalls,1);
 
 **Interfaces:** `discoverMonzo(owner,id,version):Promise<DiscoveryView>`; `reviewMonzo(owner,id,version,range,choices):Promise<ImportPreview>`; `importMonzo(owner,commandKey,body):Promise<ImportReceipt>`; `applyMonzoBalance(owner,commandKey,body):Promise<BalanceReceipt>`; `assertMonzoAccountUnlinked(c,owner,accountId):Promise<void>`. `DiscoveryView` returns opaque choices/parent choices and safe currency/type/time labels. `ImportPreview` binds an exact saved snapshot/version and selected booked rows to a preview digest. Financial commits require current local account versions and idempotency receipts.
 
-- [ ] Write failing isolated tests for main10000+p ot2500=12500 (never22500), parent linkage, deleted pots, unsupported products, existing account mapping, available-vs-posted labels, duplicate imports, concurrent edits/session changes, history-only posting, manual source tombstones and unclear internal movements.
+- [ ] Write failing isolated tests for main10000+pot2500=12500 (never22500), parent linkage, deleted pots, unsupported products, existing account mapping, available-vs-posted labels, duplicate imports, concurrent edits/session changes, history-only posting, manual source tombstones and unclear internal movements.
 
 ```js
 assert.equal(discovery.main.availableMinor,'10000');
 assert.equal(discovery.pots[0].availableMinor,'2500');
-assert.equal(totalOfSelected(discovery),'12500');
+assert.equal((BigInt(discovery.main.availableMinor)+BigInt(discovery.pots[0].availableMinor)).toString(),'12500');
 assert.equal(imported.transactions[0].affectsBalance,false);
 assert.equal(balanceAfterHistoryImport,balanceBeforeHistoryImport);
 ```
