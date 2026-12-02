@@ -18,6 +18,7 @@ try{
   ...Object.entries(collections).map(([table,purpose])=>[table,r=>`veloquid:${purpose}:v1:${r.user_id}:${r.version}`]),
   ['bank_connections',r=>`veloquid:bank-connection:v1:${r.user_id}:${r.id}:${r.version}`],
   ['bank_authorisation_attempts',r=>`veloquid:bank-attempt:v1:${r.user_id}:${r.id}:${r.version}`],
+  ['monzo_states',r=>`veloquid:monzo:v1:${r.kind}:${r.user_id}:${r.id}:${r.version}`],
   ['bank_runtime',r=>`veloquid:bank-runtime:v1:${r.user_id}:${r.id}:${r.kind}:${r.version}`]];
  let compared=0;
  for(const [table,context]of descriptors){

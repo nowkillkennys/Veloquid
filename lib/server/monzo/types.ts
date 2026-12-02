@@ -19,3 +19,16 @@ export interface MonzoRange {from:string;to:string;}
 export class MonzoError extends Error {
  constructor(public code:'INVALID_RESPONSE'|'PERMISSION_REQUIRED'|'REAUTHENTICATE'|'RATE_LIMITED'|'UNAVAILABLE'|'LIMIT'|'INVALID_INPUT',public status=502){super('Monzo request could not be completed.');}
 }
+const uuid=z.string().uuid();
+const digest=z.string().regex(/^[a-f0-9]{64}$/);
+export const attemptSchema=z.object({sessionDigest:digest,stateDigest:digest,redirectUri:z.string().url().max(512),expiresAt:instant,phase:z.enum(['pending','exchanging','uncertain','completed','cancelled']),connectionId:uuid.nullable()}).strict();
+export type Attempt=z.infer<typeof attemptSchema>;
+export const choiceSchema=z.object({choiceId:uuid,parentChoiceId:uuid.nullable(),providerId,parentProviderId:providerId.nullable(),name:z.string().min(1).max(80),kind:z.enum(['current','pot','unknown']),availableMinor:minor,currency:z.string().regex(/^[A-Z]{3}$/),observedAt:instant,disabled:z.boolean()}).strict();
+export const mappingSchema=z.object({choiceId:uuid,accountId:uuid,parentAccountId:uuid.nullable()}).strict();
+export const sourceSchema=z.object({providerId,localId:uuid,hash:digest,removed:z.boolean()}).strict();
+export const previewSchema=z.object({id:uuid,digest,sessionDigest:digest,createdAt:instant,range:z.object({from:instant,to:instant}).strict(),rows:z.array(transactionSchema).max(1000),accounts:z.array(z.object({choiceId:uuid,accountId:uuid,version:z.number().int().positive()}).strict()).max(20)}).strict();
+export const connectionSchema=z.object({generation:z.number().int().positive(),phase:z.enum(['awaiting_approval','connected','reconnect','disconnected','revocation_uncertain']),token:tokenSchema.nullable(),lease:z.object({id:uuid,until:instant,kind:z.enum(['refresh','read'])}).strict().nullable(),choices:z.array(choiceSchema).max(200),mappings:z.array(mappingSchema).max(200),sources:z.array(sourceSchema).max(1000),preview:previewSchema.nullable(),updatedAt:instant}).strict();
+export type Connection=z.infer<typeof connectionSchema>;
+export type Kind='attempt'|'connection';
+export type State<K extends Kind>=K extends 'attempt'?Attempt:Connection;
+export interface ConnectionView {id:string;version:number;generation:number;phase:Connection['phase'];updatedAt:string;mappedAccounts:number;}
