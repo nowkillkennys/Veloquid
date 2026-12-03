@@ -7,7 +7,7 @@
   window.veloquidViewMonth = () => saved?.viewMonth || todayMonth();
   function apply() {
     if (!saved) return;
-    hidden = saved.hidden;
+    hidden = false; // Hide balances was removed; ignore any saved value
     desktopView =
       saved.view === "auto"
         ? matchMedia("(min-width:800px)").matches
