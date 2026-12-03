@@ -1,0 +1,8 @@
+export interface LedgerTx {
+  id: string; name: string; date: string; amountMinor: string; account: string | null; tagId: string;
+  excludeFromReports?: boolean; transferId?: string; manualTag?: boolean;
+  bankMovement?: { kind: "pot_transfer"; potName: string; potAccountId?: string };
+}
+export interface TagLike { id: string; name: string; color?: string }
+export interface PlannerEvent { id: string; name: string; amountMinor: string; date: string; account: string | null; paid: boolean }
+export interface HomeAccount { id: string; name: string; provider: string; kind: string; signedMinor: string; included?: boolean; parentAccountId?: string }
