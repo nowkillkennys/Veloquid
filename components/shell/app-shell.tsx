@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { tabForHash, redirectFor, normaliseHash } from "@/lib/ui/nav-model";
 import { AccountsScreen } from "@/components/accounts/accounts-screen";
+import { AccountDetailScreen } from "@/components/accounts/account-detail-screen";
 import { SpendingScreen } from "@/components/spending/spending-screen";
 import { HomeScreen } from "@/components/home/home-screen";
 import { peekHighlights } from "@/lib/ui/peek-highlights";
@@ -30,6 +31,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
   }, [hash]);
   const active = hash === null ? "home" : tabForHash(hash);
   const onAccounts = hash !== null && normaliseHash(hash) === "#accounts";
+  const onAccountDetail = hash !== null && normaliseHash(hash) === "#accountdetail";
   const openDetail = (route: string, param: string, id: string) => {
     const u = new URL(location.href);
     u.searchParams.set(param, id);
@@ -70,9 +72,10 @@ export function AppShell({ userId, children }: { userId: string; children: React
         </div>
         {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onAccounts && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenAccount={(id) => openDetail("accountdetail", "account", id)} /></div>}
+        {onAccountDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountDetailScreen userId={userId} accountId={new URLSearchParams(location.search).get("account")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
         {onSpending && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SpendingScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
         {showClassicBanner && <div className="flex items-center justify-between gap-2 px-4 py-1 text-xs text-muted-foreground"><span>Classic view</span><button type="button" onClick={backToSpending} className="inline-flex min-h-[44px] items-center rounded-xl px-2 font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Back to new Spending</button></div>}
-        <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", (onHome || onAccounts || onSpending) && "hidden")}>{children}</div>
+        <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", (onHome || onAccounts || onSpending || onAccountDetail) && "hidden")}>{children}</div>
         <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
       <AskPanel open={ask} onOpenChange={setAsk} desktopOpen={deskAsk} />

@@ -9,6 +9,8 @@ import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 
 // UI state only (no financial data), kept in memory so Back from a detail restores it.
 const lastState: { month?: string; search: string; category: string; accountId: string; direction: "all" | "out" | "in" } = { search: "", category: "", accountId: "", direction: "all" };
+/** Preselects the Account filter the next time Spending opens (e.g. "View all in Spending" from Account details). */
+export function presetSpendingAccount(accountId: string) { lastState.accountId = accountId; lastState.search = ""; lastState.category = ""; lastState.direction = "all"; delete lastState.month; }
 export const CLASSIC_KEY = "veloquid:classic-transactions";
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const linkCls = `inline-flex min-h-[44px] items-center rounded-xl border border-border px-3 text-sm font-medium cursor-pointer hover:bg-muted ${focus}`;
