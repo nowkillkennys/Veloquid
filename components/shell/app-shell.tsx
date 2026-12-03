@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
-import { tabForHash, redirectFor } from "@/lib/ui/nav-model";
+import { tabForHash, redirectFor, normaliseHash } from "@/lib/ui/nav-model";
+import { HomeScreen } from "@/components/home/home-screen";
+import { cn } from "@/lib/utils";
 import { useHashRoute } from "./use-hash-route";
 import { PillDock } from "./pill-dock";
 import { DesktopRail } from "./desktop-rail";
@@ -21,6 +23,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
     if (r.openMenu) setMenu(true);
   }, [hash]);
   const active = hash ? tabForHash(hash) : "home";
+  const onHome = hash !== "" && normaliseHash(hash) === "#dashboard";
   return (
     <div className="vq-shell flex h-dvh overflow-hidden bg-background font-sans text-foreground">
       <DesktopRail active={active} onNavigate={navigate} onMenu={() => setMenu(true)} />
@@ -31,7 +34,8 @@ export function AppShell({ userId, children }: { userId: string; children: React
             {deskAsk ? <PanelRightClose className="h-5 w-5" /> : <PanelRightOpen className="h-5 w-5" />}
           </button>
         </div>
-        <div className="vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0">{children}</div>
+        {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen userId={userId} onNavigate={navigate} /></div>}
+        <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", onHome && "hidden")}>{children}</div>
         <PillDock active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
       <AskPanel open={ask} onOpenChange={setAsk} desktopOpen={deskAsk} />
