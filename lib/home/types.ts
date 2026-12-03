@@ -5,4 +5,4 @@ export interface LedgerTx {
 }
 export interface TagLike { id: string; name: string; color?: string }
 export interface PlannerEvent { id: string; name: string; amountMinor: string; date: string; account: string | null; paid: boolean }
-export interface HomeAccount { id: string; name: string; provider: string; kind: string; signedMinor: string; included?: boolean; balanceObservedAt?: string; parentAccountId?: string }
+export interface HomeAccount { id: string; name: string; provider: string; kind: string; signedMinor: string; included?: boolean; balanceObservedAt?: string; parentAccountId?: string; displayType?: string; limitMinor?: string | null; paymentMinor?: string | null; due?: string }
