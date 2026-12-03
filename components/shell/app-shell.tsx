@@ -71,6 +71,12 @@ export function AppShell({ userId, children }: { userId: string; children: React
   useEffect(() => {
     if (hash === null) return;
     if (wasReact.current === false && reactRoute) dispatchEvent(new Event("veloquid:data-changed"));
+    // React screens save through the API directly, so the legacy renderer's copies (accounts, ledger, budgets,
+    // planner) go stale; refresh them when moving onto a legacy-rendered screen.
+    if (wasReact.current === true && !reactRoute) {
+      const legacy = window as unknown as { veloquidLedgerRefresh?: () => Promise<unknown> };
+      void legacy.veloquidLedgerRefresh?.().catch(() => { /* legacy bridge shows its own error */ });
+    }
     wasReact.current = reactRoute;
   }, [hash, reactRoute]);
   // After creating an account, open its details once the refreshed data contains it.
