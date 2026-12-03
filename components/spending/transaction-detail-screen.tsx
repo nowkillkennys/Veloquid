@@ -7,6 +7,7 @@ import { EditTransactionSheet } from "@/components/spending/edit-transaction-she
 import { buildTransactionRemove, buildTransactionTags, paidFrom, postLedgerCommand, potFor } from "@/lib/client/ledger-command";
 import { formatMinor } from "@/lib/home/money";
 import { categoryOf, tagMap } from "@/lib/home/spending";
+import { setSpendingNote } from "@/components/spending/spending-screen";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
@@ -68,6 +69,7 @@ export function TransactionDetailScreen({ transactionId, data, state, error, sta
     const res = await postLedgerCommand(userId, buildTransactionRemove(t.id, data!.ledgerVersion), key);
     setBusy(false);
     if (res.ok) { removeKey.current = null; setRemoving(false); reload(); onNavigate("#transactions"); return; }
+    if (res.status === 404) { removeKey.current = null; setRemoving(false); setSpendingNote("This transaction was already removed"); reload(); onNavigate("#transactions"); return; }
     if (res.status === 400 || res.status === 401 || res.status === 409) removeKey.current = null;
     if (res.status === 409) { setRemoving(false); reload(); conflict(); return; }
     setDialogError(res.message);
@@ -91,19 +93,19 @@ export function TransactionDetailScreen({ transactionId, data, state, error, sta
           {([["Date", day(t.date)], ["Account", account?.name ?? "Unassigned (account removed)"], ["Notes", t.notes?.trim() ? t.notes : "No notes"]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1"><dt className="text-muted-foreground">{k}</dt><dd className="m-0 min-w-0 break-words text-right font-medium">{v}</dd></div>)}
         </dl>
         <p className="mt-1 text-xs text-muted-foreground">{posts ? `This entry updates the recorded balance of ${account?.name ?? "its account"} unless it is already included in a balance anchor.` : "History only — this entry does not change a recorded balance."}</p>
-        {isTransfer && <p className="mt-1 text-xs text-muted-foreground">Internal transfer: both sides are linked and excluded from spending reports. Delete the pair and recreate it to change its details.</p>}
-        {!isTransfer && isPot && <p className="mt-1 text-xs text-muted-foreground">Pot movements come from your bank and can&rsquo;t be edited; you can change their tag or remove them.</p>}
+        {isTransfer && <p id="tx-edit-reason" className="mt-1 text-xs text-muted-foreground">Internal transfer: both sides are linked and excluded from spending reports. Delete the pair and recreate it to change its details.</p>}
+        {!isTransfer && isPot && <p id="tx-edit-reason" className="mt-1 text-xs text-muted-foreground">Pot movements come from your bank and can&rsquo;t be edited; you can change their tag or remove them.</p>}
       </Card>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Transaction actions">
         <button type="button" onClick={() => { setNote(""); setDialogError(""); tagKey.current = null; setTagging(true); }} className={btn}>Change tag</button>
-        <button type="button" disabled={isTransfer || isPot} onClick={() => { setNote(""); setEditing(true); }} className={btn}>Edit transaction</button>
+        <button type="button" disabled={isTransfer || isPot} aria-describedby={isTransfer || isPot ? "tx-edit-reason" : undefined} onClick={() => { setNote(""); setEditing(true); }} className={btn}>Edit transaction</button>
         <button type="button" onClick={() => { setNote(""); setDialogError(""); removeKey.current = null; setRemoving(true); }} className={`${btn} text-danger`}>{isTransfer ? "Delete both sides of transfer" : "Remove transaction"}</button>
       </div>
       {ruleEligible && (
         <Card aria-label="Automatic tagging"><CardTitle>Automatic tagging</CardTitle>
           <p className="text-sm text-muted-foreground">Merchant: <span className="font-medium text-foreground">{t.name}</span></p>
           {/* data-auto-tag-transaction lets the legacy rule screen pre-fill this merchant. */}
-          <button type="button" data-auto-tag-transaction={t.id} onClick={() => onNavigate("#tagrules")} className={`flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Always tag this merchant…<ChevronRight className="h-4 w-4" aria-hidden /></button>
+          <button type="button" data-auto-tag-transaction={t.id} data-merchant={t.name} data-tag-id={t.tagId} onClick={() => onNavigate("#tagrules")} className={`flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Always tag this merchant…<ChevronRight className="h-4 w-4" aria-hidden /></button>
         </Card>
       )}
 

@@ -11,6 +11,9 @@ import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 const lastState: { month?: string; search: string; category: string; accountId: string; direction: "all" | "out" | "in" } = { search: "", category: "", accountId: "", direction: "all" };
 /** Preselects the Account filter the next time Spending opens (e.g. "View all in Spending" from Account details). */
 export function presetSpendingAccount(accountId: string) { lastState.accountId = accountId; lastState.search = ""; lastState.category = ""; lastState.direction = "all"; delete lastState.month; }
+let pendingNote = "";
+/** One-shot status note shown the next time Spending renders (e.g. after a detail was already removed). */
+export function setSpendingNote(message: string) { pendingNote = message; }
 export const CLASSIC_KEY = "veloquid:classic-transactions";
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const linkCls = `inline-flex min-h-[44px] items-center rounded-xl border border-border px-3 text-sm font-medium cursor-pointer hover:bg-muted ${focus}`;
@@ -19,6 +22,7 @@ const today = () => new Date().toLocaleDateString("en-CA");
 const signed = (m: string) => (BigInt(m) > 0n ? `+${formatMinor(m)}` : formatMinor(m));
 
 export function SpendingScreen({ data, state, error, stale = false, reload, onNavigate, onOpenTransaction }: { data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
+  const [flash] = useState(() => { const m = pendingNote; pendingNote = ""; return m; });
   const current = today().slice(0, 7);
   const [month, setMonthRaw] = useState(lastState.month ?? current);
   const [search, setSearchRaw] = useState(lastState.search);
@@ -70,6 +74,7 @@ export function SpendingScreen({ data, state, error, stale = false, reload, onNa
         <button type="button" onClick={() => onNavigate("#dashboardoptions")} className={linkCls}>Choose categories</button>
         <button type="button" onClick={goClassic} className={linkCls}>Add, import or transfer (classic)</button>
       </nav>
+      {flash && <p role="status" className="text-sm text-muted-foreground">{flash}</p>}
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
 
       <div className="flex items-center justify-between">
