@@ -29,6 +29,7 @@ export const TABS: readonly Tab[] = [
 ];
 
 export const EVERYTHING_ELSE: readonly NavLink[] = [
+  { label: "Quick View", hash: "#quickview", icon: "home" },
   { label: "Search transactions", hash: "#transactions", icon: "search" },
   { label: "Bank connections & Monzo", hash: "#bankconnections", icon: "connections" },
   { label: "Statements", hash: "#statementplaceholder", icon: "statements" },
@@ -36,7 +37,9 @@ export const EVERYTHING_ELSE: readonly NavLink[] = [
   { label: "Merchants", hash: "#merchants", icon: "merchants" },
   { label: "Insights & AI", hash: "#insights", icon: "insights" },
   { label: "Settings & security", hash: "#settings", icon: "settings" },
-  { label: "Help & feedback", hash: "#help", icon: "help" },
+  { label: "Profile questions", hash: "#profilewizard", icon: "settings" },
+  { label: "Quick tips", hash: "#help", icon: "help" },
+  { label: "Feedback & support", hash: "#support", icon: "help" },
   { label: "Sign out", hash: "", icon: "signout" },
 ];
 
@@ -52,10 +55,13 @@ const TAB_OF: Record<string, TabKey> = {
   suggestions: "bills", insights: "bills",
 };
 
+// Legacy More-screen routes dropped on purpose (spec-approved). reportwelcome and
+// connectionstatus are not listed: they redirect to reachable screens.
+export const APPROVED_REMOVALS: readonly string[] = ["onboarding", "feedbackpreview"];
+
 const REDIRECTS: Record<string, { hash: string; openMenu: boolean }> = {
   more: { hash: "#dashboard", openMenu: true },
   onboarding: { hash: "#dashboard", openMenu: false },
-  profilewizard: { hash: "#dashboard", openMenu: false },
   feedbackpreview: { hash: "#dashboard", openMenu: false },
   reportwelcome: { hash: "#reports", openMenu: false },
   connectionstatus: { hash: "#bankconnections", openMenu: false },

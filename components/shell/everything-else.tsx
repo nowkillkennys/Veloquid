@@ -18,13 +18,15 @@ export function EverythingElse({ open, onOpenChange, onNavigate, userId }: { ope
   const [theme, setTheme] = useState<ThemePreference>(() =>
     typeof document === "undefined" ? "system" : ((document.documentElement.dataset.themePreference as ThemePreference) || "system"));
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   async function signOut() {
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/auth/logout", { method: "POST", body: "{}", cache: "no-store", headers: { "Content-Type": "application/json", "X-Veloquid-Owner": userId } });
-      if (!r.ok && r.status !== 401) throw new Error("Sign out failed. Try again.");
+      await fetch("/api/auth/logout", { method: "POST", body: "{}", cache: "no-store", headers: { "Content-Type": "application/json", "X-Veloquid-Owner": userId } });
       location.replace("/login");
-    } catch (e) { setError(e instanceof Error ? e.message : "Sign out failed. Try again."); }
+    } catch { setError("Sign out failed. Check your connection and try again."); setBusy(false); }
   }
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -35,14 +37,14 @@ export function EverythingElse({ open, onOpenChange, onNavigate, userId }: { ope
             const Icon = ICONS[link.icon ?? "menu"];
             const out = link.icon === "signout";
             return (
-              <button key={link.label} onClick={() => { if (out) void signOut(); else { onOpenChange(false); onNavigate(link.hash); } }}
-                className={cn("flex items-center gap-3 rounded-xl px-2 py-3 text-left text-sm hover:bg-muted cursor-pointer", out && "text-[#ff4d8d]")}>
+              <button key={link.label} disabled={out && busy} onClick={() => { if (out) void signOut(); else { onOpenChange(false); onNavigate(link.hash); } }}
+                className={cn("flex items-center gap-3 rounded-xl px-2 py-3 text-left text-sm hover:bg-muted cursor-pointer", out && "text-danger")}>
                 <Icon className="h-5 w-5 text-muted-foreground" aria-hidden />{link.label}
               </button>
             );
           })}
         </div>
-        {error && <p role="alert" className="text-sm text-[#ff4d8d]">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
           <legend className="mb-1 p-0 text-xs uppercase tracking-wide text-muted-foreground">Appearance</legend>
           <div className="flex gap-1 rounded-xl bg-muted p-1">

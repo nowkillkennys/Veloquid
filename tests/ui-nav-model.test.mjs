@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTs} from './helpers/load-ts.mjs';
-const {TABS,EVERYTHING_ELSE,normaliseHash,tabForHash,redirectFor}=loadTs('lib/ui/nav-model.ts');
+const {TABS,EVERYTHING_ELSE,APPROVED_REMOVALS,normaliseHash,tabForHash,redirectFor}=loadTs('lib/ui/nav-model.ts');
 
 test('four tabs in order, Home has no peek',()=>{
   assert.deepEqual(TABS.map(t=>t.key),['home','accounts','spending','bills']);
@@ -26,6 +26,22 @@ test('peek and menu links all point at hashes',()=>{
 });
 test('More and leftover routes redirect',()=>{
   assert.deepEqual(redirectFor('#more'),{hash:'#dashboard',openMenu:true});
-  assert.deepEqual(redirectFor('#onboarding'),{hash:'#dashboard',openMenu:false});
+  assert.equal(redirectFor('#profilewizard'),null);
   assert.equal(redirectFor('#transactions'),null);
+});
+
+const LEGACY_ROUTES='dashboard quickview accounts accountdetail bankstart addaccount bankmanual connectionmethod bankhandoff bankpreview bankreview bankcomplete catalogentry monzodirect statementplaceholder transactions quicktag budgets reports merchants tags tagrules planner predictionoptions plannersettings suggestions insights bankconnections settings help support profilewizard profile loginsettings'.split(' ');
+test('every legacy More-screen route stays reachable or is an approved removal',()=>{
+  const reachable=new Set([...TABS.flatMap(t=>[t.hash,...t.peek.map(l=>l.hash)]),...EVERYTHING_ELSE.map(l=>l.hash)].filter(Boolean));
+  const more='quickview planner reports tags settings onboarding merchants help support connectionstatus profilewizard reportwelcome feedbackpreview'.split(' ');
+  for(const r of more){
+    const h='#'+r,red=redirectFor(h);
+    const ok=reachable.has(h)||(red&&reachable.has(red.hash))||APPROVED_REMOVALS.includes(r);
+    assert.ok(ok,r);
+  }
+  assert.deepEqual([...APPROVED_REMOVALS].sort(),['feedbackpreview','onboarding']);
+});
+test('every nav hash is a registered legacy route',()=>{
+  for(const l of [...TABS.map(t=>({hash:t.hash})),...TABS.flatMap(t=>t.peek),...EVERYTHING_ELSE])
+    if(l.hash)assert.ok(LEGACY_ROUTES.includes(l.hash.slice(1)),l.hash);
 });

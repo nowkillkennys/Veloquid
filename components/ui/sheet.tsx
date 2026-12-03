@@ -21,7 +21,7 @@ export function SheetContent({ className, children, side = "right", hideClose = 
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
       <SheetPrimitive.Content
-        className={cn("fixed z-50 flex flex-col gap-4 overflow-y-auto border-border bg-card p-5 text-card-foreground shadow-2xl motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out", sides[side], className)}
+        className={cn("fixed z-50 font-sans flex flex-col gap-4 overflow-y-auto border-border bg-card p-5 text-card-foreground shadow-2xl motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out", sides[side], className)}
         {...props}>
         {children}
         {!hideClose && (

@@ -17,11 +17,11 @@ export function PillDock({ active, onNavigate, onAsk }: { active: TabKey | null;
   const AskIcon = ICONS.ask;
   return (
     <div className="xl:hidden">
-      {peek && <button aria-label="Close menu" className="fixed inset-0 z-40 bg-overlay cursor-default" onClick={() => setOpen(null)} />}
+      {peek && <button tabIndex={-1} aria-label="Close menu" className="fixed inset-0 z-40 bg-overlay cursor-default" onClick={() => setOpen(null)} />}
       {peek && (
-        <div role="menu" aria-label={peek.label} className="fixed inset-x-2 bottom-[84px] z-50 rounded-3xl border border-border bg-card px-4 py-1 text-card-foreground shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in-0">
+        <div role="group" aria-label={peek.label} className="fixed inset-x-2 bottom-[84px] z-50 rounded-3xl border border-border bg-card px-4 py-1 text-card-foreground shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in-0">
           {peek.peek.map((link, i) => (
-            <button key={link.hash} role="menuitem" onClick={() => { setOpen(null); onNavigate(link.hash); }}
+            <button key={link.hash} onClick={() => { setOpen(null); onNavigate(link.hash); }}
               className={cn("flex w-full items-center justify-between py-3 text-left text-sm cursor-pointer", i > 0 && "border-t border-border", i === 0 && "font-semibold text-primary")}>
               <span>{link.label}</span><ChevronRight className="h-4 w-4 text-muted-foreground" />
             </button>

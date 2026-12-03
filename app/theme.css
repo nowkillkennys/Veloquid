@@ -5,9 +5,10 @@
   --card: #ffffff; --card-foreground: #0b0f1a;
   --muted: #e7ebf4; --muted-foreground: #5b6480;
   --border: rgba(11, 15, 26, .1);
-  --primary: #00b894; --primary-foreground: #ffffff;
+  --primary: #00755f; --primary-foreground: #ffffff;
   --ask: #b6ff3b; --ask-foreground: #0b0f1a;
-  --indicator: #00a88a;
+  --indicator: #00755f;
+  --danger: #c2185b;
   --hero-from: #00e0b8; --hero-to: #2f7bff; --hero-foreground: #04121f;
   --glass: rgba(255, 255, 255, .78);
   --overlay: rgba(11, 15, 26, .35);
@@ -21,6 +22,7 @@
   --primary: #00e0b8; --primary-foreground: #04121f;
   --ask: #b6ff3b; --ask-foreground: #0b0f1a;
   --indicator: #00e0b8;
+  --danger: #ff4d8d;
   --hero-from: #00e0b8; --hero-to: #2f7bff; --hero-foreground: #04121f;
   --glass: rgba(20, 26, 42, .78);
   --overlay: rgba(3, 6, 12, .6);
@@ -35,6 +37,7 @@
     --primary: #00e0b8; --primary-foreground: #04121f;
     --ask: #b6ff3b; --ask-foreground: #0b0f1a;
     --indicator: #00e0b8;
+  --danger: #ff4d8d;
     --hero-from: #00e0b8; --hero-to: #2f7bff; --hero-foreground: #04121f;
     --glass: rgba(20, 26, 42, .78);
     --overlay: rgba(3, 6, 12, .6);
@@ -54,6 +57,7 @@
   --color-ask: var(--ask);
   --color-ask-foreground: var(--ask-foreground);
   --color-indicator: var(--indicator);
+  --color-danger: var(--danger);
   --color-glass: var(--glass);
   --color-overlay: var(--overlay);
   --color-hero-foreground: var(--hero-foreground);
