@@ -44,7 +44,7 @@ export const EVERYTHING_ELSE: readonly NavLink[] = [
 ];
 
 const TAB_OF: Record<string, TabKey> = {
-  dashboard: "home", quickview: "home",
+  dashboard: "home", quickview: "home", dashboardoptions: "home",
   accounts: "accounts", accountdetail: "accounts", bankstart: "accounts", addaccount: "accounts",
   bankmanual: "accounts", connectionmethod: "accounts", bankhandoff: "accounts", bankpreview: "accounts",
   bankreview: "accounts", bankcomplete: "accounts", catalogentry: "accounts", monzodirect: "accounts",

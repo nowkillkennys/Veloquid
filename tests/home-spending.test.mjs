@@ -36,3 +36,9 @@ test('uncategorised count uses the Sort-uncategorised eligibility',()=>{
   const rows=[tx({amountMinor:-1}),tx({amountMinor:-1,manualTag:true}),tx({amountMinor:-1,transferId:'x'}),tx({amountMinor:-1,bankMovement:{kind:'pot_transfer',potName:'P'}}),tx({amountMinor:-1,excludeFromReports:true}),tx({amountMinor:-1,tagId:'tag-1'})];
   assert.equal(uncategorisedCount(rows),1);
 });
+test('total is the sum of positive categories, so a refund-only category does not reduce it',()=>{
+  const rows=[tx({amountMinor:-1000,tagId:'tag-2'}),tx({amountMinor:300,tagId:'tag-5'})];
+  const r=spendingForMonth({transactions:rows,tags,dashboardTagIds:all,month:'2026-12'});
+  assert.equal(r.totalMinor,1000n);
+  assert.deepEqual(r.categories.map(c=>c.name),['Groceries']);
+});

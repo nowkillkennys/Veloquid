@@ -16,14 +16,14 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const [ask, setAsk] = useState(false);
   const [deskAsk, setDeskAsk] = useState(true);
   useEffect(() => {
-    const r = hash ? redirectFor(hash) : null;
+    const r = hash !== null ? redirectFor(hash) : null;
     if (!r) return;
     history.replaceState(null, "", location.pathname + location.search + r.hash);
     dispatchEvent(new HashChangeEvent("hashchange"));
     if (r.openMenu) setMenu(true);
   }, [hash]);
-  const active = hash ? tabForHash(hash) : "home";
-  const onHome = hash !== "" && normaliseHash(hash) === "#dashboard";
+  const active = hash === null ? "home" : tabForHash(hash);
+  const onHome = hash !== null && normaliseHash(hash) === "#dashboard";
   return (
     <div className="vq-shell flex h-dvh overflow-hidden bg-background font-sans text-foreground">
       <DesktopRail active={active} onNavigate={navigate} onMenu={() => setMenu(true)} />

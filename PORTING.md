@@ -38,6 +38,13 @@ Verification resumed on2026-12-01. Automated logic/database/HTTP checks and repr
 
 Provider decision remains open: the old code contained Enable Banking, but its current official coverage lists EEA countries and omits the UK. Do not register/activate it for UK feeds without confirmation. Prepared sandbox signing material is unused. Stripe Financial Connections currently covers US/Canadian accounts, not UK accounts. TrueLayer Data API v3 documents UK support and is a candidate requiring coverage/access/cost checks before selection. API app registration and owner-bound consent orchestration are not active. Gemini stays disabled under the user’s free-only condition and current UK-facing API requirements. See docs/provider-setup.md for checked sources and setup boundaries.
 
+## Redesign divergences (Home screen)
+
+- Home spending ignores the legacy includeCredits option; the card shows spending only (refund credits within selected categories still net off, and the total is the sum of positive categories, as in the legacy pie).
+- Balance After Bills excludes all pots (only included, top-level current accounts).
+- Home always shows the current calendar month, not the saved viewMonth.
+- Overdue unpaid outgoings (date before today) are included in Next bills and Balance After Bills.
+
 ## Prepared bank connections (2026-12-01)
 
 Plaid Hosted Link and Enable Banking redirect/session adapters, encrypted lifecycle/runtime storage, account mapping, conservative history reconciliation, reviewed balance application, consent metadata, durable jobs and optional internal polling worker are implemented in source. The existing full UI contains disabled setup and management screens. No SDK dependency was added; documented REST operations are used. See docs/provider-setup.md for exact scope and known limits.

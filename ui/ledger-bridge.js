@@ -32,7 +32,7 @@
     if(window.veloquidWorkspace.owner!==expectedOwner)return;
     apply();
   }
-  window.veloquidLedgerRefresh = refresh;
+  window.veloquidLedgerRefresh = async (...args) => { const result = await refresh(...args); window.dispatchEvent(new Event("veloquid:data-changed")); return result; };
   window.veloquidLedgerVersion = () => version;
   function error(e) {
     if ($("#feature-dialog").open) $("#feature-error").textContent = e.message;

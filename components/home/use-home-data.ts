@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { HomeAccount, LedgerTx, PlannerEvent, TagLike } from "@/lib/home/types";
-export interface HomeData { transactions: LedgerTx[]; customTags: TagLike[]; accounts: HomeAccount[]; events: PlannerEvent[]; dashboardTagIds: string[] }
+export interface HomeData { transactions: LedgerTx[]; customTags: TagLike[]; accounts: HomeAccount[]; events: PlannerEvent[]; dashboardTagIds: string[]; fetchedAt: number }
 async function get(path: string, userId: string) {
   const r = await fetch(path, { cache: "no-store", headers: { "X-Veloquid-Owner": userId } });
-  if (r.status === 401) { location.replace("/login"); throw new Error("Signed out"); }
+  if (r.status === 401) { location.replace("/login"); return new Promise(() => {}); }
   if (!r.ok) throw new Error("Couldn't load your money summary. Try again.");
   return r.json();
 }
@@ -14,6 +14,20 @@ export function useHomeData(userId: string, active: boolean) {
   const [error, setError] = useState<string>();
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((n) => n + 1), []);
+  useEffect(() => {
+    if (!active) return;
+    const refetch = () => { if (document.visibilityState === "visible") reload(); };
+    const timer = setInterval(refetch, 60_000);
+    document.addEventListener("visibilitychange", refetch);
+    addEventListener("focus", refetch);
+    addEventListener("veloquid:data-changed", reload);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refetch);
+      removeEventListener("focus", refetch);
+      removeEventListener("veloquid:data-changed", reload);
+    };
+  }, [active, reload]);
   useEffect(() => {
     if (!active) return;
     let alive = true;
@@ -27,6 +41,7 @@ export function useHomeData(userId: string, active: boolean) {
           accounts: ledger.accounts ?? [],
           events: planner.events ?? [],
           dashboardTagIds: prefs.data?.dashboardTagIds ?? [],
+          fetchedAt: Date.now(),
         });
         setState("ready");
       })

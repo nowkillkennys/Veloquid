@@ -25,19 +25,18 @@ export function spendingForMonth(input: { transactions: LedgerTx[]; tags: Map<st
   const names = new Set(input.dashboardTagIds.map((id) => input.tags.get(id)?.name).filter(Boolean) as string[]);
   const colour = new Map([...input.tags.values()].map((t) => [t.name, t.color ?? "#999999"]));
   const groups = new Map<string, bigint>();
-  let totalMinor = 0n;
   for (const t of input.transactions) {
     if (!t.date.startsWith(input.month) || t.transferId || t.excludeFromReports) continue;
     const category = categoryOf(t, input.tags), amount = BigInt(t.amountMinor);
     if (!names.has(category)) continue;
     const refund = amount > 0n && !NOT_REFUND.has(category);
     if (!(amount < 0n || refund)) continue;
-    totalMinor -= amount;
     groups.set(category, (groups.get(category) ?? 0n) - amount);
   }
   const categories = [...groups].filter(([, m]) => m > 0n)
     .map(([name, minor]) => ({ name, minor, color: colour.get(name) ?? "#999999" }))
     .sort((a, b) => (b.minor > a.minor ? 1 : b.minor < a.minor ? -1 : 0));
+  const totalMinor = categories.reduce((s, c) => s + c.minor, 0n);
   return { totalMinor, categories };
 }
 export function uncategorisedCount(transactions: LedgerTx[]): number {
