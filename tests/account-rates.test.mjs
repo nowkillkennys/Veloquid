@@ -35,3 +35,14 @@ test('describe',()=>{
   assert.equal(describeRate({kind:'balance_transfer',annualRateBps:2990,promoRateBps:0,promoEndsOn:'2027-03-01',feeBps:300,feeMinMinor:'500'}),'Balance transfers 0% until 1 Mar 2027, then 29.9% · 3% fee (min £5.00)');
   assert.equal(describeRate({kind:'other',annualRateBps:1990,label:'Plan B'}),'Plan B 19.9%');
 });
+test('fee-only lines',()=>{
+  assert.equal(describeRate({kind:'other',label:'Non-sterling transactions',feeBps:275}),'Non-sterling transactions · 2.75% fee');
+  assert.equal(describeRate({kind:'other',label:'Cash fee',feeBps:300,feeMinMinor:'500'}),'Cash fee · 3% fee (min £5.00)');
+  assert.deepEqual(checkRates([{kind:'other',label:'Non-sterling transactions',feeBps:275}]),[{kind:'other',label:'Non-sterling transactions',feeBps:275}]);
+  assert.throws(()=>checkRates([{kind:'other',feeBps:275}]),RateInputError);
+  assert.throws(()=>checkRates([{kind:'purchase',feeBps:300}]),RateInputError);
+  assert.throws(()=>checkRates([{kind:'other',label:'Fee',feeBps:275,promoRateBps:0,promoEndsOn:'2027-03-01'}]),RateInputError);
+});
+test('blank source is absent',()=>{
+  assert.equal(checkRatesSource('   '),undefined);
+});

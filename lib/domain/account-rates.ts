@@ -12,7 +12,7 @@ export const RATE_LABELS: Record<RateKind, string> = {
 
 export interface AccountRate {
   kind: RateKind;
-  annualRateBps: number; // 0..100000 (0%..1000%)
+  annualRateBps?: number; // 0..100000 (0%..1000%); omitted only for a fee-only "other" line (requires feeBps and label)
   promoRateBps?: number; // 0..100000, requires promoEndsOn
   promoEndsOn?: string; // YYYY-MM-DD real date, requires promoRateBps
   feeBps?: number; // 0..10000 (0%..100%)
@@ -57,8 +57,16 @@ function checkRate(value: unknown): AccountRate {
 
   if (typeof input.kind !== "string" || !(RATE_KINDS as readonly string[]).includes(input.kind)) fail("Choose a valid rate type");
   const kind = input.kind as RateKind;
-  if (!isInt(input.annualRateBps, 0, MAX_RATE_BPS)) fail("Enter a valid annual rate");
-  const rate: AccountRate = { kind, annualRateBps: input.annualRateBps };
+  // A fee-only line (for example a non-sterling transaction fee with no interest rate) is an "other" line with a fee and a label.
+  const feeOnly = kind === "other" && input.annualRateBps === undefined && input.feeBps !== undefined;
+  if (feeOnly) {
+    if (input.promoRateBps !== undefined || input.promoEndsOn !== undefined) fail("A fee-only line cannot have a promotional rate");
+    if (typeof input.label !== "string") fail("A fee-only line needs a label");
+  } else {
+    if (!isInt(input.annualRateBps, 0, MAX_RATE_BPS)) fail("Enter a valid annual rate");
+  }
+  const rate: AccountRate = { kind };
+  if (!feeOnly) rate.annualRateBps = input.annualRateBps as number;
 
   const hasPromoRate = input.promoRateBps !== undefined;
   const hasPromoEnd = input.promoEndsOn !== undefined;
@@ -107,6 +115,7 @@ export function checkRatesSource(value: unknown): string | undefined {
   if (value === undefined || value === "") return undefined;
   if (typeof value !== "string") fail("Enter a valid source");
   const source = value.trim();
+  if (source === "") return undefined;
   if (source.length < 1 || source.length > MAX_SOURCE || CONTROL_CHARS.test(source)) fail("Enter a valid source");
   return source;
 }
@@ -125,10 +134,13 @@ function formatDate(iso: string): string {
 
 export function describeRate(rate: AccountRate): string {
   const name = rate.kind === "other" && rate.label ? rate.label : RATE_LABELS[rate.kind];
-  let text =
-    rate.promoRateBps !== undefined && rate.promoEndsOn !== undefined
-      ? `${name} ${percent(rate.promoRateBps)} until ${formatDate(rate.promoEndsOn)}, then ${percent(rate.annualRateBps)}`
-      : `${name} ${percent(rate.annualRateBps)}`;
+  let text = name; // fee-only lines have no interest rate, so the label stands alone
+  if (rate.annualRateBps !== undefined) {
+    text =
+      rate.promoRateBps !== undefined && rate.promoEndsOn !== undefined
+        ? `${name} ${percent(rate.promoRateBps)} until ${formatDate(rate.promoEndsOn)}, then ${percent(rate.annualRateBps)}`
+        : `${name} ${percent(rate.annualRateBps)}`;
+  }
   if (rate.feeBps !== undefined) {
     text += ` · ${percent(rate.feeBps)} fee`;
     if (rate.feeMinMinor !== undefined) text += ` (min ${formatMinor(rate.feeMinMinor)})`;
