@@ -6,6 +6,8 @@
   /* Legacy screens and the login page are light-only: their fields set a white
      background without a text colour, so a dark scheme would give white-on-white. */
   .vq-content, .sign-in-page { color-scheme: light; }
+  /* The shell sets a light text colour for dark mode; restore the legacy body colour on the container only, so descendants keep their own legacy colours. */
+  .vq-content { color: #212121; }
   .vq-content .app-frame { min-height: 0; }
   .vq-content #privacy { display: none !important; }
   @media (max-width: 1279px) { .vq-content #toast { bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 60; } }
