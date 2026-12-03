@@ -1,9 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { tabForHash, redirectFor, normaliseHash } from "@/lib/ui/nav-model";
 import { HomeScreen } from "@/components/home/home-screen";
+import { peekHighlights } from "@/lib/ui/peek-highlights";
 import { cn } from "@/lib/utils";
+import { useWorkspaceData } from "./use-workspace-data";
 import { useHashRoute } from "./use-hash-route";
 import { PillDock } from "./pill-dock";
 import { DesktopRail } from "./desktop-rail";
@@ -12,6 +14,8 @@ import { AskPanel } from "./ask-panel";
 
 export function AppShell({ userId, children }: { userId: string; children: React.ReactNode }) {
   const { hash, navigate } = useHashRoute();
+  const { data, state, error, reload } = useWorkspaceData(userId);
+  const highlights = useMemo(() => (data ? peekHighlights(data, new Date(data.fetchedAt).toLocaleDateString("en-CA")) : undefined), [data]);
   const [menu, setMenu] = useState(false);
   const [ask, setAsk] = useState(false);
   const [deskAsk, setDeskAsk] = useState(true);
@@ -26,7 +30,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onHome = hash !== null && normaliseHash(hash) === "#dashboard";
   return (
     <div className="vq-shell flex h-dvh overflow-hidden bg-background font-sans text-foreground">
-      <DesktopRail active={active} onNavigate={navigate} onMenu={() => setMenu(true)} />
+      <DesktopRail highlights={highlights} active={active} onNavigate={navigate} onMenu={() => setMenu(true)} />
       <div className="relative flex min-w-0 flex-1 flex-col">
         <div className="flex items-center justify-end gap-1 px-3 pt-2 xl:pt-3">
           <button aria-label="Everything else" onClick={() => setMenu(true)} className="rounded-lg p-2 text-muted-foreground hover:text-foreground xl:hidden cursor-pointer">☰</button>
@@ -34,9 +38,9 @@ export function AppShell({ userId, children }: { userId: string; children: React
             {deskAsk ? <PanelRightClose className="h-5 w-5" /> : <PanelRightOpen className="h-5 w-5" />}
           </button>
         </div>
-        {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen userId={userId} onNavigate={navigate} /></div>}
+        {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen data={data} state={state} error={error} reload={reload} onNavigate={navigate} /></div>}
         <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", onHome && "hidden")}>{children}</div>
-        <PillDock active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
+        <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
       <AskPanel open={ask} onOpenChange={setAsk} desktopOpen={deskAsk} />
       <EverythingElse open={menu} onOpenChange={setMenu} onNavigate={navigate} userId={userId} />

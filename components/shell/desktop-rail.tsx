@@ -1,9 +1,10 @@
 "use client";
 import { TABS, type TabKey } from "@/lib/ui/nav-model";
 import { cn } from "@/lib/utils";
+import type { PeekHighlights } from "@/lib/ui/peek-highlights";
 import { ICONS } from "./icons";
 
-export function DesktopRail({ active, onNavigate, onMenu }: { active: TabKey | null; onNavigate: (hash: string) => void; onMenu: () => void }) {
+export function DesktopRail({ active, onNavigate, onMenu, highlights }: { highlights?: PeekHighlights; active: TabKey | null; onNavigate: (hash: string) => void; onMenu: () => void }) {
   const MenuIcon = ICONS.menu;
   return (
     <div role="navigation" aria-label="Sections" className="hidden xl:flex w-60 shrink-0 flex-col gap-1 border-r border-border bg-glass p-4 backdrop-blur-xl">
@@ -20,6 +21,11 @@ export function DesktopRail({ active, onNavigate, onMenu }: { active: TabKey | n
             </button>
             {lit && tab.peek.length > 0 && (
               <div className="ml-11 flex flex-col py-1">
+                {(highlights?.[tab.key as keyof PeekHighlights] ?? []).length > 0 && (
+                  <ul className="m-0 mb-1 list-none border-b border-border p-0 pb-1">
+                    {highlights![tab.key as keyof PeekHighlights].map((h) => <li key={h.label}><div className="flex items-baseline justify-between gap-3 py-1 "><span className="min-w-0 truncate text-xs text-muted-foreground">{h.label}</span><span className={cn("tabular shrink-0 text-sm font-semibold", h.tone === "danger" && "text-danger")}>{h.tone === "danger" && <span className="sr-only">Overdue </span>}{h.value}</span></div></li>)}
+                  </ul>
+                )}
                 {tab.peek.map((l) => (
                   <button key={l.hash} onClick={() => onNavigate(l.hash)} className="py-1.5 text-left text-xs text-muted-foreground hover:text-foreground cursor-pointer">{l.label}</button>
                 ))}

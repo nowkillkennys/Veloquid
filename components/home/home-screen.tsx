@@ -6,7 +6,7 @@ import { formatMinor, relativeTime } from "@/lib/home/money";
 import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
 import { detectRecurring } from "@/lib/home/recurring";
 import { addDays, balanceAfterBills, daysBetween, nextPayday, upcomingBills } from "@/lib/home/bills";
-import { useHomeData } from "./use-home-data";
+import type { HomeData } from "@/lib/home/types";
 
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
 const monthOf = (d: string) => d.slice(0, 7);
@@ -18,8 +18,7 @@ function Link({ label, onClick }: { label: string; onClick: () => void }) {
   return <button onClick={onClick} className="mt-2 flex w-full items-center justify-between rounded-xl py-1 text-sm font-semibold text-primary cursor-pointer">{label}<ChevronRight className="h-4 w-4" aria-hidden /></button>;
 }
 
-export function HomeScreen({ userId, onNavigate }: { userId: string; onNavigate: (hash: string) => void }) {
-  const { state, data, error, reload } = useHomeData(userId, true);
+export function HomeScreen({ data, state, error, reload, onNavigate }: { data?: HomeData; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
   const view = useMemo(() => {
     if (!data) return null;
     const t = today(), tags = tagMap(data.customTags);

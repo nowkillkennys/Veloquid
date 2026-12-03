@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { TABS, type TabKey } from "@/lib/ui/nav-model";
 import { cn } from "@/lib/utils";
+import type { PeekHighlights } from "@/lib/ui/peek-highlights";
 import { ICONS } from "./icons";
 
-export function PillDock({ active, onNavigate, onAsk }: { active: TabKey | null; onNavigate: (hash: string) => void; onAsk: () => void }) {
+export function PillDock({ active, onNavigate, onAsk, highlights }: { highlights?: PeekHighlights; active: TabKey | null; onNavigate: (hash: string) => void; onAsk: () => void }) {
   const [open, setOpen] = useState<TabKey | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -20,6 +21,11 @@ export function PillDock({ active, onNavigate, onAsk }: { active: TabKey | null;
       {peek && <button tabIndex={-1} aria-label="Close menu" className="fixed inset-0 z-40 bg-overlay cursor-default" onClick={() => setOpen(null)} />}
       {peek && (
         <div role="group" aria-label={peek.label} className="fixed inset-x-2 bottom-[84px] z-50 rounded-3xl border border-border bg-card px-4 py-1 text-card-foreground shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in-0">
+          {(highlights?.[peek.key as keyof PeekHighlights] ?? []).length > 0 && (
+            <ul className="m-0 list-none border-b border-border p-0">
+              {highlights![peek.key as keyof PeekHighlights].map((h) => <li key={h.label}><div className="flex items-baseline justify-between gap-3 py-2"><span className="min-w-0 truncate text-xs text-muted-foreground">{h.label}</span><span className={cn("tabular shrink-0 text-sm font-semibold", h.tone === "danger" && "text-danger")}>{h.tone === "danger" && <span className="sr-only">Overdue </span>}{h.value}</span></div></li>)}
+            </ul>
+          )}
           {peek.peek.map((link, i) => (
             <button key={link.hash} onClick={() => { setOpen(null); onNavigate(link.hash); }}
               className={cn("flex w-full items-center justify-between py-3 text-left text-sm cursor-pointer", i > 0 && "border-t border-border", i === 0 && "font-semibold text-primary")}>
