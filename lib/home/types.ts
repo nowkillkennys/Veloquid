@@ -1,7 +1,7 @@
 import type { AccountRate } from "../domain/account-rates";
 export interface LedgerTx {
   id: string; name: string; date: string; amountMinor: string; account: string | null; tagId: string;
-  excludeFromReports?: boolean; transferId?: string; manualTag?: boolean;
+  excludeFromReports?: boolean; transferId?: string; manualTag?: boolean; notes?: string; affectsBalance?: boolean;
   bankMovement?: { kind: "pot_transfer"; potName: string; potAccountId?: string };
 }
 export interface TagLike { id: string; name: string; color?: string }

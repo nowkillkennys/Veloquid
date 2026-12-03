@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { HomeData } from "@/lib/home/types";
 
 export interface MonzoStatus { connections: { id: string; phase: string; accountIds: string[]; sync?: { enabled: boolean; lastSuccessAt: string | null; error: string | null } }[] }
-export type WorkspaceData = HomeData & { monzo: MonzoStatus | null };
+export type WorkspaceData = HomeData & { monzo: MonzoStatus | null; ledgerVersion: number };
 
 // Background refreshes must not extend the idle session (server skips the touch).
 export function headersFor(userId: string, background: boolean): Record<string, string> {
@@ -61,6 +61,7 @@ export function useWorkspaceData(userId: string) {
           accounts: ledger.accounts ?? [],
           events: planner.events ?? [],
           dashboardTagIds: prefs.data?.dashboardTagIds ?? [],
+          ledgerVersion: Number.isSafeInteger(ledger.version) ? ledger.version : 0,
           monzo: monzo.status === "fulfilled" ? monzo.value : null,
           fetchedAt: Date.now(),
         });
