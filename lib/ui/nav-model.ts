@@ -49,7 +49,7 @@ const TAB_OF: Record<string, TabKey> = {
   bankmanual: "accounts", connectionmethod: "accounts", bankhandoff: "accounts", bankpreview: "accounts",
   bankreview: "accounts", bankcomplete: "accounts", catalogentry: "accounts", monzodirect: "accounts",
   statementplaceholder: "accounts",
-  transactions: "spending", transactiondetail: "spending", quicktag: "spending", budgets: "spending", reports: "spending",
+  transactions: "spending", transactiondetail: "spending", quicktag: "spending", budgets: "spending", budgetdetail: "spending", reports: "spending",
   merchants: "spending", tags: "spending", tagrules: "spending",
   planner: "bills", predictions: "bills", predictionoptions: "bills", plannersettings: "bills",
   suggestions: "bills", insights: "bills",

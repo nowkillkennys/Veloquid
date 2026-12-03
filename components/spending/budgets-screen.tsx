@@ -25,7 +25,7 @@ function Bar({ label, progress, colour }: { label: string; progress: Pick<Progre
   );
 }
 
-export function BudgetsScreen({ userId, data, state, error, stale = false, reload, onNavigate }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
+export function BudgetsScreen({ userId, data, state, error, stale = false, reload, onNavigate, onOpenBudget }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenBudget: (id: string) => void }) {
   const [editing, setEditing] = useState<Budget | "new" | null>(null);
   const [period, setPeriod] = useState(false);
   const [removing, setRemoving] = useState<Budget | null>(null);
@@ -77,6 +77,7 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
         <h1 className="text-lg font-semibold">Budgets</h1>
         <button type="button" disabled={set.budgets.length >= MAX_BUDGETS} onClick={() => setEditing("new")} className={`${btn} gap-1 bg-primary text-primary-foreground hover:bg-primary`}><Plus className="h-4 w-4" aria-hidden />Add budget</button>
       </div>
+      <button type="button" onClick={() => onNavigate("#budgetoptions")} className={`${focus} min-h-[44px] self-start rounded-xl px-1 text-sm font-semibold text-primary cursor-pointer`}>Example budgets</button>
       {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
       <Card>
@@ -106,7 +107,8 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
               </ul>
             )}
             {b.tagIds.length !== names.length && <p className="text-xs text-muted-foreground">Some tracked tags are unavailable.</p>}
-            <div className="mt-1 flex gap-2">
+            <div className="mt-1 flex flex-wrap gap-2">
+              <button type="button" data-budget-detail={b.id} aria-label={`Details for ${b.name}`} onClick={() => onOpenBudget(b.id)} className={btn}>Details</button>
               <button type="button" aria-label={`Edit ${b.name} budget`} onClick={() => setEditing(b)} className={btn}>Edit</button>
               <button type="button" aria-label={`Remove ${b.name} budget`} onClick={() => { setDialogError(""); setRemoving(b); }} className={btn}>Remove</button>
             </div>
