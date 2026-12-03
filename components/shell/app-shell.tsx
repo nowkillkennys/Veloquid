@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { tabForHash, redirectFor, normaliseHash } from "@/lib/ui/nav-model";
+import { AccountsScreen } from "@/components/accounts/accounts-screen";
 import { HomeScreen } from "@/components/home/home-screen";
 import { peekHighlights } from "@/lib/ui/peek-highlights";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,14 @@ export function AppShell({ userId, children }: { userId: string; children: React
     if (r.openMenu) setMenu(true);
   }, [hash]);
   const active = hash === null ? "home" : tabForHash(hash);
+  const onAccounts = hash !== null && normaliseHash(hash) === "#accounts";
+  const openAccount = (id: string) => {
+    const u = new URL(location.href);
+    u.searchParams.set("account", id);
+    u.hash = "accountdetail";
+    history.pushState(null, "", u);
+    dispatchEvent(new HashChangeEvent("hashchange"));
+  };
   const onHome = hash !== null && normaliseHash(hash) === "#dashboard";
   return (
     <div className="vq-shell flex h-dvh overflow-hidden bg-background font-sans text-foreground">
@@ -39,7 +48,8 @@ export function AppShell({ userId, children }: { userId: string; children: React
           </button>
         </div>
         {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen data={data} state={state} error={error} reload={reload} onNavigate={navigate} /></div>}
-        <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", onHome && "hidden")}>{children}</div>
+        {onAccounts && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountsScreen data={data} state={state} error={error} reload={reload} onNavigate={navigate} onOpenAccount={openAccount} /></div>}
+        <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", (onHome || onAccounts) && "hidden")}>{children}</div>
         <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
       <AskPanel open={ask} onOpenChange={setAsk} desktopOpen={deskAsk} />
