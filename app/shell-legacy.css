@@ -1,0 +1,8 @@
+/* The legacy renderer lives inside .vq-content. Its own bottom nav and the
+   reference view switch are replaced by the new shell; the handset frame
+   fills the available space. Values are starting points: verify in Task 6. */
+@layer legacy-overrides {
+  .vq-content #nav, .vq-content .reference-note { display: none !important; }
+  .vq-content .app-frame { width: 100%; max-width: none; height: 100%; margin: 0; border-radius: 0; box-shadow: none; }
+  .vq-content main#main { height: calc(100% - 56px); }
+}
