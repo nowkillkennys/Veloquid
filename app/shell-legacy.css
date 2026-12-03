@@ -6,6 +6,7 @@
      background without a text colour, so a dark scheme would give white-on-white. */
   .vq-content, .sign-in-page { color-scheme: light; }
   .vq-content .app-frame { min-height: 0; }
+  .vq-content #privacy { display: none !important; }
   @media (max-width: 1279px) { .vq-content #toast { bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 60; } }
   .vq-content #nav, .vq-content .reference-note { display: none !important; }
   .vq-content .app-frame { width: 100%; max-width: none; height: 100%; margin: 0; border-radius: 0; box-shadow: none; }
