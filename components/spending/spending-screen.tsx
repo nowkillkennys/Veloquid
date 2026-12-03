@@ -11,6 +11,8 @@ import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 const lastState: { month?: string; search: string; category: string; accountId: string; direction: "all" | "out" | "in" } = { search: "", category: "", accountId: "", direction: "all" };
 /** Preselects the Account filter the next time Spending opens (e.g. "View all in Spending" from Account details). */
 export function presetSpendingAccount(accountId: string) { lastState.accountId = accountId; lastState.search = ""; lastState.category = ""; lastState.direction = "all"; delete lastState.month; }
+/** Opens Spending filtered to one tag/category for the current month (e.g. from a budget). */
+export function presetSpendingCategory(category: string) { lastState.category = category; lastState.search = ""; lastState.accountId = ""; lastState.direction = "all"; delete lastState.month; }
 let pendingNote = "";
 /** One-shot status note shown the next time Spending renders (e.g. after a detail was already removed). */
 export function setSpendingNote(message: string) { pendingNote = message; }

@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HomeData } from "@/lib/home/types";
+import type { BudgetSet } from "@/lib/budgets/model";
 
 export interface MonzoStatus { ready?: boolean; connections: { id: string; phase: string; accountIds: string[]; sync?: { enabled: boolean; lastSuccessAt: string | null; error: string | null } }[] }
-export type WorkspaceData = HomeData & { monzo: MonzoStatus | null; ledgerVersion: number; institutions: { id: string; name: string; kind: string }[] };
+export type WorkspaceData = HomeData & { monzo: MonzoStatus | null; ledgerVersion: number; budgets: BudgetSet | null; institutions: { id: string; name: string; kind: string }[] };
 
 // Background refreshes must not extend the idle session (server skips the touch).
 export function headersFor(userId: string, background: boolean): Record<string, string> {
@@ -21,6 +22,15 @@ async function monzoStatus(userId: string, background: boolean): Promise<MonzoSt
   if (!r.ok) return null;
   const j = await r.json();
   return Array.isArray(j?.connections) ? { connections: j.connections, ready: typeof j.ready === "boolean" ? j.ready : undefined } : null;
+}
+
+// Budgets are optional for the other screens: a failed fetch just means "no budgets info".
+async function budgetSet(userId: string, background: boolean): Promise<BudgetSet | null> {
+  const r = await fetch("/api/budgets", { cache: "no-store", headers: headersFor(userId, background) });
+  if (r.status === 401) { location.replace("/login"); return new Promise(() => {}); }
+  if (!r.ok) return null;
+  const j = await r.json();
+  return Array.isArray(j?.budgets) && Number.isSafeInteger(j.version) ? { version: j.version, budgets: j.budgets, duration: j.duration, start: j.start } : null;
 }
 
 export function useWorkspaceData(userId: string) {
@@ -52,8 +62,8 @@ export function useWorkspaceData(userId: string) {
     const background = nextBackground.current;
     nextBackground.current = false;
     setState((s) => (s === "ready" ? s : "loading"));
-    Promise.all([get("/api/ledger", userId, background), get("/api/planner", userId, background), get("/api/preferences", userId, background), Promise.allSettled([monzoStatus(userId, background)])])
-      .then(([ledger, planner, prefs, [monzo]]) => {
+    Promise.all([get("/api/ledger", userId, background), get("/api/planner", userId, background), get("/api/preferences", userId, background), Promise.allSettled([monzoStatus(userId, background)]), Promise.allSettled([budgetSet(userId, background)])])
+      .then(([ledger, planner, prefs, [monzo], [budgets]]) => {
         if (!alive) return;
         setData({
           transactions: ledger.transactions ?? [],
@@ -63,6 +73,7 @@ export function useWorkspaceData(userId: string) {
           dashboardTagIds: prefs.data?.dashboardTagIds ?? [],
           institutions: Array.isArray(prefs.data?.institutions) ? prefs.data.institutions : [],
           ledgerVersion: Number.isSafeInteger(ledger.version) ? ledger.version : 0,
+          budgets: budgets.status === "fulfilled" ? budgets.value : null,
           monzo: monzo.status === "fulfilled" ? monzo.value : null,
           fetchedAt: Date.now(),
         });
