@@ -28,7 +28,7 @@ export function PillDock({ active, onNavigate, onAsk }: { active: TabKey | null;
           ))}
         </div>
       )}
-      <nav aria-label="Sections" className="fixed inset-x-2 bottom-2 z-50 flex gap-1 rounded-[26px] border border-border bg-glass p-1.5 backdrop-blur-xl pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div role="navigation" aria-label="Sections" className="fixed inset-x-2 bottom-2 z-50 flex gap-1 rounded-[26px] border border-border bg-glass p-1.5 backdrop-blur-xl pb-[max(0.375rem,env(safe-area-inset-bottom))]">
         {TABS.map((tab) => {
           const Icon = ICONS[tab.icon];
           const lit = active === tab.key;
@@ -45,7 +45,7 @@ export function PillDock({ active, onNavigate, onAsk }: { active: TabKey | null;
           className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl bg-ask py-1.5 text-[10px] font-bold text-ask-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">
           <AskIcon className="h-5 w-5" aria-hidden />Ask
         </button>
-      </nav>
+      </div>
     </div>
   );
 }

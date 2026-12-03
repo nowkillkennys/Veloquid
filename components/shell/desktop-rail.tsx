@@ -6,7 +6,7 @@ import { ICONS } from "./icons";
 export function DesktopRail({ active, onNavigate, onMenu }: { active: TabKey | null; onNavigate: (hash: string) => void; onMenu: () => void }) {
   const MenuIcon = ICONS.menu;
   return (
-    <nav aria-label="Sections" className="hidden xl:flex w-60 shrink-0 flex-col gap-1 border-r border-border bg-glass p-4 backdrop-blur-xl">
+    <div role="navigation" aria-label="Sections" className="hidden xl:flex w-60 shrink-0 flex-col gap-1 border-r border-border bg-glass p-4 backdrop-blur-xl">
       <div className="mb-4 flex items-center gap-2 px-2 text-lg font-semibold"><img src="/assets/veloquid.svg" alt="" className="h-7 w-7" />Veloquid</div>
       {TABS.map((tab) => {
         const Icon = ICONS[tab.icon];
@@ -31,6 +31,6 @@ export function DesktopRail({ active, onNavigate, onMenu }: { active: TabKey | n
       <button onClick={onMenu} className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted cursor-pointer">
         <MenuIcon className="h-5 w-5" aria-hidden />Everything else
       </button>
-    </nav>
+    </div>
   );
 }

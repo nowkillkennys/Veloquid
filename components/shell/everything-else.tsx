@@ -43,8 +43,8 @@ export function EverythingElse({ open, onOpenChange, onNavigate, userId }: { ope
           })}
         </div>
         {error && <p role="alert" className="text-sm text-[#ff4d8d]">{error}</p>}
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">Appearance</legend>
+        <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+          <legend className="mb-1 p-0 text-xs uppercase tracking-wide text-muted-foreground">Appearance</legend>
           <div className="flex gap-1 rounded-xl bg-muted p-1">
             {(["system", "dark", "light"] as const).map((p) => (
               <button key={p} aria-pressed={theme === p} onClick={() => { setTheme(p); applyTheme(p); }}
