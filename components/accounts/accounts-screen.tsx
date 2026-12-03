@@ -56,6 +56,7 @@ function AccountRow({ account: a, pot = false, debt = false, onOpen, onEditRates
 
 export function AccountsScreen({ data, state, error, stale = false, userId, reload, onNavigate, onOpenAccount }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenAccount: (id: string) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const view = useMemo(() => (data ? { groups: groupAccounts(data.accounts), totals: accountTotals(data.accounts) } : null), [data]);
   if (state === "error") return (
     <div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">{error}</p>
@@ -72,6 +73,7 @@ export function AccountsScreen({ data, state, error, stale = false, userId, relo
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4 xl:grid xl:grid-cols-2 xl:items-start">
       <div className="flex items-center justify-between xl:col-span-2"><h1 className="text-lg font-semibold">Accounts</h1>{addBtn}</div>
+      {conflict && <p role="status" className="text-xs text-muted-foreground xl:col-span-2">Rates changed elsewhere — reopen to see the latest</p>}
       {stale && <p role="status" className="text-xs text-muted-foreground xl:col-span-2">Couldn&rsquo;t refresh — showing your last update</p>}
       {data.accounts.length === 0 ? (
         <Card className="text-center xl:col-span-2"><p className="mb-3 text-sm">No accounts yet — add your first account</p>{addBtn}</Card>
@@ -106,10 +108,10 @@ export function AccountsScreen({ data, state, error, stale = false, userId, relo
           </Card>
         )}
         {groups.savings.length > 0 && <Card aria-label="Savings"><CardTitle>Savings</CardTitle>{groups.savings.map((a) => <AccountRow key={a.id} account={a} onOpen={open} />)}</Card>}
-        {groups.debts.length > 0 && <Card aria-label="Cards and loans"><CardTitle>Cards &amp; loans</CardTitle>{groups.debts.map((a) => <AccountRow key={a.id} account={a} debt onOpen={open} onEditRates={(x) => setEditing(x.id)} />)}</Card>}
+        {groups.debts.length > 0 && <Card aria-label="Cards and loans"><CardTitle>Cards &amp; loans</CardTitle>{groups.debts.map((a) => <AccountRow key={a.id} account={a} debt onOpen={open} onEditRates={(x) => { setConflict(false); setEditing(x.id); }} />)}</Card>}
         {groups.other.length > 0 && <Card aria-label="Other"><CardTitle>Other</CardTitle>{groups.other.map((a) => <AccountRow key={a.id} account={a} onOpen={open} />)}</Card>}
       </>)}
-      {editingAccount && <RatesSheet account={editingAccount} userId={userId} open onOpenChange={(o) => { if (!o) setEditing(null); }} onSaved={reload} />}
+      {editingAccount && <RatesSheet account={editingAccount} userId={userId} open onOpenChange={(o) => { if (!o) setEditing(null); }} onSaved={reload} onConflict={() => setConflict(true)} />}
     </div>
   );
 }

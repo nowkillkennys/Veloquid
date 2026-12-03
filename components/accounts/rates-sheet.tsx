@@ -38,7 +38,7 @@ const field = "min-h-[44px] w-full rounded-xl border border-border bg-background
 const check = "flex min-h-[44px] items-center gap-2 text-sm cursor-pointer";
 const lbl = "mb-1 block text-xs text-muted-foreground";
 
-function Form({ account, userId, onClose, onSaved }: { account: HomeAccount; userId: string; onClose: () => void; onSaved: () => void }) {
+function Form({ account, userId, onClose, onSaved, onConflict }: { account: HomeAccount; userId: string; onClose: () => void; onSaved: () => void; onConflict?: () => void }) {
   const [rows, setRows] = useState<Row[]>(() => (account.rates ?? []).map(toRow));
   const [source, setSource] = useState(account.ratesSource ?? "");
   const [error, setError] = useState("");
@@ -60,8 +60,8 @@ function Form({ account, userId, onClose, onSaved }: { account: HomeAccount; use
     const res = await postAccountUpdate(userId, buildAccountUpdate(account, rates, src), key);
     setBusy(false);
     if (res.ok) { attemptKey.current = null; onSaved(); onClose(); return; }
-    if (res.status !== 0) attemptKey.current = null; // only a network error is retried with the same key
-    if (res.status === 409) onSaved();
+    if (res.status === 400 || res.status === 401 || res.status === 409) attemptKey.current = null; // keep the key for network errors and 5xx (the write may have committed)
+    if (res.status === 409) { onSaved(); onConflict?.(); onClose(); return; }
     setError(res.message);
   }
 
@@ -104,14 +104,14 @@ function Form({ account, userId, onClose, onSaved }: { account: HomeAccount; use
   );
 }
 
-export function RatesSheet({ account, userId, open, onOpenChange, onSaved }: { account: HomeAccount; userId: string; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
+export function RatesSheet({ account, userId, open, onOpenChange, onSaved, onConflict }: { account: HomeAccount; userId: string; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void; onConflict?: () => void }) {
   const [desktop, setDesktop] = useState(false);
   useEffect(() => { setDesktop(window.matchMedia("(min-width:800px)").matches); }, [open]);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
         <SheetHeader><SheetTitle>Rates &amp; fees — {account.name}</SheetTitle><SheetDescription>From your statement or agreement</SheetDescription></SheetHeader>
-        {open && <Form account={account} userId={userId} onClose={() => onOpenChange(false)} onSaved={onSaved} />}
+        {open && <Form account={account} userId={userId} onClose={() => onOpenChange(false)} onSaved={onSaved} onConflict={onConflict} />}
       </SheetContent>
     </Sheet>
   );
