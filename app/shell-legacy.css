@@ -4,5 +4,6 @@
 @layer legacy-overrides {
   .vq-content #nav, .vq-content .reference-note { display: none !important; }
   .vq-content .app-frame { width: 100%; max-width: none; height: 100%; margin: 0; border-radius: 0; box-shadow: none; }
-  .vq-content main#main { height: calc(100% - 56px); }
+  .vq-content .complete-ui { height: 100%; }
+  .vq-content main#main { margin-left: 0; width: 100%; height: calc(100% - 56px); }
 }
