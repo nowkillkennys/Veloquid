@@ -31,3 +31,8 @@ test('edit balance uses typed pounds',()=>{
 test('buildAccountRemove',()=>{
   assert.deepEqual(buildAccountRemove(card),{action:'account.remove',id:'a1',version:3});
 });
+
+test('dirty-only changes leave undefined keys at stored values',()=>{
+  const u=buildAccountUpdate(card,{name:'X',limit:undefined,payment:undefined,due:undefined});
+  assert.equal(u.account.limit,'1000.00'); assert.equal(u.account.payment,'25.00'); assert.equal(u.account.due,'2026-12-18');
+});

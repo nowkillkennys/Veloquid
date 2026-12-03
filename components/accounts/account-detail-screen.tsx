@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,6 +29,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
   const [removeError, setRemoveError] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const removeKey = useRef<string | null>(null);
   const account = data?.accounts.find((a) => a.id === accountId);
   const parent = account?.parentAccountId ? data?.accounts.find((a) => a.id === account.parentAccountId) : undefined;
   const recent = useMemo(() => (data && account ? accountTransactions(data.transactions, account.id, 20) : []), [data, account]);
@@ -63,10 +64,13 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
   async function remove() {
     if (busy) return;
     setBusy(true); setRemoveError("");
-    const res = await postAccountCommand(userId, buildAccountRemove(a));
+    const key = removeKey.current ?? crypto.randomUUID();
+    removeKey.current = key; // reused on network error/5xx: the first attempt may have committed
+    const res = await postAccountCommand(userId, buildAccountRemove(a), key);
     setBusy(false);
-    if (res.ok) { setRemoving(false); reload(); onNavigate("#accounts"); return; }
-    if (res.status === 409) { setRemoving(false); reload(); setNote(link ? "Couldn't remove — this account is linked to Monzo. Disconnect it in Manage Monzo first, or the account changed elsewhere." : res.message); return; }
+    if (res.ok) { removeKey.current = null; setRemoving(false); reload(); onNavigate("#accounts"); return; }
+    if (res.status === 400 || res.status === 401 || res.status === 409) removeKey.current = null;
+    if (res.status === 409) { setRemoving(false); reload(); setNote(link ? "Couldn't remove — this account is linked to Monzo. Disconnect it in Manage Monzo first, or the account changed elsewhere." : "This account changed elsewhere — reloaded the latest details. Check them and try again."); return; }
     setRemoveError(res.message);
   }
   const viewAll = () => { presetSpendingAccount(a.id); onNavigate("#transactions"); };
@@ -114,7 +118,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
           <p className="text-sm font-medium">{link.phase === "reconnect" ? "Reconnect needed" : link.phase === "connected" ? "Linked · Live" : "Linked"}</p>
           <p className="text-xs text-muted-foreground">{sync?.lastSuccessAt ? `Last synced ${relativeTime(sync.lastSuccessAt, new Date())}` : "Combined import not yet confirmed"}{sync ? ` · Auto-sync ${sync.enabled ? "on" : "off"}` : ""}</p>
           {sync?.error && <p role="alert" className="mt-1 text-xs text-danger">{syncErrors[sync.error] ?? "Sync needs attention"}</p>}
-          <button type="button" onClick={() => onNavigate("#monzodirect")} className={`mt-1 flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>{sync ? "Sync now or manage Monzo" : "Finish Monzo import"}<ChevronRight className="h-4 w-4" aria-hidden /></button>
+          <button type="button" onClick={() => onNavigate("#monzodirect")} className={`mt-1 flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>{sync ? "Manage Monzo" : "Finish Monzo import"}<ChevronRight className="h-4 w-4" aria-hidden /></button>
         </Card>
       ) : (
         <Card aria-label="Bank feed"><p className="text-sm text-muted-foreground">Manual account · No active bank feed</p>
@@ -138,13 +142,13 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
             <li key={t.id}><button type="button" onClick={() => onOpenTransaction(t.id)} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted ${focus}`}>
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{t.name}</span><span className="block text-xs text-muted-foreground">{day(t.date)}</span></span>
               <span className="tabular shrink-0 text-sm font-semibold">{signed(t.amountMinor)}</span></button></li>))}</ul>)}
-        <button type="button" onClick={viewAll} className={`mt-1 inline-flex min-h-[44px] items-center rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>View all in Spending</button>
+        <button type="button" onClick={viewAll} className={`mt-1 inline-flex min-h-[44px] items-center rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>View in Spending</button>
       </Card>
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Account actions">
         <button type="button" onClick={() => { setNote(""); setEditing(true); }} className={btn}>Edit account</button>
         <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={btn}>Statements</button>
-        <button type="button" onClick={() => { setRemoveError(""); setRemoving(true); }} className={`${btn} text-danger`}>Remove account</button>
+        <button type="button" onClick={() => { setRemoveError(""); removeKey.current = null; setRemoving(true); }} className={`${btn} text-danger`}>Remove account</button>
       </div>
 
       <EditAccountSheet account={a} userId={userId} linked={!!link} open={editing} onOpenChange={setEditing} onSaved={reload} onConflict={conflict} />
@@ -153,11 +157,11 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
         <DialogContent>
           <DialogHeader><DialogTitle>Remove {a.name}?</DialogTitle>
             <DialogDescription>Linked predictions and transactions are kept unassigned, and reviewed statements are kept as history. This cannot be undone.</DialogDescription></DialogHeader>
-          {link && <p className="text-xs text-muted-foreground">This account is linked to Monzo; the server may refuse until you disconnect it in Manage Monzo.</p>}
+          <p className="text-xs text-muted-foreground">Removal may be refused for bank-linked accounts until they are disconnected (Manage Monzo).</p>
           {removeError && <p role="alert" className="text-sm text-danger">{removeError}</p>}
           <DialogFooter>
             <button type="button" disabled={busy} onClick={() => setRemoving(false)} className={`min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer disabled:opacity-60 ${focus}`}>Cancel</button>
-            <button type="button" disabled={busy} onClick={remove} className={`min-h-[44px] flex-1 rounded-xl bg-danger text-sm font-semibold text-white cursor-pointer disabled:opacity-60 ${focus}`}>{busy ? "Removing…" : "Remove account"}</button>
+            <button type="button" disabled={busy} onClick={remove} className={`min-h-[44px] flex-1 rounded-xl bg-danger text-sm font-semibold text-danger-foreground cursor-pointer disabled:opacity-60 ${focus}`}>{busy ? "Removing…" : "Remove account"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
