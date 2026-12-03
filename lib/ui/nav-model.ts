@@ -1,0 +1,74 @@
+// Single source of truth for the redesign's navigation (spec §1).
+// Stage 0 drives the legacy renderer, whose screens are location.hash routes.
+export type TabKey = "home" | "accounts" | "spending" | "bills";
+export type IconKey =
+  | "home" | "accounts" | "spending" | "bills" | "ask" | "menu" | "search"
+  | "connections" | "statements" | "tags" | "merchants" | "insights"
+  | "settings" | "help" | "signout";
+export interface NavLink { label: string; hash: string; icon?: IconKey }
+export interface Tab { key: TabKey; label: string; icon: IconKey; hash: string; peek: NavLink[] }
+
+export const TABS: readonly Tab[] = [
+  { key: "home", label: "Home", icon: "home", hash: "#dashboard", peek: [] },
+  { key: "accounts", label: "Accounts", icon: "accounts", hash: "#accounts", peek: [
+    { label: "All accounts", hash: "#accounts" },
+    { label: "Add an account", hash: "#bankstart" },
+    { label: "Monzo", hash: "#monzodirect" },
+  ] },
+  { key: "spending", label: "Spending", icon: "spending", hash: "#transactions", peek: [
+    { label: "All transactions", hash: "#transactions" },
+    { label: "Sort uncategorised", hash: "#quicktag" },
+    { label: "Budgets", hash: "#budgets" },
+    { label: "Spend report", hash: "#reports" },
+  ] },
+  { key: "bills", label: "Bills", icon: "bills", hash: "#planner", peek: [
+    { label: "Upcoming & recurring", hash: "#planner" },
+    { label: "Suggested repeating payments", hash: "#suggestions" },
+    { label: "Predictions", hash: "#predictions" },
+    { label: "Money insights & debt planner", hash: "#insights" },
+  ] },
+];
+
+export const EVERYTHING_ELSE: readonly NavLink[] = [
+  { label: "Search", hash: "#search", icon: "search" },
+  { label: "Bank connections & Monzo", hash: "#bankconnections", icon: "connections" },
+  { label: "Statements", hash: "#statementplaceholder", icon: "statements" },
+  { label: "Tags & rules", hash: "#tags", icon: "tags" },
+  { label: "Merchants", hash: "#merchants", icon: "merchants" },
+  { label: "Insights & AI", hash: "#insights", icon: "insights" },
+  { label: "Settings & security", hash: "#settings", icon: "settings" },
+  { label: "Help & feedback", hash: "#help", icon: "help" },
+  { label: "Sign out", hash: "", icon: "signout" },
+];
+
+const TAB_OF: Record<string, TabKey> = {
+  dashboard: "home", quickview: "home",
+  accounts: "accounts", accountdetail: "accounts", bankstart: "accounts", addaccount: "accounts",
+  bankmanual: "accounts", connectionmethod: "accounts", bankhandoff: "accounts", bankpreview: "accounts",
+  bankreview: "accounts", bankcomplete: "accounts", catalogentry: "accounts", monzodirect: "accounts",
+  statementplaceholder: "accounts",
+  transactions: "spending", quicktag: "spending", budgets: "spending", reports: "spending",
+  merchants: "spending", tags: "spending", tagrules: "spending",
+  planner: "bills", predictions: "bills", predictionoptions: "bills", plannersettings: "bills",
+  suggestions: "bills", insights: "bills",
+};
+
+const REDIRECTS: Record<string, { hash: string; openMenu: boolean }> = {
+  more: { hash: "#dashboard", openMenu: true },
+  onboarding: { hash: "#dashboard", openMenu: false },
+  profilewizard: { hash: "#dashboard", openMenu: false },
+  feedbackpreview: { hash: "#dashboard", openMenu: false },
+  reportwelcome: { hash: "#reports", openMenu: false },
+  connectionstatus: { hash: "#bankconnections", openMenu: false },
+};
+
+export function normaliseHash(hash: string): string {
+  const name = hash.replace(/^#/, "").split(/[/?&]/)[0].toLowerCase();
+  return "#" + (name || "dashboard");
+}
+export function tabForHash(hash: string): TabKey | null {
+  return TAB_OF[normaliseHash(hash).slice(1)] ?? null;
+}
+export function redirectFor(hash: string): { hash: string; openMenu: boolean } | null {
+  return REDIRECTS[normaliseHash(hash).slice(1)] ?? null;
+}
