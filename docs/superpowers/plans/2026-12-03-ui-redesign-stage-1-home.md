@@ -531,6 +531,10 @@ export function HomeScreen({ userId, onNavigate }: { userId: string; onNavigate:
 }
 ```
 
+- [ ] **Step 4b: Respect "Hide balances" and show freshness (amendment, user-reviewed 2026-12-03).**
+  - The legacy header's £ button (`#privacy`) toggles a saved preference `hidden` ("Hide balances"). Read it in `useHomeData` (`hidden: Boolean(prefs.data?.hidden ?? prefs.hidden)` — confirm the path in Step 1) and add `hidden: boolean` to `HomeData`.
+  - In `HomeScreen`, keep `const [masked, setMasked] = useState<boolean | null>(null)`; effective `hide = masked ?? data.hidden`. Wrap every amount with `const show = (m: bigint | string) => (hide ? "£••••" : formatMinor(m))` (hero, spending total/diff/categories, bills). Add a small icon button in the greeting row (lucide `Eye`/`EyeOff`, `aria-pressed={hide}`, label "Hide balances"/"Show balances") that sets `setMasked(!hide)` and, so the choice is saved by the existing legacy code path, calls `document.getElementById("privacy")?.click()` (the legacy button stays in the hidden legacy DOM and persists the preference). Don't add a new API call.
+  - Freshness: under the hero's "From … included current accounts" line, if any included current account has `balanceObservedAt` (add `balanceObservedAt?: string` to `HomeAccount`), show "Balances updated <relative time>" using the most recent value (e.g. "5 min ago", "2 h ago", "3 Dec"). Add a pure helper `relativeTime(iso: string, now: Date): string` in `lib/home/money.ts` with a unit test in `tests/home-money.test.mjs` (`<1 min` → "just now", 5 min → "5 min ago", 2 h → "2 h ago", >24 h → "3 Dec").
 - [ ] **Step 5: Typecheck** — `npx -y pnpm@10.28.2 typecheck` → success.
 - [ ] **Step 6: Commit** — `feat(home): Home screen with balance after bills, spending, bills and tidy-up`
 
