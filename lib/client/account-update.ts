@@ -44,10 +44,23 @@ export function buildAccountRemove(a: Pick<HomeAccount, "id" | "version">) {
   return { action: "account.remove" as const, id: a.id, version: a.version };
 }
 
-export async function postAccountCommand(userId: string, body: ReturnType<typeof buildAccountUpdate> | ReturnType<typeof buildAccountRemove>, idempotencyKey: string = crypto.randomUUID()): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+export interface NewAccountDetails { name: string; provider: string; displayType: string; kind: string; balance: string }
+
+/** Matches the legacy accounts.create payload (ui/session-bridge.js details()): the balance is as typed;
+ * for debt types that is the amount owed, which the server stores as a debt. */
+export function buildAccountsCreate(d: NewAccountDetails) {
+  return { action: "accounts.create" as const, accounts: [{ name: d.name, provider: d.provider || "Manual", displayType: d.displayType, kind: d.kind, balance: d.balance, included: true, limit: null, payment: null, due: "" }] };
+}
+
+type AccountCommandBody = ReturnType<typeof buildAccountUpdate> | ReturnType<typeof buildAccountRemove> | ReturnType<typeof buildAccountsCreate>;
+export async function postAccountCommand(userId: string, body: AccountCommandBody, idempotencyKey: string = crypto.randomUUID()): Promise<{ ok: true; ids: string[] } | { ok: false; status: number; message: string }> {
   try {
     const r = await fetch("/api/account-commands", { method: "POST", headers: { "Content-Type": "application/json", "X-Veloquid-Owner": userId, "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
-    if (r.ok) return { ok: true };
+    if (r.ok) {
+      let ids: string[] = [];
+      try { const j = await r.json(); if (Array.isArray(j?.ids)) ids = j.ids.filter((x: unknown): x is string => typeof x === "string"); } catch {}
+      return { ok: true, ids };
+    }
     if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
     if (r.status === 409) return { ok: false, status: 409, message: "This changed elsewhere or conflicted with another request — reloaded the latest details" };
     let message = "Couldn't save changes";

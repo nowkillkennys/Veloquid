@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTs} from './helpers/load-ts.mjs';
-const {poundsFromMinor,buildAccountUpdate,buildAccountRemove,percentToBps}=loadTs('lib/client/account-update.ts');
+const {buildAccountsCreate,poundsFromMinor,buildAccountUpdate,buildAccountRemove,percentToBps}=loadTs('lib/client/account-update.ts');
 const card={id:'a1',version:3,name:'Capital One',provider:'Capital One',kind:'credit_card',balanceMinor:'25000',signedMinor:'-25000',included:true,limitMinor:'100000',paymentMinor:'2500',due:'2026-12-18',displayType:'Credit card'};
 const rates=[{kind:'purchase',annualRateBps:3034}];
 test('poundsFromMinor',()=>{
@@ -35,4 +35,10 @@ test('buildAccountRemove',()=>{
 test('dirty-only changes leave undefined keys at stored values',()=>{
   const u=buildAccountUpdate(card,{name:'X',limit:undefined,payment:undefined,due:undefined});
   assert.equal(u.account.limit,'1000.00'); assert.equal(u.account.payment,'25.00'); assert.equal(u.account.due,'2026-12-18');
+});
+
+test('accounts.create for a credit card owing 250 matches the legacy payload (server stores 250 owed)',()=>{
+  const u=buildAccountsCreate({name:'Aqua credit card',provider:'Aqua (NewDay)',displayType:'Credit card',kind:'credit_card',balance:'250'});
+  assert.deepEqual(u,{action:'accounts.create',accounts:[{name:'Aqua credit card',provider:'Aqua (NewDay)',displayType:'Credit card',kind:'credit_card',balance:'250',included:true,limit:null,payment:null,due:''}]});
+  assert.equal(buildAccountsCreate({name:'x',provider:'',displayType:'Other account',kind:'cash',balance:'1'}).accounts[0].provider,'Manual');
 });

@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { tabForHash, redirectFor, normaliseHash } from "@/lib/ui/nav-model";
 import { AccountsScreen } from "@/components/accounts/accounts-screen";
+import { AddAccountScreen } from "@/components/accounts/add-account-screen";
 import { AccountDetailScreen } from "@/components/accounts/account-detail-screen";
 import { TransactionDetailScreen } from "@/components/spending/transaction-detail-screen";
 import { SpendingScreen } from "@/components/spending/spending-screen";
@@ -60,8 +61,26 @@ export function AppShell({ userId, children }: { userId: string; children: React
     try { sessionStorage.removeItem("veloquid:classic-transactions"); } catch { /* UI flag only */ }
     setClassic(false);
     dispatchEvent(new HashChangeEvent("hashchange"));
+    dispatchEvent(new Event("veloquid:data-changed")); // Classic view may have changed saved data
   };
   const onHome = hash !== null && normaliseHash(hash) === "#dashboard";
+  const onAddAccount = hash !== null && normaliseHash(hash) === "#bankstart";
+  const reactRoute = onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount;
+  // Legacy screens save through their own bridge, so refresh in the background when returning to a React screen.
+  const wasReact = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (hash === null) return;
+    if (wasReact.current === false && reactRoute) dispatchEvent(new Event("veloquid:data-changed"));
+    wasReact.current = reactRoute;
+  }, [hash, reactRoute]);
+  // After creating an account, open its details once the refreshed data contains it.
+  const [openNew, setOpenNew] = useState<string | null>(null);
+  useEffect(() => {
+    if (!openNew) return;
+    if (data?.accounts.some((a) => a.id === openNew)) { setOpenNew(null); openDetail("accountdetail", "account", openNew); return; }
+    const t = setTimeout(() => { setOpenNew(null); navigate("#accounts"); }, 10_000);
+    return () => clearTimeout(t);
+  }, [openNew, data]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="vq-shell flex h-dvh overflow-hidden bg-background font-sans text-foreground">
       <DesktopRail highlights={highlights} active={active} onNavigate={navigate} onMenu={() => setMenu(true)} />
@@ -74,11 +93,12 @@ export function AppShell({ userId, children }: { userId: string; children: React
         </div>
         {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onAccounts && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenAccount={(id) => openDetail("accountdetail", "account", id)} /></div>}
+        {onAddAccount && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AddAccountScreen userId={userId} data={data} state={state} error={error} reload={reload} onNavigate={navigate} onCreated={(id) => { if (id) { setOpenNew(id); reload(); } else { reload(); navigate("#accounts"); } }} /></div>}
         {onAccountDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountDetailScreen userId={userId} accountId={new URLSearchParams(location.search).get("account")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
         {onSpending && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SpendingScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
         {onTransactionDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><TransactionDetailScreen userId={userId} transactionId={new URLSearchParams(location.search).get("transaction")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {showClassicBanner && <div className="flex items-center justify-between gap-2 px-4 py-1 text-xs text-muted-foreground"><span>Classic view</span><button type="button" onClick={backToSpending} className="inline-flex min-h-[44px] items-center rounded-xl px-2 font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Back to new Spending</button></div>}
-        <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", (onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail) && "hidden")}>{children}</div>
+        <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", reactRoute && "hidden")}>{children}</div>
         <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
       <AskPanel open={ask} onOpenChange={setAsk} desktopOpen={deskAsk} />
