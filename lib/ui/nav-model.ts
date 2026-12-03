@@ -24,13 +24,12 @@ export const TABS: readonly Tab[] = [
   { key: "bills", label: "Bills", icon: "bills", hash: "#planner", peek: [
     { label: "Upcoming & recurring", hash: "#planner" },
     { label: "Suggested repeating payments", hash: "#suggestions" },
-    { label: "Predictions", hash: "#predictions" },
     { label: "Money insights & debt planner", hash: "#insights" },
   ] },
 ];
 
 export const EVERYTHING_ELSE: readonly NavLink[] = [
-  { label: "Search", hash: "#search", icon: "search" },
+  { label: "Search transactions", hash: "#transactions", icon: "search" },
   { label: "Bank connections & Monzo", hash: "#bankconnections", icon: "connections" },
   { label: "Statements", hash: "#statementplaceholder", icon: "statements" },
   { label: "Tags & rules", hash: "#tags", icon: "tags" },
