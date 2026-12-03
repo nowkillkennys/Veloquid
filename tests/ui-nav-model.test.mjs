@@ -16,7 +16,7 @@ test('normaliseHash strips detail suffixes and defaults to dashboard',()=>{
   assert.equal(normaliseHash('#planner?x=1'),'#planner');
 });
 test('every legacy screen maps to exactly one tab',()=>{
-  const expect={dashboard:'home',quickview:'home',accounts:'accounts',accountdetail:'accounts',bankstart:'accounts',addaccount:'accounts',bankmanual:'accounts',connectionmethod:'accounts',bankhandoff:'accounts',monzodirect:'accounts',statementplaceholder:'accounts',transactions:'spending',quicktag:'spending',budgets:'spending',reports:'spending',merchants:'spending',tags:'spending',tagrules:'spending',planner:'bills',predictions:'bills',predictionoptions:'bills',plannersettings:'bills',suggestions:'bills',insights:'bills'};
+  const expect={dashboard:'home',quickview:'home',accounts:'accounts',accountdetail:'accounts',bankstart:'accounts',addaccount:'accounts',bankmanual:'accounts',connectionmethod:'accounts',bankhandoff:'accounts',monzodirect:'accounts',statementplaceholder:'accounts',transactions:'spending',transactiondetail:'spending',quicktag:'spending',budgets:'spending',reports:'spending',merchants:'spending',tags:'spending',tagrules:'spending',planner:'bills',predictions:'bills',predictionoptions:'bills',plannersettings:'bills',suggestions:'bills',insights:'bills'};
   for(const [h,tab] of Object.entries(expect))assert.equal(tabForHash('#'+h),tab,h);
   assert.equal(tabForHash('#profile'),null);
 });

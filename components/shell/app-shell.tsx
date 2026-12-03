@@ -44,6 +44,11 @@ export function AppShell({ userId, children }: { userId: string; children: React
     addEventListener("hashchange", read);
     return () => removeEventListener("hashchange", read);
   }, []);
+  useEffect(() => {
+    if (hash === null || normaliseHash(hash) === "#transactions") return;
+    try { sessionStorage.removeItem("veloquid:classic-transactions"); } catch { /* UI flag only */ }
+    setClassic(false);
+  }, [hash]);
   const onTransactions = hash !== null && normaliseHash(hash) === "#transactions";
   const onSpending = onTransactions && !classic;
   const showClassicBanner = onTransactions && classic;

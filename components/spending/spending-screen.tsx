@@ -7,6 +7,8 @@ import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spendin
 import { monthLabel, monthRows, shiftMonth, type ListFilter } from "@/lib/spending/list";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 
+// UI state only (no financial data), kept in memory so Back from a detail restores it.
+const lastState: { month?: string; search: string; category: string; accountId: string; direction: "all" | "out" | "in" } = { search: "", category: "", accountId: "", direction: "all" };
 export const CLASSIC_KEY = "veloquid:classic-transactions";
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const linkCls = `inline-flex min-h-[44px] items-center rounded-xl border border-border px-3 text-sm font-medium cursor-pointer hover:bg-muted ${focus}`;
@@ -16,11 +18,16 @@ const signed = (m: string) => (BigInt(m) > 0n ? `+${formatMinor(m)}` : formatMin
 
 export function SpendingScreen({ data, state, error, stale = false, reload, onNavigate, onOpenTransaction }: { data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
   const current = today().slice(0, 7);
-  const [month, setMonth] = useState(current);
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [accountId, setAccountId] = useState("");
-  const [direction, setDirection] = useState<"all" | "out" | "in">("all");
+  const [month, setMonthRaw] = useState(lastState.month ?? current);
+  const [search, setSearchRaw] = useState(lastState.search);
+  const [category, setCategoryRaw] = useState(lastState.category);
+  const [accountId, setAccountIdRaw] = useState(lastState.accountId);
+  const [direction, setDirectionRaw] = useState<"all" | "out" | "in">(lastState.direction);
+  const setMonth = (v: string) => { lastState.month = v; setMonthRaw(v); };
+  const setSearch = (v: string) => { lastState.search = v; setSearchRaw(v); };
+  const setCategory = (v: string) => { lastState.category = v; setCategoryRaw(v); };
+  const setAccountId = (v: string) => { lastState.accountId = v; setAccountIdRaw(v); };
+  const setDirection = (v: "all" | "out" | "in") => { lastState.direction = v; setDirectionRaw(v); };
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -55,11 +62,11 @@ export function SpendingScreen({ data, state, error, stale = false, reload, onNa
     <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
       <h1 className="text-lg font-semibold">Spending</h1>
       <nav aria-label="Spending tools" className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => onNavigate("#quicktag")} className={linkCls}>Sort uncategorised{view.toSort > 0 && <span className="tabular ml-2 rounded-full bg-primary px-2 text-xs text-primary-foreground" aria-label={`${view.toSort} to sort`}>{view.toSort}</span>}</button>
+        <button type="button" onClick={() => onNavigate("#quicktag")} className={linkCls}>Sort uncategorised{view.toSort > 0 && <span className="tabular ml-2 rounded-full bg-primary px-2 text-xs text-primary-foreground"><span aria-hidden>{view.toSort}</span><span className="sr-only">{view.toSort} to sort</span></span>}</button>
         <button type="button" onClick={() => onNavigate("#budgets")} className={linkCls}>Budgets</button>
         <button type="button" onClick={() => onNavigate("#reports")} className={linkCls}>Spend report</button>
         <button type="button" onClick={() => onNavigate("#dashboardoptions")} className={linkCls}>Choose categories</button>
-        <button type="button" onClick={goClassic} className={linkCls}>Classic list &amp; add</button>
+        <button type="button" onClick={goClassic} className={linkCls}>Add, import or transfer (classic)</button>
       </nav>
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
 
@@ -69,7 +76,7 @@ export function SpendingScreen({ data, state, error, stale = false, reload, onNa
         <button type="button" aria-label="Next month" disabled={month >= current} onClick={() => changeMonth(1)} className={`inline-flex h-11 w-11 items-center justify-center rounded-xl cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 ${focus}`}><ChevronRight className="h-5 w-5" aria-hidden /></button>
       </div>
 
-      <Card aria-label="Spent this month">
+      <Card>
         <CardTitle>Spent in {monthLabel(month)}</CardTitle>
         <p className="tabular text-2xl font-semibold">{formatMinor(spend.totalMinor)}</p>
         <p className="text-xs text-muted-foreground">{diff === 0n ? `Same as all of ${monthLabel(shiftMonth(month, -1))}` : `${formatMinor(diff < 0n ? -diff : diff)} ${diff < 0n ? "less" : "more"} than all of ${monthLabel(shiftMonth(month, -1))}`}</p>
@@ -88,7 +95,8 @@ export function SpendingScreen({ data, state, error, stale = false, reload, onNa
         )}
       </Card>
 
-      <Card aria-label="Filters">
+      <Card>
+        <h2 className="sr-only">Filters</h2>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs text-muted-foreground sm:col-span-2">Search<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or category" className={`mt-1 ${fieldCls}`} /></label>
           <label className="text-xs text-muted-foreground">Category
@@ -107,10 +115,10 @@ export function SpendingScreen({ data, state, error, stale = false, reload, onNa
       </Card>
 
       {groups.length === 0 ? (
-        <Card className="text-center"><p className="text-sm">{view.monthHasRows ? "Nothing matches these filters" : `No transactions in ${monthLabel(month)}`}</p>
+        <Card className="text-center"><p className="text-sm">{view.monthHasRows ? "Nothing matches these filters" : `No transactions in ${monthLabel(month)} — add one via Add, import or transfer`}</p>
           {filtered && <button type="button" onClick={clear} className={`mt-2 min-h-[44px] rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Clear filters</button>}</Card>
       ) : groups.map((g) => (
-        <Card key={g.date} aria-label={g.label}>
+        <Card key={g.date}>
           <div className="flex items-baseline justify-between"><CardTitle>{g.label}</CardTitle><span className="tabular text-xs text-muted-foreground">{signed(g.netMinor.toString())}</span></div>
           <ul className="m-0 list-none p-0">
             {g.rows.map((r) => (
