@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { RATE_KINDS, RATE_LABELS, checkRates, checkRatesSource, RateInputError, type AccountRate, type RateKind } from "@/lib/domain/account-rates";
-import { buildAccountUpdate, percentToBps, postAccountUpdate } from "@/lib/client/account-update";
+import { buildAccountUpdate, percentToBps, postAccountCommand } from "@/lib/client/account-update";
 import type { HomeAccount } from "@/lib/home/types";
 
 interface Row { kind: RateKind; apr: string; noApr: boolean; promo: boolean; promoApr: string; promoEnd: string; fee: boolean; feePct: string; feeMin: string; label: string }
@@ -57,7 +57,7 @@ function Form({ account, userId, onClose, onSaved, onConflict }: { account: Home
     setError(""); setBusy(true);
     const key = attemptKey.current ?? crypto.randomUUID();
     attemptKey.current = key;
-    const res = await postAccountUpdate(userId, buildAccountUpdate(account, rates, src), key);
+    const res = await postAccountCommand(userId, buildAccountUpdate(account, { rates, ...(src ? { ratesSource: src } : {}) }), key);
     setBusy(false);
     if (res.ok) { attemptKey.current = null; onSaved(); onClose(); return; }
     if (res.status === 400 || res.status === 401 || res.status === 409) attemptKey.current = null; // keep the key for network errors and 5xx (the write may have committed)

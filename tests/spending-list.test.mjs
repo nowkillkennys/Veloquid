@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTs} from './helpers/load-ts.mjs';
-const {shiftMonth,monthLabel,monthRows}=loadTs('lib/spending/list.ts');
+const {shiftMonth,monthLabel,monthRows,accountTransactions}=loadTs('lib/spending/list.ts');
 const {tagMap}=loadTs('lib/home/spending.ts');
 
 const tags=tagMap([{id:'t-shop',name:'Shopping'},{id:'t-gamble',name:'Gambling'}]);
@@ -122,4 +122,11 @@ test('does not mutate input',()=>{
   const copy=JSON.stringify(base);
   monthRows({transactions:base,tags,accounts,month:'2026-12'});
   assert.equal(JSON.stringify(base),copy);
+});
+
+test('accountTransactions newest first, filtered and limited',()=>{
+  assert.deepEqual(accountTransactions(base,'acc-1').map((t)=>t.id),['d','f','e','b','a','g']);
+  assert.deepEqual(accountTransactions(base,'acc-1',2).map((t)=>t.id),['d','f']);
+  assert.deepEqual(accountTransactions(base,'acc-2').map((t)=>t.id),['c']);
+  assert.deepEqual(accountTransactions(base,'none'),[]);
 });

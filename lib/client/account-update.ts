@@ -18,25 +18,39 @@ export function percentToBps(text: string): number {
   return Number(m[1]) * 100 + Number((frac + "00").slice(0, 2));
 }
 
-export function buildAccountUpdate(a: HomeAccount, rates: AccountRate[], ratesSource?: string) {
+export interface AccountChanges {
+  name?: string; provider?: string; kind?: string; balance?: string | null; included?: boolean;
+  limit?: string | null; payment?: string | null; due?: string | null; displayType?: string | null;
+  rates?: AccountRate[]; ratesSource?: string;
+}
+
+/** Starts from the account's stored values and applies `changes`. `rates`/`ratesSource` are sent only when present in `changes`. */
+export function buildAccountUpdate(a: HomeAccount, changes: AccountChanges = {}) {
   const account: Record<string, unknown> = { name: a.name, provider: a.provider, kind: a.kind, balance: poundsFromMinor(a.balanceMinor), included: a.included !== false };
   const limit = poundsFromMinor(a.limitMinor), payment = poundsFromMinor(a.paymentMinor);
   if (limit != null) account.limit = limit;
   if (payment != null) account.payment = payment;
   if (a.due) account.due = a.due;
   if (a.displayType) account.displayType = a.displayType;
-  account.rates = rates;
-  if (ratesSource) account.ratesSource = ratesSource;
+  for (const [k, v] of Object.entries(changes)) {
+    if (v === undefined) continue;
+    if (v === null) delete account[k];
+    else account[k] = v;
+  }
   return { action: "account.update" as const, id: a.id, version: a.version, account };
 }
 
-export async function postAccountUpdate(userId: string, body: ReturnType<typeof buildAccountUpdate>, idempotencyKey: string = crypto.randomUUID()): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+export function buildAccountRemove(a: Pick<HomeAccount, "id" | "version">) {
+  return { action: "account.remove" as const, id: a.id, version: a.version };
+}
+
+export async function postAccountCommand(userId: string, body: ReturnType<typeof buildAccountUpdate> | ReturnType<typeof buildAccountRemove>, idempotencyKey: string = crypto.randomUUID()): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
   try {
     const r = await fetch("/api/account-commands", { method: "POST", headers: { "Content-Type": "application/json", "X-Veloquid-Owner": userId, "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
     if (r.ok) return { ok: true };
     if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
     if (r.status === 409) return { ok: false, status: 409, message: "This changed elsewhere or conflicted with another request — reloaded the latest details" };
-    let message = "Couldn't save rates";
+    let message = "Couldn't save changes";
     if (r.status === 400) { try { const j = await r.json(); if (typeof j.error === "string") message = j.error; } catch {} }
     return { ok: false, status: r.status, message };
   } catch {

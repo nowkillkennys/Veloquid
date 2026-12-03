@@ -73,3 +73,9 @@ export function monthRows(input: {
       return { date, label: dayLabel(date), rows, netMinor: sumMinor(rows.map((r) => r.amountMinor)) };
     });
 }
+
+/** An account's transactions, newest first by date (later-stored entries first within a day). */
+export function accountTransactions(transactions: LedgerTx[], accountId: string, limit?: number): LedgerTx[] {
+  const rows = transactions.filter((t) => t.account === accountId).reverse().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  return limit === undefined ? rows : rows.slice(0, Math.max(0, limit));
+}
