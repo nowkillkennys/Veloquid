@@ -2,15 +2,15 @@ import { requireUser } from "@/lib/server/auth";
 import { readPlanner, plannerCommand } from "@/lib/server/planner";
 import { readWrite, json, failure, HttpError } from "@/lib/server/http";
 export const runtime = "nodejs";
-async function owner(request: Request) {
-  const user = await requireUser();
+async function owner(request: Request, touch = true) {
+  const user = await requireUser(touch);
   if (request.headers.get("x-veloquid-owner") !== user.id)
     throw new HttpError(409, "Sign-in changed. Reload your workspace.");
   return user.id;
 }
 export async function GET(request: Request) {
   try {
-    return json(await readPlanner(await owner(request)));
+    return json(await readPlanner(await owner(request, request.headers.get("x-veloquid-background") !== "true")));
   } catch (e) {
     return failure(e);
   }

@@ -18,7 +18,7 @@ function Link({ label, onClick }: { label: string; onClick: () => void }) {
   return <button onClick={onClick} className="mt-2 flex w-full items-center justify-between rounded-xl py-1 text-sm font-semibold text-primary cursor-pointer">{label}<ChevronRight className="h-4 w-4" aria-hidden /></button>;
 }
 
-export function HomeScreen({ data, state, error, reload, onNavigate }: { data?: HomeData; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
+export function HomeScreen({ data, state, error, stale = false, reload, onNavigate }: { data?: HomeData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
   const view = useMemo(() => {
     if (!data) return null;
     const t = today(), tags = tagMap(data.customTags);
@@ -52,6 +52,7 @@ export function HomeScreen({ data, state, error, reload, onNavigate }: { data?: 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4 xl:grid xl:grid-cols-2 xl:items-start">
       <p className="text-lg font-semibold xl:col-span-2">{greeting()}</p>
+      {stale && <p role="status" className="text-xs text-muted-foreground xl:col-span-2">Couldn&rsquo;t refresh — showing your last update</p>}
       <section aria-label="Balance after bills" className="rounded-3xl bg-hero p-5 text-hero-foreground xl:col-span-2">
         <p className="text-xs font-semibold uppercase tracking-wide">Balance after bills</p>
         <p className="tabular my-1 text-4xl font-bold">{formatMinor(balance.afterMinor)}</p>

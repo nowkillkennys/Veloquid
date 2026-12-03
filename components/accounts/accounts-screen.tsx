@@ -19,7 +19,7 @@ function AccountRow({ account: a, pot = false, debt = false, onOpen }: { account
   const debtBits = debt ? [a.limitMinor != null ? `limit ${formatMinor(a.limitMinor)}` : null, a.paymentMinor != null ? `min ${formatMinor(a.paymentMinor)}` : null, a.due ? `due ${shortDate(a.due)}` : null].filter(Boolean) : [];
   const credit = debt && BigInt(a.signedMinor) > 0n;
   return (
-    <button type="button" onClick={() => onOpen(a.id)} aria-label={`${a.name}, ${formatMinor(a.signedMinor)}. Open details`}
+    <button type="button" onClick={() => onOpen(a.id)}
       className={"flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator " + (pot ? "pl-6" : "")}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={logo} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain" />
@@ -37,7 +37,7 @@ function AccountRow({ account: a, pot = false, debt = false, onOpen }: { account
   );
 }
 
-export function AccountsScreen({ data, state, error, reload, onNavigate, onOpenAccount }: { data?: WorkspaceData; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenAccount: (id: string) => void }) {
+export function AccountsScreen({ data, state, error, stale = false, reload, onNavigate, onOpenAccount }: { data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenAccount: (id: string) => void }) {
   const view = useMemo(() => (data ? { groups: groupAccounts(data.accounts), totals: accountTotals(data.accounts) } : null), [data]);
   if (state === "error") return (
     <div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">{error}</p>
@@ -47,12 +47,13 @@ export function AccountsScreen({ data, state, error, reload, onNavigate, onOpenA
 
   const { groups, totals } = view;
   const addBtn = <button type="button" onClick={() => onNavigate("#bankstart")} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator"><Plus className="h-4 w-4" aria-hidden />Add account</button>;
-  const monzo = data.monzo?.connections.find((c) => c.phase === "connected");
-  const sync = monzo?.sync;
+  const monzo = data.monzo?.connections.find((c) => !["disconnected", "cancelled", "revocation_uncertain"].includes(c.phase));
+  const sync = monzo?.phase === "connected" ? monzo.sync : undefined;
   const open = onOpenAccount;
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4 xl:grid xl:grid-cols-2 xl:items-start">
       <div className="flex items-center justify-between xl:col-span-2"><h1 className="text-lg font-semibold">Accounts</h1>{addBtn}</div>
+      {stale && <p role="status" className="text-xs text-muted-foreground xl:col-span-2">Couldn&rsquo;t refresh — showing your last update</p>}
       {data.accounts.length === 0 ? (
         <Card className="text-center xl:col-span-2"><p className="mb-3 text-sm">No accounts yet — add your first account</p>{addBtn}</Card>
       ) : (<>
@@ -66,7 +67,7 @@ export function AccountsScreen({ data, state, error, reload, onNavigate, onOpenA
         </Card>
         {monzo && (
           <Card aria-label="Monzo" className="xl:col-span-2">
-            <div className="flex items-center justify-between"><p className="text-sm font-semibold">Monzo · Live</p>
+            <div className="flex items-center justify-between"><p className="text-sm font-semibold">{monzo.phase === "reconnect" ? "Monzo · Reconnect needed" : "Monzo · Live"}</p>
               {sync && <p className="text-xs text-muted-foreground">Auto-sync {sync.enabled ? "on" : "off"}</p>}</div>
             {sync?.lastSuccessAt && <p className="text-xs text-muted-foreground">Last synced {relativeTime(sync.lastSuccessAt, new Date())}</p>}
             {sync?.error && <p role="alert" className="mt-1 text-xs text-danger">{syncErrors[sync.error] ?? "Sync needs attention"}</p>}
@@ -80,7 +81,7 @@ export function AccountsScreen({ data, state, error, reload, onNavigate, onOpenA
               <div key={g.account.id}>
                 <AccountRow account={g.account} onOpen={open} />
                 {g.pots.map((p) => <AccountRow key={p.id} account={p} pot onOpen={open} />)}
-                {g.pots.length > 0 && <p className="pl-6 text-xs text-muted-foreground">With {g.pots.length} pot{g.pots.length === 1 ? "" : "s"}: <span className="tabular">{formatMinor(g.potsMinor)}</span> in total</p>}
+                {g.pots.length > 0 && <p className="pl-6 text-xs text-muted-foreground">With {g.pots.length} pot{g.pots.length === 1 ? "" : "s"}: <span className="tabular">{formatMinor(BigInt(g.account.signedMinor) + g.potsMinor)}</span> in total</p>}
               </div>
             ))}
           </Card>

@@ -15,7 +15,7 @@ import { AskPanel } from "./ask-panel";
 
 export function AppShell({ userId, children }: { userId: string; children: React.ReactNode }) {
   const { hash, navigate } = useHashRoute();
-  const { data, state, error, reload } = useWorkspaceData(userId);
+  const { data, state, error, reload, stale } = useWorkspaceData(userId);
   const highlights = useMemo(() => (data ? peekHighlights(data, new Date(data.fetchedAt).toLocaleDateString("en-CA")) : undefined), [data]);
   const [menu, setMenu] = useState(false);
   const [ask, setAsk] = useState(false);
@@ -47,8 +47,8 @@ export function AppShell({ userId, children }: { userId: string; children: React
             {deskAsk ? <PanelRightClose className="h-5 w-5" /> : <PanelRightOpen className="h-5 w-5" />}
           </button>
         </div>
-        {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen data={data} state={state} error={error} reload={reload} onNavigate={navigate} /></div>}
-        {onAccounts && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountsScreen data={data} state={state} error={error} reload={reload} onNavigate={navigate} onOpenAccount={openAccount} /></div>}
+        {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
+        {onAccounts && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountsScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenAccount={openAccount} /></div>}
         <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", (onHome || onAccounts) && "hidden")}>{children}</div>
         <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
