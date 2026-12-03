@@ -372,7 +372,8 @@
   window.veloquidPreferencesMount = async () => {
     await refresh();
     await window.veloquidRecover("preferences", refresh);
-    if (window.veloquidInitialRouteMissing && saved.launchQuickView)
+    // Redesign: the app always opens on Home; Quick View is in ☰
+    if (false && window.veloquidInitialRouteMissing && saved.launchQuickView)
       history.replaceState(
         null,
         "",

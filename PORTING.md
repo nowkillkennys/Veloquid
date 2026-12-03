@@ -44,6 +44,7 @@ Provider decision remains open: the old code contained Enable Banking, but its c
 - Balance After Bills excludes all pots (only included, top-level current accounts).
 - Home always shows the current calendar month, not the saved viewMonth.
 - Overdue unpaid outgoings (date before today) are included in Next bills and Balance After Bills.
+- The app always opens on Home; the Quick View launch preference no longer applies (still saved, checkbox hidden).
 
 ## Prepared bank connections (2026-12-01)
 

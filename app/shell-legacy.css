@@ -2,6 +2,7 @@
    reference view switch are replaced by the new shell; the handset frame
    fills the available space. Values are starting points: verify in Task 6. */
 @layer legacy-overrides {
+  .vq-content .quickview label.launch { display: none !important; }
   /* Legacy screens and the login page are light-only: their fields set a white
      background without a text colour, so a dark scheme would give white-on-white. */
   .vq-content, .sign-in-page { color-scheme: light; }
