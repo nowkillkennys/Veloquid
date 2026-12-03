@@ -10,13 +10,14 @@ import { institutionLogo } from "@/lib/ui/institution-logos";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 
 const labelFor = (kind: string) => (kindLabels as Record<string, string>)[kind] ?? kind;
+const syncErrors: Record<string, string> = { permission: "Monzo needs you to re-approve access", review_required: "Some Monzo changes need your review", rate_limit: "Monzo asked us to slow down; sync will retry", provider_unavailable: "Monzo is unavailable right now; sync will retry" };
 const shortDate = (d: string) => { const x = new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + "T12:00:00Z" : d); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }); };
 
 function AccountRow({ account: a, pot = false, debt = false, onOpen }: { account: HomeAccount; pot?: boolean; debt?: boolean; onOpen: (id: string) => void }) {
   const logo = institutionLogo(a.provider) ?? institutionLogo(a.name) ?? "/assets/account-balance.svg";
   const type = a.displayType ?? labelFor(a.kind);
-  const debtBits = debt ? [a.limitMinor ? `limit ${formatMinor(a.limitMinor)}` : null, a.paymentMinor ? `min ${formatMinor(a.paymentMinor)}` : null, a.due ? `due ${shortDate(a.due)}` : null].filter(Boolean) : [];
-  const owed = debt ? -BigInt(a.signedMinor) : null;
+  const debtBits = debt ? [a.limitMinor != null ? `limit ${formatMinor(a.limitMinor)}` : null, a.paymentMinor != null ? `min ${formatMinor(a.paymentMinor)}` : null, a.due ? `due ${shortDate(a.due)}` : null].filter(Boolean) : [];
+  const credit = debt && BigInt(a.signedMinor) > 0n;
   return (
     <button type="button" onClick={() => onOpen(a.id)} aria-label={`${a.name}, ${formatMinor(a.signedMinor)}. Open details`}
       className={"flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator " + (pot ? "pl-6" : "")}>
@@ -25,11 +26,12 @@ function AccountRow({ account: a, pot = false, debt = false, onOpen }: { account
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-sm font-medium"><span className="truncate">{a.name}</span>
           {pot && <span className="shrink-0 rounded-md bg-muted px-1.5 text-[11px] text-muted-foreground">Pot</span>}
+          {credit && <span className="shrink-0 rounded-md bg-muted px-1.5 text-[11px] text-muted-foreground">In credit</span>}
           {a.included === false && <span className="shrink-0 rounded-md bg-muted px-1.5 text-[11px] text-muted-foreground">Not in totals</span>}</span>
         <span className="block truncate text-xs text-muted-foreground">{type}{a.balanceObservedAt ? ` · Updated ${relativeTime(a.balanceObservedAt, new Date())}` : ""}</span>
         {debtBits.length > 0 && <span className="block truncate text-xs text-muted-foreground">{debtBits.join(" · ")}</span>}
       </span>
-      <span className="tabular shrink-0 text-sm font-semibold">{owed !== null ? (owed > 0n ? `−${formatMinor(owed)}` : formatMinor(owed)) : formatMinor(a.signedMinor)}</span>
+      <span className="tabular shrink-0 text-sm font-semibold">{formatMinor(a.signedMinor)}</span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
     </button>
   );
@@ -67,7 +69,7 @@ export function AccountsScreen({ data, state, error, reload, onNavigate, onOpenA
             <div className="flex items-center justify-between"><p className="text-sm font-semibold">Monzo · Live</p>
               {sync && <p className="text-xs text-muted-foreground">Auto-sync {sync.enabled ? "on" : "off"}</p>}</div>
             {sync?.lastSuccessAt && <p className="text-xs text-muted-foreground">Last synced {relativeTime(sync.lastSuccessAt, new Date())}</p>}
-            {sync?.error && <p role="alert" className="mt-1 text-xs text-danger">{sync.error === "permission" ? "Monzo needs you to re-approve access" : sync.error}</p>}
+            {sync?.error && <p role="alert" className="mt-1 text-xs text-danger">{syncErrors[sync.error] ?? "Sync needs attention"}</p>}
             <button type="button" onClick={() => onNavigate("#monzodirect")} className="mt-2 flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Manage Monzo<ChevronRight className="h-4 w-4" aria-hidden /></button>
           </Card>
         )}
