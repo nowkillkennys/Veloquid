@@ -1,0 +1,45 @@
+import type { AccountRate } from "../domain/account-rates";
+import type { HomeAccount } from "../home/types";
+
+export function poundsFromMinor(minor: string | null | undefined): string | null {
+  if (minor == null) return null;
+  const v = BigInt(minor), abs = v < 0n ? -v : v;
+  return `${v < 0n ? "-" : ""}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`;
+}
+
+/** Parses a percentage string to integer basis points using string maths only.
+ * Accepts up to 2 decimals (a third decimal only when it is 0). Throws an Error with a user message otherwise. */
+export function percentToBps(text: string): number {
+  const t = text.trim();
+  const m = /^(\d{1,4})(?:\.(\d{0,6}))?$/.exec(t);
+  if (!m) throw new Error("Enter a percentage like 29.9");
+  const frac = m[2] ?? "";
+  if (frac.length > 2 && !/^0+$/.test(frac.slice(2))) throw new Error("Rates are saved to 2 decimal places");
+  return Number(m[1]) * 100 + Number((frac + "00").slice(0, 2));
+}
+
+export function buildAccountUpdate(a: HomeAccount, rates: AccountRate[], ratesSource?: string) {
+  const account: Record<string, unknown> = { name: a.name, provider: a.provider, kind: a.kind, balance: poundsFromMinor(a.balanceMinor), included: a.included !== false };
+  const limit = poundsFromMinor(a.limitMinor), payment = poundsFromMinor(a.paymentMinor);
+  if (limit != null) account.limit = limit;
+  if (payment != null) account.payment = payment;
+  if (a.due) account.due = a.due;
+  if (a.displayType) account.displayType = a.displayType;
+  account.rates = rates;
+  if (ratesSource) account.ratesSource = ratesSource;
+  return { action: "account.update" as const, id: a.id, version: a.version, account };
+}
+
+export async function postAccountUpdate(userId: string, body: ReturnType<typeof buildAccountUpdate>, idempotencyKey: string = crypto.randomUUID()): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+  try {
+    const r = await fetch("/api/account-commands", { method: "POST", headers: { "Content-Type": "application/json", "X-Veloquid-Owner": userId, "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
+    if (r.ok) return { ok: true };
+    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (r.status === 409) return { ok: false, status: 409, message: "This account changed elsewhere — reloaded the latest details" };
+    let message = "Couldn't save rates";
+    if (r.status === 400) { try { const j = await r.json(); if (typeof j.error === "string") message = j.error; } catch {} }
+    return { ok: false, status: r.status, message };
+  } catch {
+    return { ok: false, status: 0, message: "Couldn't reach the server. Try again" };
+  }
+}

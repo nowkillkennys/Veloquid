@@ -48,7 +48,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
           </button>
         </div>
         {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
-        {onAccounts && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountsScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenAccount={openAccount} /></div>}
+        {onAccounts && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenAccount={openAccount} /></div>}
         <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", (onHome || onAccounts) && "hidden")}>{children}</div>
         <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
