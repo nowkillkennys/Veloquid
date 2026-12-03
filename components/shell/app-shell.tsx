@@ -77,10 +77,11 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const [openNew, setOpenNew] = useState<string | null>(null);
   useEffect(() => {
     if (!openNew) return;
+    if (!onAddAccount) { setOpenNew(null); return; } // user navigated away: don't hijack
     if (data?.accounts.some((a) => a.id === openNew)) { setOpenNew(null); openDetail("accountdetail", "account", openNew); return; }
     const t = setTimeout(() => { setOpenNew(null); navigate("#accounts"); }, 10_000);
     return () => clearTimeout(t);
-  }, [openNew, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openNew, data, onAddAccount]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="vq-shell flex h-dvh overflow-hidden bg-background font-sans text-foreground">
       <DesktopRail highlights={highlights} active={active} onNavigate={navigate} onMenu={() => setMenu(true)} />
