@@ -33,3 +33,22 @@ test('potFor and paidFrom match opposite amount, day and account',()=>{
   assert.equal(paidFrom(pot,[buy,pot]).id,'t2');
   assert.equal(paidFrom(buy,[buy,pot]),null);
 });
+const L=loadTs('lib/client/ledger-command.ts');
+const newTx={name:' Coffee ',amount:'3.50',incoming:false,date:'2026-12-01',account:'a1',tagId:'tag-5',notes:'',affectsBalance:true,excludeFromReports:false};
+test('create sends legacy field set with signed amount',()=>{
+  assert.deepEqual(L.buildTransactionCreate(newTx,4),{action:'transaction.create',version:4,transaction:{name:'Coffee',amount:'-3.50',date:'2026-12-01',account:'a1',tagId:'tag-5',notes:'',affectsBalance:true,excludeFromReports:false}});
+  assert.equal(L.buildTransactionCreate({...newTx,incoming:true},4).transaction.amount,'3.50');
+});
+test('create validation mirrors the server',()=>{
+  assert.equal(L.validateNewTransaction(newTx),null);
+  for(const bad of [{name:' '},{amount:'0'},{amount:'0.00'},{amount:'1.234'},{amount:'1000000.01'},{amount:'-1'},{date:'2026-02-30'},{date:'1899-01-01'},{account:''},{notes:'x'.repeat(201)}]) assert.ok(L.validateNewTransaction({...newTx,...bad}),JSON.stringify(bad));
+  assert.equal(L.validateNewTransaction({...newTx,amount:'1000000'}),null);
+});
+test('transfer payload and validation',()=>{
+  const t={name:'Transfer',from:'a1',to:'a2',amount:'25.00',date:'2026-12-01'};
+  assert.deepEqual(L.buildTransferCreate(t,2),{action:'transfer.create',version:2,from:'a1',to:'a2',amount:'25.00',date:'2026-12-01',name:'Transfer'});
+  assert.equal(L.validateNewTransfer(t),null);
+  assert.match(L.validateNewTransfer({...t,to:'a1'}),/different/);
+  assert.ok(L.validateNewTransfer({...t,amount:'0'}));
+  assert.ok(L.validateNewTransfer({...t,from:''}));
+});

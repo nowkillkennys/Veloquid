@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
+import { AddTransactionSheet } from "@/components/spending/add-transaction-sheet";
 import { formatMinor } from "@/lib/home/money";
 import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
 import { monthLabel, monthRows, shiftMonth, type ListFilter } from "@/lib/spending/list";
@@ -18,15 +19,17 @@ export function presetSpendingSearch(search: string, month?: string) { lastState
 let pendingNote = "";
 /** One-shot status note shown the next time Spending renders (e.g. after a detail was already removed). */
 export function setSpendingNote(message: string) { pendingNote = message; }
-export const CLASSIC_KEY = "veloquid:classic-transactions";
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const linkCls = `inline-flex min-h-[44px] items-center rounded-xl border border-border px-3 text-sm font-medium cursor-pointer hover:bg-muted ${focus}`;
 const fieldCls = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`;
 const today = () => new Date().toLocaleDateString("en-CA");
 const signed = (m: string) => (BigInt(m) > 0n ? `+${formatMinor(m)}` : formatMinor(m));
 
-export function SpendingScreen({ data, state, error, stale = false, reload, onNavigate, onOpenTransaction }: { data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
-  const [flash] = useState(() => { const m = pendingNote; pendingNote = ""; return m; });
+export function SpendingScreen({ userId, data, state, error, stale = false, reload, onNavigate, onOpenTransaction }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
+  const [flash0] = useState(() => { const m = pendingNote; pendingNote = ""; return m; });
+  const [saved, setSaved] = useState("");
+  const [adding, setAdding] = useState<"transaction" | "transfer" | null>(null);
+  const flash = saved || flash0;
   const current = today().slice(0, 7);
   const [month, setMonthRaw] = useState(lastState.month ?? current);
   const [search, setSearchRaw] = useState(lastState.search);
@@ -65,7 +68,6 @@ export function SpendingScreen({ data, state, error, stale = false, reload, onNa
   const diff = spend.totalMinor - prev.totalMinor;
   const filtered = search.trim() !== "" || category !== "" || accountId !== "" || direction !== "all";
   const clear = () => { setSearch(""); setCategory(""); setAccountId(""); setDirection("all"); };
-  const goClassic = () => { try { sessionStorage.setItem(CLASSIC_KEY, "1"); } catch { /* UI flag only */ } dispatchEvent(new HashChangeEvent("hashchange")); };
   const changeMonth = (n: number) => { setMonth(shiftMonth(month, n)); setCategory(""); };
 
   return (
@@ -76,7 +78,8 @@ export function SpendingScreen({ data, state, error, stale = false, reload, onNa
         <button type="button" onClick={() => onNavigate("#budgets")} className={linkCls}>Budgets</button>
         <button type="button" onClick={() => onNavigate("#reports")} className={linkCls}>Spend report</button>
         <button type="button" onClick={() => onNavigate("#dashboardoptions")} className={linkCls}>Choose categories</button>
-        <button type="button" onClick={goClassic} className={linkCls}>Add, import or transfer (classic)</button>
+        <button type="button" onClick={() => setAdding("transaction")} className={`${linkCls} bg-primary text-primary-foreground hover:bg-primary`}>+ Add</button>
+        <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={linkCls}>Import statement</button>
       </nav>
       {flash && <p role="status" className="text-sm text-muted-foreground">{flash}</p>}
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
@@ -126,7 +129,7 @@ export function SpendingScreen({ data, state, error, stale = false, reload, onNa
       </Card>
 
       {groups.length === 0 ? (
-        <Card className="text-center"><p className="text-sm">{view.monthHasRows ? "Nothing matches these filters" : `No transactions in ${monthLabel(month)} — add one via Add, import or transfer`}</p>
+        <Card className="text-center"><p className="text-sm">{view.monthHasRows ? "Nothing matches these filters" : `No transactions in ${monthLabel(month)} — add one with + Add`}</p>
           {filtered && <button type="button" onClick={clear} className={`mt-2 min-h-[44px] rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Clear filters</button>}</Card>
       ) : groups.map((g) => (
         <Card key={g.date}>
@@ -146,6 +149,8 @@ export function SpendingScreen({ data, state, error, stale = false, reload, onNa
           </ul>
         </Card>
       ))}
+      <AddTransactionSheet ledgerVersion={data.ledgerVersion} userId={userId} accounts={data.accounts} tags={[...tagMap(data.customTags).values()]} open={adding !== null} onOpenChange={(o) => { if (!o) setAdding(null); }}
+        onSaved={(m) => { setSaved(m); reload(); }} onConflict={() => { setSaved("Transactions changed elsewhere — showing the latest. Check and try again."); reload(); }} />
     </div>
   );
 }

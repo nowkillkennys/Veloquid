@@ -66,27 +66,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
     history.pushState(null, "", u);
     dispatchEvent(new HashChangeEvent("hashchange"));
   };
-  const [classic, setClassic] = useState(false);
-  useEffect(() => {
-    const read = () => { try { setClassic(sessionStorage.getItem("veloquid:classic-transactions") === "1"); } catch { setClassic(false); } };
-    read();
-    addEventListener("hashchange", read);
-    return () => removeEventListener("hashchange", read);
-  }, []);
-  useEffect(() => {
-    if (hash === null || normaliseHash(hash) === "#transactions") return;
-    try { sessionStorage.removeItem("veloquid:classic-transactions"); } catch { /* UI flag only */ }
-    setClassic(false);
-  }, [hash]);
-  const onTransactions = hash !== null && normaliseHash(hash) === "#transactions";
-  const onSpending = onTransactions && !classic;
-  const showClassicBanner = onTransactions && classic;
-  const backToSpending = () => {
-    try { sessionStorage.removeItem("veloquid:classic-transactions"); } catch { /* UI flag only */ }
-    setClassic(false);
-    dispatchEvent(new HashChangeEvent("hashchange"));
-    dispatchEvent(new Event("veloquid:data-changed")); // Classic view may have changed saved data
-  };
+  const onSpending = hash !== null && normaliseHash(hash) === "#transactions";
   const onBudgets = hash !== null && normaliseHash(hash) === "#budgets";
   const onReports = hash !== null && normaliseHash(hash) === "#reports";
   const onQuickTag = hash !== null && normaliseHash(hash) === "#quicktag";
@@ -139,7 +119,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
         {onAccounts && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenAccount={(id) => openDetail("accountdetail", "account", id)} /></div>}
         {onAddAccount && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AddAccountScreen userId={userId} data={data} state={state} error={error} reload={reload} onNavigate={navigate} onCreated={(id) => { if (id) { setOpenNew(id); reload(); } else { reload(); navigate("#accounts"); } }} /></div>}
         {onAccountDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountDetailScreen userId={userId} accountId={new URLSearchParams(location.search).get("account")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
-        {onSpending && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SpendingScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
+        {onSpending && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SpendingScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
         {onBudgets && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BudgetsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenBudget={(id) => openDetail("budgetdetail", "budget", id)} /></div>}
         {onReports && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><ReportScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onQuickTag && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><QuickTagScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
@@ -154,7 +134,6 @@ export function AppShell({ userId, children }: { userId: string; children: React
         {onBankConnections && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BankConnectionsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onSettings && hash !== null && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SettingsRouter hash={hash} userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onTransactionDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><TransactionDetailScreen userId={userId} transactionId={new URLSearchParams(location.search).get("transaction")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
-        {showClassicBanner && <div className="flex items-center justify-between gap-2 px-4 py-1 text-xs text-muted-foreground"><span>Classic view</span><button type="button" onClick={backToSpending} className="inline-flex min-h-[44px] items-center rounded-xl px-2 font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Back to new Spending</button></div>}
         <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", reactRoute && "hidden")}>{children}</div>
         <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
