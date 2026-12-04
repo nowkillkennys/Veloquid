@@ -1,0 +1,18 @@
+# Opt-in only (written by scripts/push-setup.mjs, applied by scripts/monzo-deployment.mjs). The VAPID private key
+# is a read-only secret file for the app; the public key is passed as an environment value (not secret).
+# Adds egress only for delivering Web Push to Apple/Google/Mozilla/Microsoft push services.
+services:
+  app:
+    user: '${VELOQUID_PUSH_UID:?Set host UID}:${VELOQUID_PUSH_GID:?Set host GID}'
+    environment:
+      VELOQUID_PUSH_ENABLED: 'true'
+      VELOQUID_VAPID_PUBLIC_KEY: '${VELOQUID_VAPID_PUBLIC_KEY:?Run scripts/push-setup.mjs}'
+      VELOQUID_VAPID_SUBJECT: '${VELOQUID_VAPID_SUBJECT:-}'
+    volumes:
+      - type: bind
+        source: ./.local/vapid.key
+        target: /run/secrets/vapid_private_key
+        read_only: true
+    networks: [private, extraction, push-egress]
+networks:
+  push-egress: {}

@@ -9,8 +9,10 @@ process.chdir(root);
 const action=process.argv[2];
 if(!['enable','disable'].includes(action)||process.argv.length!==3)throw Error('Usage: node scripts/ai-deployment.mjs enable|disable');
 let monzo=false;try{await lstat('.local/monzo-enabled.json');monzo=true;}catch(error){if(error.code!=='ENOENT')throw error;}
-const monzoFiles=monzo?['-f','compose.monzo.yml']:[];
-const environment={...process.env,VELOQUID_MONZO_UID:String(process.getuid()),VELOQUID_MONZO_GID:String(process.getgid()),VELOQUID_AI_UID:String(process.getuid()),VELOQUID_AI_GID:String(process.getgid())};
+let push=false;try{await lstat('.local/push-enabled.json');push=true;}catch(error){if(error.code!=='ENOENT')throw error;}
+const monzoFiles=[...(monzo?['-f','compose.monzo.yml']:[]),...(push?['-f','compose.push.yml']:[])];
+const environment={...process.env,VELOQUID_MONZO_UID:String(process.getuid()),VELOQUID_MONZO_GID:String(process.getgid()),VELOQUID_AI_UID:String(process.getuid()),VELOQUID_AI_GID:String(process.getgid()),VELOQUID_PUSH_UID:String(process.getuid()),VELOQUID_PUSH_GID:String(process.getgid())};
+if(push)environment.VELOQUID_VAPID_PUBLIC_KEY=(await readFile('.local/vapid.pub','utf8')).trim();
 function run(command,args,input){const result=spawnSync(command,args,{env:environment,stdio:input?['pipe','inherit','inherit']:'inherit',input,shell:false});if(result.error||result.status!==0)throw Error('AI deployment step failed; activation was not reported successful.');}
 const compose=['compose','--env-file','.local/compose.env','-f','compose.yml',...(existsSync('.local/compose.host.yml')?['-f','.local/compose.host.yml']:[])];
 async function verifyIngress(){
