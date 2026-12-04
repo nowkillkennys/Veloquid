@@ -21,10 +21,14 @@ test('already planned, locally detected, duplicate, bad date and zero amount are
   const r=await run([item({name:'rent'}),item({name:'NETFLIX'}),item({name:'Spotify'}),item({name:'spotify!'}),item({name:'Bad',nextDate:'2026-02-30'}),item({name:'Zero',amountPounds:'0.00'}),item({name:'Salary',direction:'in',amountPounds:'2500.00',frequency:'Weekly',interval:4})]);
   assert.deepEqual(r.items.map(i=>i.name),['Spotify','Salary']);
 });
-test('strict output schema rejects bad shapes, over 10, long evidence',async()=>{
+test('top-level shape errors reject; invalid rows are dropped, long text trimmed, extra rows sliced',async()=>{
   const go=(bad)=>out.findOutgoings(owner,{},{load:async()=>input,now:()=>now,generate:(o,f,s,p,schema,opt)=>gen.generateJson(o,f,s,p,schema,opt,{reserve:async()=>async()=>{},call:async()=>bad})});
-  const bads=[{items:Array.from({length:11},(_,i)=>item({name:'N'+i}))},{items:[item({evidence:'x'.repeat(121)})]},{items:[item({amountPounds:'10'})]},{items:[item({amountPounds:'-5.00'})]},{items:[item({frequency:'Daily'})]},{items:[item({direction:'sideways'})]},{items:[item({interval:0})]},{items:[item({nextDate:'20/12/2026'})]},{items:[{...item(),extra:1}]},{items:[],extra:1}];
-  for(const bad of bads)await assert.rejects(go(bad),{status:502},JSON.stringify(bad).slice(0,80));
+  for(const bad of [{items:[],extra:1},'x',{items:'no'}])await assert.rejects(go(bad),{status:502},JSON.stringify(bad).slice(0,80));
+  const dropped=[item({amountPounds:'10'}),item({amountPounds:'-5.00'}),item({frequency:'Daily'}),item({direction:'sideways'}),item({interval:0}),item({nextDate:'20/12/2026'}),{...item(),extra:1}];
+  assert.equal((await go({items:dropped})).items.length,0);
+  assert.equal((await go({items:[...dropped,item({name:'Keep'})]})).items.length,1);
+  const long=(await go({items:[item({evidence:'x'.repeat(300)})]})).items[0];assert.equal(long.evidence.length,120);
+  assert.equal((await go({items:Array.from({length:15},(_,i)=>item({name:'N'+i}))})).items.length,10);
   assert.equal((await go({items:[item()]})).items.length,1);
 });
 test('input and gate checks; nothing to look at means no AI request',async()=>{

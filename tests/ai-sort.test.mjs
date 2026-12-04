@@ -36,9 +36,12 @@ test('no groups means no AI request',async()=>{
   let called=false;const r=await sort.sortSuggestions(owner,{},{load:async()=>({transactions:[],customTags:[]}),generate:async()=>{called=true;}});
   assert.deepEqual(r,{suggestions:[]});assert.equal(called,false);
 });
-test('strict output schema through the real generator rejects bad shapes',async()=>{
+test('real generator: top-level shape errors reject; invalid rows are dropped and long text trimmed',async()=>{
   const gen=loadTs('lib/server/ai/generate.ts',{'../insights/usage':{reserveAiAttempt:async()=>async()=>{}},'../insights/snapshot':{aiModel:'m'}});
   const s=loadTs('lib/server/ai/sort.ts',{'../db':{forOwner:async()=>({})},'../ledger-storage':{},'../tags':{},'../preference-storage':{},'./gate':{requireAi:async()=>{}},'./generate':gen});
-  for(const bad of [{suggestions:[{merchant:'TESCO STORES',tagId:'tag-2',confidence:'certain',reason:'x'}]},{suggestions:[{merchant:'TESCO STORES',tagId:'tag-2',confidence:'low',reason:'x'.repeat(121)}]},{suggestions:[],extra:1},'x'])
-    await assert.rejects(s.sortSuggestions(owner,{},{load:async()=>input,generate:(o,f,sy,p,schema,opt)=>gen.generateJson(o,f,sy,p,schema,opt,{reserve:async()=>async()=>{},call:async()=>bad})}),{status:502});
+  const run=(bad)=>s.sortSuggestions(owner,{},{load:async()=>input,generate:(o,f,sy,p,schema,opt)=>gen.generateJson(o,f,sy,p,schema,opt,{reserve:async()=>async()=>{},call:async()=>bad})});
+  for(const bad of [{suggestions:[],extra:1},'x',{suggestions:'no'}])await assert.rejects(run(bad),{status:502});
+  assert.deepEqual((await run({suggestions:[{merchant:'TESCO STORES',tagId:'tag-2',confidence:'certain',reason:'x'}]})).suggestions,[]);
+  const r=await run({suggestions:[{merchant:'TESCO STORES',tagId:'tag-2',confidence:'certain',reason:'x'},{merchant:'TESCO STORES',tagId:'tag-2',confidence:'low',reason:'x'.repeat(300)}]});
+  assert.ok(r.suggestions.length<=1);if(r.suggestions.length)assert.equal(r.suggestions[0].reason.length,120);
 });

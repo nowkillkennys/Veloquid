@@ -36,7 +36,7 @@ test('oversize PDF skips AI without a call; no text skips for protected',async()
   assert.equal(calls.length,0);
 });
 test('invalid or extra model output is rejected (failed), never throws, attempt released',async()=>{
-  const bads=[{...good,extra:1},{...good,closing:{...good.closing,balance:'12.345'}},{...good,transactions:[{date:'2026-02-31',description:'x',amount:'1'}]},{...good,transactions:Array(201).fill(good.transactions[0])},'text',null,{...good,rates:[{...good.rates[0],aprPercent:5000}]}];
+  const bads=[{...good,extra:1},'text',null,{...good,transactions:'x'}];
   for(const bad of bads){released=0;const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:''},deps(bad));assert.deepEqual(r,{status:'failed'},JSON.stringify(bad));assert.equal(released,1);}
 });
 test('provider failure is a soft failure and metadata is statement-only',async()=>{
@@ -81,4 +81,20 @@ test('AI gets only the remaining request budget and is skipped below 8 s',async(
   await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:'t',remainingMs:12000},d(good));assert.equal(seen,12000);
   await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:'t',remainingMs:60000},d(good));assert.equal(seen,25000);
   assert.equal(st.STATEMENT_REQUEST_BUDGET_MS,75000);
+});
+test('invalid rows are dropped, long text trimmed, extra rows sliced, bad closing fields become null',async()=>{
+  const tx=good.transactions[0];
+  const out={...good,closing:{...good.closing,balance:'12.345'},
+   transactions:[tx,{date:'2026-02-31',description:'x',amount:'1'},{...tx,amount:'1.234'},{...tx,description:'D'.repeat(200)},...Array(250).fill(tx)],
+   rates:[{...good.rates[0],aprPercent:5000},good.rates[1]]};
+  const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:''},deps(out));
+  assert.equal(r.status,'ok');
+  assert.equal(r.suggestions.closing.balance,null);assert.equal(r.suggestions.closing.date,'2026-11-06');
+  assert.equal(r.suggestions.transactions.length,200);assert.equal(r.suggestions.transactions[1].description.length,80);
+  assert.deepEqual(r.suggestions.rates.map(x=>x.kind),['cash']);
+});
+test('toRates fallback never returns duplicate kinds',async()=>{
+  const dup={kind:'purchase',aprPercent:20,promoAprPercent:null,promoEndsOn:null,feePercent:null,minimumFeePounds:null,label:null};
+  const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:''},deps({...good,rates:[dup,dup]}));
+  assert.equal(r.status,'ok');assert.equal(r.suggestions.rates.filter(x=>x.kind==='purchase').length,1);
 });

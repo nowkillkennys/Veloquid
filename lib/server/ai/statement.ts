@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {aiDecision} from './gate';
 import {generateJson,type AiFile,type GenerateOptions} from './generate';
+import {fitText,lenientRows} from './lenient';
 import {checkRates,type AccountRate} from '../../domain/account-rates';
 /** Same cap as the upload (5 MiB): bigger PDFs are never sent. */
 export const AI_STATEMENT_MAX_BYTES=5*1024*1024;
@@ -14,12 +15,12 @@ export const STATEMENT_REQUEST_BUDGET_MS=75000;
 export const AI_STATEMENT_MIN_BUDGET_MS=8000;
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v&&!v.startsWith('0000'));
 const money=z.string().regex(/^-?\d{1,8}(\.\d{1,2})?$/);
-const clean=(max:number)=>z.string().trim().min(1).max(max).refine(v=>!/[\u0000-\u001f\u007f]/.test(v));
+const clean=fitText;
 const pct=z.number().min(0).max(1000);
 export const statementOutput=z.object({
- closing:z.object({date:date.nullable(),balance:money.nullable(),limit:money.nullable(),minimumPayment:money.nullable(),dueDate:date.nullable()}).strict(),
- transactions:z.array(z.object({date,description:clean(80),amount:money}).strict()).max(200),
- rates:z.array(z.object({kind:z.enum(['purchase','cash','balance_transfer','money_transfer','other']),aprPercent:pct.nullable(),promoAprPercent:pct.nullable(),promoEndsOn:date.nullable(),feePercent:z.number().min(0).max(100).nullable(),minimumFeePounds:money.nullable(),label:clean(40).nullable()}).strict()).max(6),
+ closing:z.object({date:date.nullable().catch(null),balance:money.nullable().catch(null),limit:money.nullable().catch(null),minimumPayment:money.nullable().catch(null),dueDate:date.nullable().catch(null)}).strict(),
+ transactions:lenientRows(z.object({date,description:clean(80),amount:money}).strict(),200),
+ rates:lenientRows(z.object({kind:z.enum(['purchase','cash','balance_transfer','money_transfer','other']),aprPercent:pct.nullable(),promoAprPercent:pct.nullable(),promoEndsOn:date.nullable(),feePercent:z.number().min(0).max(100).nullable(),minimumFeePounds:money.nullable(),label:clean(40).nullable().catch(null)}).strict(),6),
 }).strict();
 export type StatementOutput=z.infer<typeof statementOutput>;
 /** What Gemini is asked to produce: plain types only. Patterns, refinements and long array limits make Google reject the schema
@@ -46,7 +47,7 @@ function toRates(out:StatementOutput['rates']):AccountRate[]{
   if(r.kind==='other'&&r.label)rate.label=r.label;
   try{rates.push(...checkRates([rate]));}catch{/* drop a rate that does not pass the normal rate rules */}
  }
- try{return checkRates(rates);}catch{return rates.filter(r=>r.kind!=='other').slice(0,4);}
+ try{return checkRates(rates);}catch{const seen=new Set<string>();return rates.filter(r=>r.kind!=='other'&&!seen.has(r.kind)&&seen.add(r.kind)).slice(0,4);}
 }
 export interface StatementAiDeps{decision?:typeof aiDecision;generate?:typeof generateJson}
 /** Asks Gemini to read the statement and returns suggestions only: nothing here saves anything and nothing is stored.
