@@ -15,7 +15,6 @@ import { bankCommand, checkBankSession, readBankConnection, readBankConnections,
 interface Props { userId: string; data?: WorkspaceData; state: "loading" | "ready" | "error"; error?: string; stale?: boolean; reload: () => void; onNavigate: (hash: string) => void }
 const note = "text-xs text-muted-foreground";
 type Ask = { title: string; body: string; label: string; run: () => Promise<void> } | null;
-type Legacy = { veloquidLedgerRefresh?: () => Promise<unknown> };
 
 export function BankConnectionsScreen({ userId, data, reload, onNavigate }: Props) {
   const [status, setStatus] = useState<BankingStatusView | null>(null);
@@ -58,7 +57,7 @@ export function BankConnectionsScreen({ userId, data, reload, onNavigate }: Prop
     catch (e) { if (mounted.current) setMsg(e instanceof Error && e.message ? e.message : "Bank connection needs review."); }
     finally { busyRef.current = false; if (mounted.current) setBusy(false); }
   }
-  const ledger = async () => { reload(); try { await (window as unknown as Legacy).veloquidLedgerRefresh?.(); } catch { /* legacy bridge shows its own error */ } };
+  const ledger = async () => { reload(); };
   const start = (provider: string) => working(async () => {
     const environment = status?.environment;
     if (environment !== "sandbox" && environment !== "production") throw new Error("Provider environment is not configured.");

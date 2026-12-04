@@ -10,10 +10,10 @@ import {
   type Bundle, type Discovery, type MonzoConnection, type MonzoStatusFull,
 } from "@/lib/monzo/model";
 import { presetMonzoManual } from "@/components/accounts/add-account-screen";
+import { refreshMonzoStatus, setMonzoUiState } from "@/lib/monzo/scheduler";
 import { checkSession, isSignedOut, postMonzo, readStatus, resolveStored, saveMonzo, storedPendingKey, type Pending } from "@/lib/client/monzo";
 
 interface Props { userId: string; data?: WorkspaceData; state: "loading" | "ready" | "error"; error?: string; stale?: boolean; reload: () => void; onNavigate: (hash: string) => void }
-type Legacy = { veloquidMonzoUi?: { busy: boolean; review: boolean }; veloquidMonzoRefreshStatus?: () => Promise<void>; veloquidLedgerRefresh?: () => Promise<unknown>; veloquidPreferencesRefresh?: () => Promise<unknown> };
 const note = "text-xs text-muted-foreground";
 const check = "flex min-h-[44px] items-start gap-2 text-sm cursor-pointer";
 type Ask = { title: string; body: string; label: string; run: () => Promise<void> } | null;
@@ -50,11 +50,10 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
   latest.current = { status, discovery, bundle, selectedId, days, picked, names, targets };
   const c = pickConnection(status, selectedId);
 
-  const legacy = () => window as unknown as Legacy;
-  // The legacy background scheduler must not refresh while a review or a command is open.
-  useEffect(() => { legacy().veloquidMonzoUi = { busy, review: Boolean(discovery || bundle || ask) }; }, [busy, discovery, bundle, ask]);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; legacy().veloquidMonzoUi = undefined; }; }, []);
-  const syncLegacyStatus = () => { void legacy().veloquidMonzoRefreshStatus?.().catch(() => { /* scheduler keeps its own copy */ }); };
+  // The background scheduler must not refresh while a review or a command is open.
+  useEffect(() => { setMonzoUiState({ busy, review: Boolean(discovery || bundle || ask) }); }, [busy, discovery, bundle, ask]);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; setMonzoUiState(null); }; }, []);
+  const syncSchedulerStatus = () => { void refreshMonzoStatus().catch(() => { /* scheduler keeps its own copy */ }); };
   const refreshStatus = useCallback(async () => { const s = await readStatus(userId); if (mounted.current) setStatus(s); return s; }, [userId]);
 
   /** One command at a time: re-checks the sign-in first and drops results that arrive after leaving the screen. */
@@ -71,7 +70,7 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
     } finally { busyRef.current = false; if (valid()) { setBusy(false); setHasPending(Boolean(pending.current)); } }
   }, [userId, refreshStatus]);
   const update = (value: MonzoConnection) => { setStatus((s) => withConnection(s, value)); setSelectedId(value.id); };
-  const legacyRefresh = async () => { reload(); try { await legacy().veloquidLedgerRefresh?.(); } catch { /* legacy bridge shows its own error */ } };
+  const reloadData = async () => { reload(); };
 
   // Mount: status, one-time Monzo return completion, and an interrupted earlier save.
   const started = useRef(false);
@@ -83,7 +82,7 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
     void task(async (valid) => {
       const s = await refreshStatus(); if (!valid()) return;
       setLoaded(true);
-      if (isReturn && s.ready) { const result = await postMonzo<MonzoConnection>(userId, "complete", {}); if (!valid()) return; setReturned(false); update(result); syncLegacyStatus(); }
+      if (isReturn && s.ready) { const result = await postMonzo<MonzoConnection>(userId, "complete", {}); if (!valid()) return; setReturned(false); update(result); syncSchedulerStatus(); }
       const key = storedPendingKey(userId);
       if (key) { const committed = await resolveStored(userId, key); if (!valid()) return; setMsg(committed ? "The previous save was confirmed. Discover to review current state." : "No completed receipt found. Discover and review current state before saving again."); }
     }).finally(() => setLoaded(true));
@@ -116,19 +115,19 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
   const act = {
     status: () => task(async () => { await refreshStatus(); }),
     start: () => task(async (valid) => { const r = await postMonzo<{ authorizationUrl: string }>(userId, "start", {}); if (valid()) location.assign(monzoAuthorisationUrl(r.authorizationUrl)); }),
-    complete: () => task(async (valid) => { const r = await postMonzo<MonzoConnection>(userId, "complete", {}); if (valid()) { setReturned(false); update(r); syncLegacyStatus(); } }),
-    approval: () => task(async (valid) => { const k = pickConnection(latest.current.status, latest.current.selectedId); if (!k) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<MonzoConnection>(userId, "approval", { id: k.id, version: k.version }); if (valid()) { update(r); clearReview(); syncLegacyStatus(); } }),
+    complete: () => task(async (valid) => { const r = await postMonzo<MonzoConnection>(userId, "complete", {}); if (valid()) { setReturned(false); update(r); syncSchedulerStatus(); } }),
+    approval: () => task(async (valid) => { const k = pickConnection(latest.current.status, latest.current.selectedId); if (!k) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<MonzoConnection>(userId, "approval", { id: k.id, version: k.version }); if (valid()) { update(r); clearReview(); syncSchedulerStatus(); } }),
     disconnect: () => task(async (valid) => {
       if (!c) throw new Error("Choose a Monzo connection first");
       // The background scheduler may have moved the version on since this screen last read it.
       const fresh = await readStatus(userId, true); if (!valid()) return; setStatus(fresh);
       const k = fresh.connections.find((x) => x.id === c.id); if (!k) throw new Error("Choose a Monzo connection first");
-      const r = await postMonzo<MonzoConnection>(userId, "disconnect", { id: k.id, version: k.version }); if (valid()) { update(r); clearReview(); syncLegacyStatus(); reload(); } }),
+      const r = await postMonzo<MonzoConnection>(userId, "disconnect", { id: k.id, version: k.version }); if (valid()) { update(r); clearReview(); syncSchedulerStatus(); reload(); } }),
     discover: () => task(async (valid) => { const k = pickConnection(latest.current.status, latest.current.selectedId); if (!k) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<Discovery>(userId, "discover", { id: k.id, version: k.version }); if (valid()) startDiscovery(r); }),
-    sync: () => task(async (valid) => { if (!c) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<{ connection?: MonzoConnection; needsReview?: boolean; skipped?: boolean }>(userId, "refresh", { id: c.id, automatic: false }); if (!valid()) return; if (r.connection) update(r.connection); await refreshStatus(); syncLegacyStatus(); await legacyRefresh(); setMsg(SYNC_RESULT(r)); clearReview(); }),
-    categorise: () => task(async (valid) => { if (!c) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<{ connection?: MonzoConnection; needsReview?: boolean; skipped?: boolean; categorised?: number; named?: number }>(userId, "refresh", { id: c.id, automatic: false, categoriseExisting: true }); if (!valid()) return; if (r.connection) update(r.connection); await refreshStatus(); syncLegacyStatus(); await legacyRefresh(); try { await legacy().veloquidPreferencesRefresh?.(); } catch { /* legacy bridge shows its own error */ } setMsg(CATEGORISE_RESULT(r)); clearReview(); }),
+    sync: () => task(async (valid) => { if (!c) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<{ connection?: MonzoConnection; needsReview?: boolean; skipped?: boolean }>(userId, "refresh", { id: c.id, automatic: false }); if (!valid()) return; if (r.connection) update(r.connection); await refreshStatus(); syncSchedulerStatus(); await reloadData(); setMsg(SYNC_RESULT(r)); clearReview(); }),
+    categorise: () => task(async (valid) => { if (!c) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<{ connection?: MonzoConnection; needsReview?: boolean; skipped?: boolean; categorised?: number; named?: number }>(userId, "refresh", { id: c.id, automatic: false, categoriseExisting: true }); if (!valid()) return; if (r.connection) update(r.connection); await refreshStatus(); syncSchedulerStatus(); await reloadData(); setMsg(CATEGORISE_RESULT(r)); clearReview(); }),
     instant: () => task(async (valid) => { if (!c) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<{ accounts: number; added: number }>(userId, "notifications", { id: c.id }); if (valid()) setMsg(INSTANT_RESULT(r)); }),
-    toggleAuto: () => task(async (valid) => { if (!c?.sync) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<MonzoConnection>(userId, "auto-refresh", { id: c.id, enabled: !c.sync.enabled }); if (valid()) { update(r); syncLegacyStatus(); } }),
+    toggleAuto: () => task(async (valid) => { if (!c?.sync) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<MonzoConnection>(userId, "auto-refresh", { id: c.id, enabled: !c.sync.enabled }); if (valid()) { update(r); syncSchedulerStatus(); } }),
     stage: (override?: { picked: Set<string> }) => task(async (valid) => {
       const k = pickConnection(latest.current.status, latest.current.selectedId), L = latest.current;
       if (!k || !L.discovery) return;
@@ -139,13 +138,13 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
       if (!bundle) return;
       const body = buildConfirmBody(bundle, { rows: [...rows], exclude, automatic, categorise, reviewed }); if (!body) return;
       const r = await saveMonzo<{ connection: MonzoConnection }>(userId, pending, "confirm", body); if (!valid()) return;
-      update(r.connection); clearReview(); await legacyRefresh(); syncLegacyStatus();
+      update(r.connection); clearReview(); await reloadData(); syncSchedulerStatus();
       setMsg("Accounts, available balances and booked transactions saved together.");
     }),
     retry: () => task(async (valid) => {
       const p = pending.current; if (!p) throw new Error("No pending draft. Reload to review saved state.");
       const r = await saveMonzo<{ connection: MonzoConnection }>(userId, pending, p.action, p.body); if (!valid()) return;
-      update(r.connection); clearReview(); await legacyRefresh(); syncLegacyStatus(); setMsg("Save confirmed. Discover accounts again to continue.");
+      update(r.connection); clearReview(); await reloadData(); syncSchedulerStatus(); setMsg("Save confirmed. Discover accounts again to continue.");
     }),
   };
 

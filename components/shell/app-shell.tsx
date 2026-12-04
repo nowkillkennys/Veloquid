@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { tabForHash, redirectFor, normaliseHash } from "@/lib/ui/nav-model";
 import { AccountsScreen } from "@/components/accounts/accounts-screen";
@@ -26,8 +26,9 @@ import { SettingsRouter } from "@/components/settings/settings-router";
 import { isSettingsRoute } from "@/lib/settings/model";
 import { HomeScreen } from "@/components/home/home-screen";
 import { peekHighlights } from "@/lib/ui/peek-highlights";
-import { cn } from "@/lib/utils";
 import { useWorkspaceData } from "./use-workspace-data";
+import { useMonzoScheduler } from "@/lib/monzo/use-scheduler";
+import { useSessionGuard } from "./use-session-guard";
 import { useHashRoute } from "./use-hash-route";
 import { PillDock } from "./pill-dock";
 import { DesktopRail } from "./desktop-rail";
@@ -38,6 +39,8 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const { hash, navigate } = useHashRoute();
   const { data, state, error, reload, stale } = useWorkspaceData(userId);
   const highlights = useMemo(() => (data ? peekHighlights(data, new Date(data.fetchedAt).toLocaleDateString("en-CA")) : undefined), [data]);
+  useMonzoScheduler(userId);
+  useSessionGuard(userId);
   useEffect(() => installAprHook(), []);
   useEffect(() => installRatesProposalHook(), []);
   const [menu, setMenu] = useState(false);
@@ -79,18 +82,11 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onAddAccount = hash !== null && normaliseHash(hash) === "#bankstart";
   const onSettings = hash !== null && isSettingsRoute(normaliseHash(hash).slice(1));
   const reactRoute = onSettings || onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onBudgetDetail || onReports || onQuickTag || onTags || onTagRules || onMerchants || onPlanner || onSuggestions || onInsights || onStatements || onMonzo || onBankConnections;
-  // Legacy screens save through their own bridge, so refresh in the background when returning to a React screen.
-  const wasReact = useRef<boolean | null>(null);
+  // The legacy renderer is no longer mounted (LEGACY_RENDERER=false): an unknown hash lands on Home.
   useEffect(() => {
-    if (hash === null) return;
-    if (wasReact.current === false && reactRoute) dispatchEvent(new Event("veloquid:data-changed"));
-    // React screens save through the API directly, so the legacy renderer's copies (accounts, ledger, budgets,
-    // planner) go stale; refresh them when moving onto a legacy-rendered screen.
-    if (wasReact.current === true && !reactRoute) {
-      const legacy = window as unknown as { veloquidLedgerRefresh?: () => Promise<unknown> };
-      void legacy.veloquidLedgerRefresh?.().catch(() => { /* legacy bridge shows its own error */ });
-    }
-    wasReact.current = reactRoute;
+    if (hash === null || reactRoute || redirectFor(hash)) return;
+    history.replaceState(null, "", location.pathname + location.search + "#dashboard");
+    dispatchEvent(new HashChangeEvent("hashchange"));
   }, [hash, reactRoute]);
   // After creating an account, open its details once the refreshed data contains it.
   const [openNew, setOpenNew] = useState<string | null>(null);
@@ -131,7 +127,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
         {onBankConnections && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BankConnectionsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onSettings && hash !== null && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SettingsRouter hash={hash} userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onTransactionDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><TransactionDetailScreen userId={userId} transactionId={new URLSearchParams(location.search).get("transaction")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
-        <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", reactRoute && "hidden")}>{children}</div>
+        {!reactRoute && children}
         <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
       <AskPanel open={ask} onOpenChange={setAsk} desktopOpen={deskAsk} userId={userId} hash={hash} onNavigate={navigate} />

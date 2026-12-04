@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HomeData } from "@/lib/home/types";
 import type { BudgetSet } from "@/lib/budgets/model";
+import { isSignInChanged } from "@/lib/client/request";
 
 export interface MonzoStatus { ready?: boolean; connections: { id: string; phase: string; accountIds: string[]; sync?: { enabled: boolean; lastSuccessAt: string | null; error: string | null } }[] }
 export type WorkspaceData = HomeData & { monzo: MonzoStatus | null; ledgerVersion: number; budgets: BudgetSet | null; institutions: { id: string; name: string; kind: string }[]; reportGrouping: string; planner: { version: number; selectedAccounts: string[] } | null };
@@ -10,9 +11,11 @@ export type WorkspaceData = HomeData & { monzo: MonzoStatus | null; ledgerVersio
 export function headersFor(userId: string, background: boolean): Record<string, string> {
   return background ? { "X-Veloquid-Owner": userId, "X-Veloquid-Background": "true" } : { "X-Veloquid-Owner": userId };
 }
+// 401, or 409 "Sign-in changed" (the cookie's user is no longer the page's owner), ends this page's session view.
+async function signedOut(r: Response) { return isSignInChanged(r.status, r.status === 409 ? await r.clone().json().catch(() => null) : null); }
 async function get(path: string, userId: string, background: boolean) {
   const r = await fetch(path, { cache: "no-store", headers: headersFor(userId, background) });
-  if (r.status === 401) { location.replace("/login"); return new Promise(() => {}); }
+  if (await signedOut(r)) { location.replace("/login"); return new Promise(() => {}); }
   if (!r.ok) throw new Error("Couldn't load your money summary. Try again.");
   return r.json();
 }
@@ -27,7 +30,7 @@ async function monzoStatus(userId: string, background: boolean): Promise<MonzoSt
 // Budgets are optional for the other screens: a failed fetch just means "no budgets info".
 async function budgetSet(userId: string, background: boolean): Promise<BudgetSet | null> {
   const r = await fetch("/api/budgets", { cache: "no-store", headers: headersFor(userId, background) });
-  if (r.status === 401) { location.replace("/login"); return new Promise(() => {}); }
+  if (await signedOut(r)) { location.replace("/login"); return new Promise(() => {}); }
   if (!r.ok) return null;
   const j = await r.json();
   return Array.isArray(j?.budgets) && Number.isSafeInteger(j.version) ? { version: j.version, budgets: j.budgets, duration: j.duration, start: j.start } : null;
