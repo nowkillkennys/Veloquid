@@ -8,7 +8,7 @@ async function go(page,route){scope(page);await page.evaluate(r=>{location.hash=
 async function saved(page){await page.waitForFunction(()=>!document.querySelector('#feature-dialog').open);}
 export async function routes(page){
  scope(page);const errors=[],results=[];const listener=e=>errors.push(e.message);page.on('pageerror',listener);
- try{const routes=await page.evaluate(()=>[...new Set(['dashboard','accounts','transactions','budgets','planner','more','quickview',...Object.keys(featurePages)])].filter(r=>!['predictions','predictionoptions','plannersettings','existingprediction'].includes(r));
+ try{const routes=await page.evaluate(()=>[...new Set(['dashboard','accounts','transactions','budgets','planner','more','quickview',...Object.keys(featurePages)])].filter(r=>!['predictions','predictionoptions','plannersettings','existingprediction'].includes(r)));
  for(const mode of ['desktop','phone']){await page.setViewportSize(mode==='desktop'?{width:1440,height:1000}:{width:390,height:844});await page.goto(origin+'/accounts?view='+mode+'#dashboard');await ready(page);
  for(const route of routes){await go(page,route);const state=await page.evaluate(()=>({route:page,text:document.querySelector('#main').innerText.trim(),overflow:document.documentElement.scrollWidth>innerWidth+1}));assert.equal(state.route,route);assert.ok(state.text.length>0,mode+' '+route+' empty');assert.equal(state.overflow,false,mode+' '+route+' overflow');results.push(mode+':'+route);}}
  assert.deepEqual(errors,[]);return {checked:results.length,errors};}finally{page.off('pageerror',listener);}
