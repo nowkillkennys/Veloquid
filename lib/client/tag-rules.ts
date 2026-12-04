@@ -85,3 +85,37 @@ export async function savePayday(userId: string, payday: import("../bills/payday
     return { ok: false, status: 0, message: "Couldn't reach the server. Try again" };
   }
 }
+
+export type RuleSnapshotResult = { ok: true; snapshot: import("../tags/model").RuleSnapshot & { rules: import("../tags/model").AutoRule[]; tags: import("../tags/model").Tag[]; starter: { merchant: string; tag: string }[]; matched: number } } | { ok: false; status: number; message: string };
+/** Rules, custom tags, starter list and the preview count for `merchant`, with the versions a save must send. */
+export async function readTagRules(userId: string, merchant: string, background = false): Promise<RuleSnapshotResult> {
+  try {
+    const r = await fetch("/api/tag-rules?merchant=" + encodeURIComponent(merchant), { cache: "no-store", headers: background ? { ...H(userId), "X-Veloquid-Background": "true" } : H(userId) });
+    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (!r.ok) return { ok: false, status: r.status, message: "Couldn't load your tagging rules. Try again" };
+    const j = await r.json();
+    if (!Number.isSafeInteger(j.version) || !Number.isSafeInteger(j.ledgerVersion) || !Array.isArray(j.rules) || !Array.isArray(j.tags)) return { ok: false, status: r.status, message: "Couldn't load your tagging rules. Try again" };
+    return { ok: true, snapshot: { ...j, starter: Array.isArray(j.starter) ? j.starter : [], matched: Number.isSafeInteger(j.matched) ? j.matched : 0 } };
+  } catch {
+    return { ok: false, status: 0, message: "Couldn't reach the server. Try again" };
+  }
+}
+
+/** Posts one rules command (save, remove or starter). One idempotency key per attempt: reuse it for an identical
+ * retry after a network/5xx failure (the first attempt may have committed); `keys.current` is cleared on any definite answer. */
+export async function postTagRule(userId: string, body: object, keys: { current: { body: string; key: string } | null }): Promise<{ ok: true; result: { taggedCount?: number; addedRules?: number } } | { ok: false; status: number; message: string }> {
+  const text = JSON.stringify(body);
+  const key = keys.current?.body === text ? keys.current.key : crypto.randomUUID();
+  keys.current = { body: text, key };
+  try {
+    const r = await fetch("/api/tag-rules", { method: "POST", headers: { "Content-Type": "application/json", ...H(userId), "Idempotency-Key": key }, body: text });
+    if (r.ok) { keys.current = null; let result = {}; try { result = await r.json(); } catch {} return { ok: true, result }; }
+    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (r.status >= 400 && r.status < 500) keys.current = null;
+    let message = "Couldn't save the rule. Try again";
+    if (r.status === 400 || r.status === 404 || r.status === 409) { try { const j = await r.json(); if (typeof j.error === "string") message = j.error; } catch {} }
+    return { ok: false, status: r.status, message };
+  } catch {
+    return { ok: false, status: 0, message: "Couldn't reach the server. Try again" };
+  }
+}

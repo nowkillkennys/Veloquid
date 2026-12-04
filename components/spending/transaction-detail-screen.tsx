@@ -7,6 +7,7 @@ import { EditTransactionSheet } from "@/components/spending/edit-transaction-she
 import { buildTransactionRemove, buildTransactionTags, paidFrom, postLedgerCommand, potFor } from "@/lib/client/ledger-command";
 import { formatMinor } from "@/lib/home/money";
 import { categoryOf, tagMap } from "@/lib/home/spending";
+import { presetRuleDraft } from "@/lib/tags/rule-draft";
 import { setSpendingNote } from "@/components/spending/spending-screen";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 
@@ -104,8 +105,7 @@ export function TransactionDetailScreen({ transactionId, data, state, error, sta
       {ruleEligible && (
         <Card aria-label="Automatic tagging"><CardTitle>Automatic tagging</CardTitle>
           <p className="text-sm text-muted-foreground">Merchant: <span className="font-medium text-foreground">{t.name}</span></p>
-          {/* data-auto-tag-transaction lets the legacy rule screen pre-fill this merchant. */}
-          <button type="button" data-auto-tag-transaction={t.id} data-merchant={t.name} data-tag-id={t.tagId} onClick={() => onNavigate("#tagrules")} className={`flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Always tag this merchant…<ChevronRight className="h-4 w-4" aria-hidden /></button>
+          <button type="button" onClick={() => { presetRuleDraft({ merchant: t.name, tagId: t.tagId }); onNavigate("#tagrules"); }} className={`flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Always tag this merchant…<ChevronRight className="h-4 w-4" aria-hidden /></button>
         </Card>
       )}
 

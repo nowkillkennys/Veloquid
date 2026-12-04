@@ -9,6 +9,9 @@ import { TransactionDetailScreen } from "@/components/spending/transaction-detai
 import { BudgetsScreen } from "@/components/spending/budgets-screen";
 import { ReportScreen } from "@/components/spending/report-screen";
 import { QuickTagScreen } from "@/components/spending/quick-tag-screen";
+import { TagsScreen } from "@/components/tags/tags-screen";
+import { RulesScreen } from "@/components/tags/rules-screen";
+import { MerchantsScreen } from "@/components/tags/merchants-screen";
 import { SpendingScreen } from "@/components/spending/spending-screen";
 import { BillsScreen } from "@/components/bills/bills-screen";
 import { SuggestionsScreen } from "@/components/bills/suggestions-screen";
@@ -80,12 +83,15 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onBudgets = hash !== null && normaliseHash(hash) === "#budgets";
   const onReports = hash !== null && normaliseHash(hash) === "#reports";
   const onQuickTag = hash !== null && normaliseHash(hash) === "#quicktag";
+  const onTags = hash !== null && normaliseHash(hash) === "#tags";
+  const onTagRules = hash !== null && normaliseHash(hash) === "#tagrules";
+  const onMerchants = hash !== null && normaliseHash(hash) === "#merchants";
   const onPlanner = hash !== null && normaliseHash(hash) === "#planner";
   const onSuggestions = hash !== null && normaliseHash(hash) === "#suggestions";
   const onInsights = hash !== null && normaliseHash(hash) === "#insights";
   const onHome = hash !== null && normaliseHash(hash) === "#dashboard";
   const onAddAccount = hash !== null && normaliseHash(hash) === "#bankstart";
-  const reactRoute = onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onReports || onQuickTag || onPlanner || onSuggestions || onInsights;
+  const reactRoute = onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onReports || onQuickTag || onTags || onTagRules || onMerchants || onPlanner || onSuggestions || onInsights;
   // Legacy screens save through their own bridge, so refresh in the background when returning to a React screen.
   const wasReact = useRef<boolean | null>(null);
   useEffect(() => {
@@ -126,6 +132,9 @@ export function AppShell({ userId, children }: { userId: string; children: React
         {onBudgets && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BudgetsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenBudget={(id) => openDetail("budgetdetail", "budget", id)} /></div>}
         {onReports && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><ReportScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onQuickTag && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><QuickTagScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
+        {onTags && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><TagsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
+        {onTagRules && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><RulesScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
+        {onMerchants && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><MerchantsScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onPlanner && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BillsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onSuggestions && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SuggestionsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onInsights && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><InsightsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
