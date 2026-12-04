@@ -9,10 +9,8 @@ import { updatePrefs, type Attempt } from "@/lib/client/preferences";
 import { relativeTime } from "@/lib/home/money";
 import { institutionLogo } from "@/lib/ui/institution-logos";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { field, focus, lbl } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
-const field = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm disabled:opacity-60 ${focus}`;
-const lbl = "mb-1 block text-xs text-muted-foreground";
 const row = `flex min-h-[44px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left cursor-pointer hover:bg-muted ${focus}`;
 const MONEY = /^\d{1,9}(\.\d{1,2})?$/;
 const SIGNED = /^-?\d{1,9}(\.\d{1,2})?$/, UNSIGNED = /^\d{1,9}(\.\d{1,2})?$/;

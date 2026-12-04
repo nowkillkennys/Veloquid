@@ -11,8 +11,8 @@ import { formatMinor } from "@/lib/home/money";
 import { tagMap } from "@/lib/home/spending";
 import { choosableTags, looksLikeReference, normaliseMerchant, quickTagGroups, type QuickTagGroup } from "@/lib/spending/quick-tag";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { focus } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const fieldCls = `mt-1 min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`;
 const MAX_GROUPS = 40;
 const dateLabel = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });

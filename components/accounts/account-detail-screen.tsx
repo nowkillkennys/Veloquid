@@ -17,8 +17,8 @@ import { presetSpendingAccount } from "@/components/spending/spending-screen";
 import { SYNC_RESULT } from "@/lib/monzo/model";
 import { checkSession, isSignedOut, postMonzo } from "@/lib/client/monzo";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { focus } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const btn = `inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-muted ${focus}`;
 const signed = (m: string) => (BigInt(m) > 0n ? `+${formatMinor(m)}` : formatMinor(m));
 const day = (d: string) => { const x = new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + "T12:00:00Z" : d); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };

@@ -8,10 +8,9 @@ import { tagMap } from "@/lib/home/spending";
 import { blankDraft, buildRuleRemove, buildRuleSave, buildStarter, draftFromRule, NEW_TAG, ruleTarget, starterTarget, validateRuleDraft, type AutoRule, type RuleDraft } from "@/lib/tags/model";
 import { clearRuleDraft, peekRuleDraft } from "@/lib/tags/rule-draft";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { btn, focus } from "@/components/settings/frame";
 
 type Snapshot = Extract<RuleSnapshotResult, { ok: true }>["snapshot"];
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
-const btn = `inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 const primary = `inline-flex min-h-[44px] items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 const field = `mt-1 min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm disabled:opacity-60 ${focus}`;
 const entries = (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`;

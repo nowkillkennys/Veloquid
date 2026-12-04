@@ -9,6 +9,7 @@ import { formatMinor } from "@/lib/home/money";
 import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
 import { monthLabel, monthRows, shiftMonth, type ListFilter } from "@/lib/spending/list";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { focus } from "@/components/settings/frame";
 
 // UI state only (no financial data), kept in memory so Back from a detail restores it.
 const lastState: { month?: string; search: string; category: string; accountId: string; direction: "all" | "out" | "in" } = { search: "", category: "", accountId: "", direction: "all" };
@@ -21,7 +22,6 @@ export function presetSpendingSearch(search: string, month?: string) { lastState
 let pendingNote = "";
 /** One-shot status note shown the next time Spending renders (e.g. after a detail was already removed). */
 export function setSpendingNote(message: string) { pendingNote = message; }
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const linkCls = `inline-flex min-h-[44px] items-center rounded-xl border border-border px-3 text-sm font-medium cursor-pointer hover:bg-muted ${focus}`;
 const fieldCls = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`;
 const today = () => new Date().toLocaleDateString("en-CA");

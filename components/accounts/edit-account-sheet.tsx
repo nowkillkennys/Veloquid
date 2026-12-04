@@ -4,6 +4,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { buildAccountUpdate, poundsFromMinor, postAccountCommand, type AccountChanges } from "@/lib/client/account-update";
 import { isDebt, type AccountKind } from "@/lib/domain/accounts";
 import type { HomeAccount } from "@/lib/home/types";
+import { lbl } from "@/components/settings/frame";
 
 // Mirrors the server's allowed displayType values per kind (lib/server/account-commands.ts).
 const TYPE_OPTIONS: { kind: AccountKind; display: string }[] = [
@@ -15,7 +16,6 @@ const TYPE_OPTIONS: { kind: AccountKind; display: string }[] = [
 const optValue = (o: { kind: string; display: string }) => `${o.kind}|${o.display}`;
 const field = "min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator disabled:opacity-60";
 const check = "flex min-h-[44px] items-center gap-2 text-sm cursor-pointer";
-const lbl = "mb-1 block text-xs text-muted-foreground";
 const hint = "mt-1 text-xs text-muted-foreground";
 
 function initialType(a: HomeAccount): string {

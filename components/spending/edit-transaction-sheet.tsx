@@ -4,10 +4,10 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { poundsFromMinor } from "@/lib/client/account-update";
 import { buildTransactionUpdate, postLedgerCommand, type TransactionChanges } from "@/lib/client/ledger-command";
 import type { HomeAccount, LedgerTx, TagLike } from "@/lib/home/types";
+import { lbl } from "@/components/settings/frame";
 
 const field = "min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator disabled:opacity-60";
 const check = "flex min-h-[44px] items-start gap-2 py-2 text-sm cursor-pointer";
-const lbl = "mb-1 block text-xs text-muted-foreground";
 const AMOUNT = /^\d{1,7}(\.\d{1,2})?$/;
 
 function Form({ tx, ledgerVersion, userId, accounts, tags, onClose, onSaved, onConflict }: { tx: LedgerTx; ledgerVersion: number; userId: string; accounts: HomeAccount[]; tags: TagLike[]; onClose: () => void; onSaved: () => void; onConflict: () => void }) {

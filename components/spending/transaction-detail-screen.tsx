@@ -10,9 +10,8 @@ import { categoryOf, tagMap } from "@/lib/home/spending";
 import { presetRuleDraft } from "@/lib/tags/rule-draft";
 import { setSpendingNote } from "@/components/spending/spending-screen";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { btn, focus } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
-const btn = `inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 const day = (d: string) => { const x = new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + "T12:00:00Z" : d); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
 
 export function TransactionDetailScreen({ transactionId, data, state, error, stale = false, userId, reload, onNavigate }: { transactionId: string | null; userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {

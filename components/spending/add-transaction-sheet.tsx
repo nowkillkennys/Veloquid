@@ -3,11 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { buildTransactionCreate, buildTransferCreate, postLedgerCommand, validateNewTransaction, validateNewTransfer, type LedgerCommandBody } from "@/lib/client/ledger-command";
 import type { HomeAccount, TagLike } from "@/lib/home/types";
+import { focus, lbl } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const field = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`;
 const check = "flex min-h-[44px] items-start gap-2 py-2 text-sm cursor-pointer";
-const lbl = "mb-1 block text-xs text-muted-foreground";
 const today = () => new Date().toLocaleDateString("en-CA");
 
 type Mode = "transaction" | "transfer";

@@ -5,8 +5,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { askAi, aiProblem, PROBLEM_TEXT, type AiProblem } from "@/lib/client/ai-api";
 import { isAiRoute, type AiSuggestion } from "@/lib/ai/routes";
 import { normaliseHash } from "@/lib/ui/nav-model";
+import { focus } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 
 function AskBody({ userId, hash, onNavigate, onClose }: { userId: string; hash: string | null; onNavigate: (hash: string) => void; onClose?: () => void }) {
   const [question, setQuestion] = useState("");

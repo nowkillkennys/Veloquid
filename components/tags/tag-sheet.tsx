@@ -3,10 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { postTags } from "@/lib/client/tags-command";
 import { buildTagUpsert, DEFAULT_COLOUR, PALETTE, parentOptions, TAG_ICONS, validateTag, type Tag, type TagSet } from "@/lib/tags/model";
+import { field, focus, lbl } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
-const field = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm disabled:opacity-60 ${focus}`;
-const lbl = "mb-1 block text-xs text-muted-foreground";
 
 function TagForm({ userId, set, tag, onClose, onSaved, onConflict, onDelete }: { userId: string; set: TagSet; tag?: Tag; onClose: () => void; onSaved: () => void; onConflict: () => void; onDelete: () => void }) {
   const init = useRef({ version: set.version, id: tag?.id ?? crypto.randomUUID() }).current;

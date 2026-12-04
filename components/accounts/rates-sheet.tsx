@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { RATE_KINDS, RATE_LABELS, checkRates, checkRatesSource, RateInputError, type AccountRate, type RateKind } from "@/lib/domain/account-rates";
 import { buildAccountUpdate, percentToBps, postAccountCommand } from "@/lib/client/account-update";
 import type { HomeAccount } from "@/lib/home/types";
+import { lbl } from "@/components/settings/frame";
 
 interface Row { kind: RateKind; apr: string; noApr: boolean; promo: boolean; promoApr: string; promoEnd: string; fee: boolean; feePct: string; feeMin: string; label: string }
 
@@ -36,7 +37,6 @@ function toRate(r: Row, n: number): AccountRate {
 
 const field = "min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const check = "flex min-h-[44px] items-center gap-2 text-sm cursor-pointer";
-const lbl = "mb-1 block text-xs text-muted-foreground";
 
 function Form({ account, userId, proposal, onClose, onSaved, onConflict }: { account: HomeAccount; proposal?: { rates: AccountRate[]; source: string }; userId: string; onClose: () => void; onSaved: () => void; onConflict?: () => void }) {
   const initial = useRef(account).current;

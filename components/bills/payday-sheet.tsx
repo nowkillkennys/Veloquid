@@ -4,10 +4,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { AUTO_PAYDAY, PAYDAY_FREQUENCIES, type Payday, type PaydayFrequency } from "@/lib/bills/payday";
 import { validDate } from "@/lib/bills/model";
 import { savePayday } from "@/lib/client/tag-rules";
+import { focus, lbl } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const field = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`;
-const lbl = "mb-1 block text-xs text-muted-foreground";
 
 function Form({ userId, current, onClose, onSaved }: { userId: string; current: Payday | null; onClose: () => void; onSaved: () => void }) {
   const [mode, setMode] = useState<Payday["mode"]>(current?.mode ?? "auto");
