@@ -61,3 +61,15 @@ test('rates proposal hand-off validates and is single use',()=>{
   assert.equal(p.takeRatesProposal(id).rates[0].annualRateBps,2490);assert.equal(p.takeRatesProposal(id),null);
   assert.equal(p.offerRatesProposal({accountId:id,rates:[{kind:'purchase',annualRateBps:-1}],source:''}),false);
 });
+test('gate lookup error never calls the model',async()=>{
+  calls=[];const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:'t'},{...deps(good),decision:async()=>{throw new Error('db');}});
+  assert.deepEqual(r,{status:'failed'});assert.equal(calls.length,0);
+});
+test('protected text with thousands of short lines is trimmed to fit the serialised cap',async()=>{
+  calls=[];const text=Array(30000).fill('ab 1.00').join('\n');
+  const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'x',text},deps(good));
+  assert.equal(r.status,'ok');assert.ok(Buffer.byteLength(calls[0].prompt,'utf8')<=st.AI_STATEMENT_TEXT_CAP+2048);
+});
+test('escaped or prefix encryption markers count as protected',async()=>{
+  for(const m of ['/Encrypt','/Encr','/Enc#72ypt']){calls=[];const r=await st.readStatementWithAi(owner,{bytes:pdf(m+' 1 0 R'),password:'',text:'t'},deps(good));assert.equal(r.mode,'text',m);assert.equal(calls[0].file,undefined);}
+});

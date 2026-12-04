@@ -155,7 +155,7 @@
             nextExtracted = await window.veloquidWorkspace.request("/api/statements/extract", {
               method: "POST",
               body: upload,
-              signal: AbortSignal.timeout(115000),
+              signal: AbortSignal.timeout(80000),
             });
           }
           if (window.veloquidWorkspace.owner !== owner) return;
@@ -200,10 +200,13 @@
       render();
       feedback("AI figures filled in. Check them against the statement before saving.");
     } else if (use === "rows") {
-      csv = "Date,Description,Amount,Notes\n" + s.transactions.map((t) => [t.date, csvCell(t.description), t.amount, ""].join(",")).join("\n") + "\n";
+      const header = "Date,Description,Amount,Notes\n", typed = csv.trim() !== header.trim() && csv.trim() !== "";
+      const aiRows = s.transactions.map((t) => [t.date, csvCell(t.description), t.amount, ""].join(",")).join("\n") + "\n";
+      // Never overwrite what the user typed: append below it instead.
+      csv = typed ? csv.replace(/\s*$/, "\n") + aiRows : header + aiRows;
       review = [];
       render();
-      feedback("AI rows put in the CSV draft. Check them, then choose Preview rows.");
+      feedback(typed ? "AI rows added below your existing CSV rows. Check them, then choose Preview rows." : "AI rows put in the CSV draft. Check them, then choose Preview rows.");
     } else if (use === "rates") {
       const id = document.getElementById("stmt-ai-rates-account")?.value;
       const ok = id && window.veloquidOfferRatesProposal?.({ accountId: id, rates: s.rates, source: "AI reading of imported statement" });

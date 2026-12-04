@@ -16,8 +16,9 @@ export async function POST(request: Request) {
     const { bytes, password, forceOcr } = await readPdfInput(request);
     const local = await inspectPdfBytes(bytes, { password, forceOcr });
     // Suggestions only: a failure or the off switch leaves the local result exactly as before.
-    const ai = await readStatementWithAi(user.id, { bytes, password, text: local.text });
-    return json({ ...local, ai });
+    let ai;
+    try { ai = await readStatementWithAi(user.id, { bytes, password, text: local.text }); } catch { ai = { status: "failed" as const }; }
+    return json(ai.status === "off" ? local : { ...local, ai });
   } catch (e) {
     return failure(e);
   }

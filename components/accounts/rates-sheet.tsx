@@ -110,7 +110,7 @@ export function RatesSheet({ account, userId, proposal, open, onOpenChange, onSa
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>Rates &amp; fees — {account.name}</SheetTitle><SheetDescription>{proposal ? "✦ AI suggestion — check against your statement. Nothing is saved until you press Save rates." : "From your statement or agreement"}</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle>Rates &amp; fees — {account.name}</SheetTitle><SheetDescription>{proposal ? "✦ AI suggestion — check against your statement. These replace the current rates in this sheet — review before saving. Nothing is saved until you press Save rates." : "From your statement or agreement"}</SheetDescription></SheetHeader>
         {open && <Form account={account} userId={userId} proposal={proposal} onClose={() => onOpenChange(false)} onSaved={onSaved} onConflict={onConflict} />}
       </SheetContent>
     </Sheet>

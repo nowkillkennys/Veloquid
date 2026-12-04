@@ -58,4 +58,4 @@ User decision 2026-12-03, reconfirmed 2026-12-04: AI may run automatically on sa
 
 ## AI statement reading (stage 5b)
 
-Third automatic feature: uploaded PDF statements are also read by Gemini (feature `statement` in the recent-requests list) and shown as labelled suggestions in the statement review; see `docs/statement-imports.md` for exactly what is sent (the PDF itself when unprotected, only locally extracted text when protected) and how the review gates are kept. The same off switch and the shared 10-per-day allowance apply; the timeout is 30 s for this feature.
+Third automatic feature: uploaded PDF statements are also read by Gemini (feature `statement` in the recent-requests list) and shown as labelled suggestions in the statement review; see `docs/statement-imports.md` for exactly what is sent (the PDF itself when unprotected, only locally extracted text when protected) and how the review gates are kept. The same off switch and the shared 10-per-day allowance apply; the timeout is 25 s for this feature.
