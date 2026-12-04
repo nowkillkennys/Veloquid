@@ -1,11 +1,12 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EditAccountSheet } from "@/components/accounts/edit-account-sheet";
 import { RatesSheet } from "@/components/accounts/rates-sheet";
 import { buildAccountRemove, postAccountCommand } from "@/lib/client/account-update";
+import { takeRatesProposal, type RatesProposal } from "@/lib/ai/rates-proposal";
 import { describeRate, } from "@/lib/domain/account-rates";
 import { isDebt, kindLabels, type AccountKind } from "@/lib/domain/accounts";
 import { formatMinor, relativeTime } from "@/lib/home/money";
@@ -25,6 +26,8 @@ const syncErrors: Record<string, string> = { permission: "Monzo needs you to re-
 export function AccountDetailScreen({ accountId, data, state, error, stale = false, userId, reload, onNavigate, onOpenTransaction }: { accountId: string | null; userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [ratesOpen, setRatesOpen] = useState(false);
+  const [proposal, setProposal] = useState<RatesProposal | null>(null);
+  useEffect(() => { const p = accountId ? takeRatesProposal(accountId) : null; if (p) { setProposal(p); setRatesOpen(true); } }, [accountId, data]);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -152,7 +155,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
       </div>
 
       <EditAccountSheet account={a} userId={userId} linked={!!link} open={editing} onOpenChange={setEditing} onSaved={reload} onConflict={conflict} />
-      {debt && <RatesSheet account={a} userId={userId} open={ratesOpen} onOpenChange={setRatesOpen} onSaved={reload} onConflict={conflict} />}
+      {debt && <RatesSheet account={a} userId={userId} proposal={proposal ?? undefined} open={ratesOpen} onOpenChange={(o) => { setRatesOpen(o); if (!o) setProposal(null); }} onSaved={reload} onConflict={conflict} />}
       <Dialog open={removing} onOpenChange={(o) => { if (!busy) setRemoving(o); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Remove {a.name}?</DialogTitle>

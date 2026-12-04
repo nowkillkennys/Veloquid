@@ -17,6 +17,7 @@ import { BillsScreen } from "@/components/bills/bills-screen";
 import { SuggestionsScreen } from "@/components/bills/suggestions-screen";
 import { InsightsScreen } from "@/components/bills/insights-screen";
 import { installAprHook } from "@/lib/insights/apr-suggestion";
+import { installRatesProposalHook } from "@/lib/ai/rates-proposal";
 import { SettingsRouter } from "@/components/settings/settings-router";
 import { isSettingsRoute } from "@/lib/settings/model";
 import { HomeScreen } from "@/components/home/home-screen";
@@ -34,6 +35,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const { data, state, error, reload, stale } = useWorkspaceData(userId);
   const highlights = useMemo(() => (data ? peekHighlights(data, new Date(data.fetchedAt).toLocaleDateString("en-CA")) : undefined), [data]);
   useEffect(() => installAprHook(), []);
+  useEffect(() => installRatesProposalHook(), []);
   const [menu, setMenu] = useState(false);
   const [ask, setAsk] = useState(false);
   const [deskAsk, setDeskAsk] = useState(true);

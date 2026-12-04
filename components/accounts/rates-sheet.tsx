@@ -38,9 +38,9 @@ const field = "min-h-[44px] w-full rounded-xl border border-border bg-background
 const check = "flex min-h-[44px] items-center gap-2 text-sm cursor-pointer";
 const lbl = "mb-1 block text-xs text-muted-foreground";
 
-function Form({ account, userId, onClose, onSaved, onConflict }: { account: HomeAccount; userId: string; onClose: () => void; onSaved: () => void; onConflict?: () => void }) {
-  const [rows, setRows] = useState<Row[]>(() => (account.rates ?? []).map(toRow));
-  const [source, setSource] = useState(account.ratesSource ?? "");
+function Form({ account, userId, proposal, onClose, onSaved, onConflict }: { account: HomeAccount; proposal?: { rates: AccountRate[]; source: string }; userId: string; onClose: () => void; onSaved: () => void; onConflict?: () => void }) {
+  const [rows, setRows] = useState<Row[]>(() => (proposal?.rates ?? account.rates ?? []).map(toRow));
+  const [source, setSource] = useState(proposal?.source ?? account.ratesSource ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const attemptKey = useRef<string | null>(null);
@@ -104,14 +104,14 @@ function Form({ account, userId, onClose, onSaved, onConflict }: { account: Home
   );
 }
 
-export function RatesSheet({ account, userId, open, onOpenChange, onSaved, onConflict }: { account: HomeAccount; userId: string; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void; onConflict?: () => void }) {
+export function RatesSheet({ account, userId, proposal, open, onOpenChange, onSaved, onConflict }: { account: HomeAccount; proposal?: { rates: AccountRate[]; source: string }; userId: string; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void; onConflict?: () => void }) {
   const [desktop, setDesktop] = useState(false);
   useEffect(() => { setDesktop(window.matchMedia("(min-width:800px)").matches); }, [open]);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>Rates &amp; fees — {account.name}</SheetTitle><SheetDescription>From your statement or agreement</SheetDescription></SheetHeader>
-        {open && <Form account={account} userId={userId} onClose={() => onOpenChange(false)} onSaved={onSaved} onConflict={onConflict} />}
+        <SheetHeader><SheetTitle>Rates &amp; fees — {account.name}</SheetTitle><SheetDescription>{proposal ? "✦ AI suggestion — check against your statement. Nothing is saved until you press Save rates." : "From your statement or agreement"}</SheetDescription></SheetHeader>
+        {open && <Form account={account} userId={userId} proposal={proposal} onClose={() => onOpenChange(false)} onSaved={onSaved} onConflict={onConflict} />}
       </SheetContent>
     </Sheet>
   );

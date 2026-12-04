@@ -9,7 +9,7 @@ import type { SettingsProps } from "./types";
 
 export const AI_SENT_STATEMENT = "Google Gemini via your AI Studio key. What you ask and a summary of your saved data are sent, and that may include account names, numbers, balances, transaction descriptions and amounts. On the free tier, Google may use this data.";
 const time = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const FEATURE = { ask: "Ask", insights: "Home insights" } as const;
+const FEATURE = { ask: "Ask", insights: "Home insights", statement: "Statement reading" } as const;
 
 export function AiSettingsScreen(p: SettingsProps) {
   const prefs = usePreferences(p.userId, p.data?.fetchedAt, p.reload);

@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadTs} from './helpers/load-ts.mjs';
+const owner='11111111-1111-4111-8111-111111111111';
+let released=0,calls=[];
+const reserve=async()=>()=>{released++;};
+const gen=loadTs('lib/server/ai/generate.ts',{'../insights/usage':{reserveAiAttempt:reserve},'../insights/snapshot':{aiModel:'test-model'}});
+const st=loadTs('lib/server/ai/statement.ts',{'./gate':{aiDecision:async()=>'ok'},'./generate':gen});
+const good={closing:{date:'2026-11-06',balance:'1234.50',limit:'5000',minimumPayment:'25',dueDate:'2026-12-01'},transactions:[{date:'2026-10-20',description:'TESCO STORES',amount:'-12.34'}],rates:[{kind:'purchase',aprPercent:24.9,promoAprPercent:null,promoEndsOn:null,feePercent:null,minimumFeePounds:null,label:null},{kind:'cash',aprPercent:29.95,promoAprPercent:null,promoEndsOn:null,feePercent:3,minimumFeePounds:'3.00',label:null}]};
+const deps=(out,decision='ok')=>({decision:async()=>decision,generate:(o,f,s,p,schema,opt)=>gen.generateJson(o,f,s,p,schema,opt,{reserve,call:async(sys,prompt,sch,max,signal,file)=>{calls.push({sys,prompt,file});return typeof out==='function'?out():out;}})});
+const pdf=(extra='')=>Buffer.from('%PDF-1.7\n'+extra+'\n%%EOF');
+test('gate refusal makes no model call',async()=>{
+  for(const d of ['off','unconfigured']){calls=[];const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:'t'},deps(good,d));assert.deepEqual(r,{status:'off'});assert.equal(calls.length,0);}
+});
+test('unprotected PDF is sent inline as application/pdf with no password or local text',async()=>{
+  calls=[];const bytes=pdf('body');
+  const r=await st.readStatementWithAi(owner,{bytes,password:'',text:'EXTRACTED SECRET TEXT'},deps(good));
+  assert.equal(r.status,'ok');assert.equal(r.mode,'pdf');
+  assert.equal(calls.length,1);assert.equal(calls[0].file.mediaType,'application/pdf');assert.ok(calls[0].file.data.equals(bytes));
+  assert.ok(!calls[0].prompt.includes('EXTRACTED SECRET'));
+  assert.equal(r.suggestions.purchaseApr,'24.90');
+  assert.deepEqual(r.suggestions.rates[1],{kind:'cash',annualRateBps:2995,feeBps:300,feeMinMinor:'300'});
+});
+test('protected PDF (password or /Encrypt) never sends PDF bytes or the password, only local text',async()=>{
+  for(const [password,bytes] of [['hunter2secret',pdf()],['',pdf('/Encrypt 5 0 R')]]){
+    calls=[];const r=await st.readStatementWithAi(owner,{bytes,password,text:'closing balance 12.00'},deps(good));
+    assert.equal(r.status,'ok');assert.equal(r.mode,'text');
+    assert.equal(calls[0].file,undefined);
+    const all=JSON.stringify(calls[0]);assert.ok(!all.includes('hunter2secret'));assert.ok(all.includes('closing balance 12.00'));
+  }
+});
+test('oversize PDF skips AI without a call; no text skips for protected',async()=>{
+  calls=[];const big=Buffer.alloc(5*1024*1024+1,65);big.write('%PDF-1.7');
+  assert.equal((await st.readStatementWithAi(owner,{bytes:big,password:'',text:'t'},deps(good))).status,'skipped');
+  assert.equal((await st.readStatementWithAi(owner,{bytes:pdf(),password:'x',text:''},deps(good))).status,'skipped');
+  assert.equal(calls.length,0);
+});
+test('invalid or extra model output is rejected (failed), never throws, attempt released',async()=>{
+  const bads=[{...good,extra:1},{...good,closing:{...good.closing,balance:'12.345'}},{...good,transactions:[{date:'2026-02-31',description:'x',amount:'1'}]},{...good,transactions:Array(201).fill(good.transactions[0])},'text',null,{...good,rates:[{...good.rates[0],aprPercent:5000}]}];
+  for(const bad of bads){released=0;const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:''},deps(bad));assert.deepEqual(r,{status:'failed'},JSON.stringify(bad));assert.equal(released,1);}
+});
+test('provider failure is a soft failure and metadata is statement-only',async()=>{
+  const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:''},deps(()=>{throw new Error('boom');}));
+  assert.deepEqual(r,{status:'failed'});
+  const rec=gen.recentAiRequests(owner);assert.ok(rec.some(x=>x.feature==='statement'&&x.ok===false));assert.ok(rec.every(x=>Object.keys(x).sort().join()==='at,feature,ok'));
+});
+test('suggestions are plain data: the module has no save path',async()=>{
+  const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:''},deps(good));
+  assert.deepEqual(Object.keys(r).sort(),['mode','status','suggestions']);
+  assert.deepEqual(Object.keys(r.suggestions).sort(),['closing','purchaseApr','rates','transactions']);
+});
+test('rates that break the normal rate rules are dropped',async()=>{
+  const bad={...good,rates:[{kind:'other',aprPercent:null,promoAprPercent:null,promoEndsOn:null,feePercent:null,minimumFeePounds:null,label:null},good.rates[0]]};
+  const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:''},deps(bad));
+  assert.deepEqual(r.suggestions.rates.map(x=>x.kind),['purchase']);
+});
+test('rates proposal hand-off validates and is single use',()=>{
+  const p=loadTs('lib/ai/rates-proposal.ts');const id='22222222-2222-4222-8222-222222222222';
+  assert.equal(p.offerRatesProposal({accountId:id,rates:[{kind:'purchase',annualRateBps:2490}],source:'AI'}),true);
+  assert.equal(p.takeRatesProposal('33333333-3333-4333-8333-333333333333'),null);
+  assert.equal(p.takeRatesProposal(id).rates[0].annualRateBps,2490);assert.equal(p.takeRatesProposal(id),null);
+  assert.equal(p.offerRatesProposal({accountId:id,rates:[{kind:'purchase',annualRateBps:-1}],source:''}),false);
+});
