@@ -11,10 +11,16 @@ import { Frame, btn, field, lbl, primaryBtn } from "./frame";
 export function MyAccountScreen({ userId, onNavigate }: { userId: string; onNavigate: (hash: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function out() {
+  const [remembered, setRemembered] = useState(false);
+  useEffect(() => { // the server-stored flag decides; a failed lookup just hides the note
+    fetch("/api/auth/session", { cache: "no-store", headers: { "X-Veloquid-Background": "true" } })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => setRemembered(j?.user?.remember === true)).catch(() => {});
+  }, []);
+  async function out(all = false) {
     if (busy) return;
+    if (all && !confirm("Sign out of Veloquid on every device, including this one?")) return;
     setBusy(true); setError("");
-    const res = await signOut(userId);
+    const res = await signOut(userId, all);
     if (!res.ok) { setError(res.message); setBusy(false); }
   }
   return (
@@ -22,8 +28,10 @@ export function MyAccountScreen({ userId, onNavigate }: { userId: string; onNavi
       <Card>
         <h2 className="mb-1 text-base font-semibold">Your Veloquid account</h2>
         <p className="text-sm text-muted-foreground">Your signed-in workspace uses expiring, revocable sessions. Bank credentials are not collected here.</p>
+        {remembered && <p className="mt-1 text-sm text-muted-foreground">This device stays signed in for up to 30 days of inactivity (90 days at most). Sign out ends this device; Sign out all devices ends every session.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={out} disabled={busy} className={primaryBtn}>{busy ? "Signing out…" : "Sign out"}</button>
+          <button type="button" onClick={() => out()} disabled={busy} className={primaryBtn}>{busy ? "Signing out…" : "Sign out"}</button>
+          <button type="button" onClick={() => out(true)} disabled={busy} className={btn}>Sign out all devices</button>
           <button type="button" onClick={() => onNavigate("#profile")} className={btn}>Edit profile</button>
           <button type="button" onClick={() => onNavigate("#loginsettings")} className={btn}>Change password</button>
         </div>

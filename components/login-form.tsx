@@ -20,6 +20,7 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
             body: JSON.stringify({
               username: data.get("username"),
               password: data.get("password"),
+              remember: data.get("remember") === "on",
             }),
           });
           const result = await r.json();
@@ -54,6 +55,10 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
         required
         disabled={busy}
       />
+      <label className="mt-4 flex items-center gap-2 text-sm">
+        <input type="checkbox" name="remember" disabled={busy} />
+        Keep me signed in on this device
+      </label>
       {error && (
         <p role="alert" className="py-2.5 text-sm text-danger break-words">
           {error}
