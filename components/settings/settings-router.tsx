@@ -5,6 +5,7 @@ import { AboutScreen, HelpScreen, SubscriptionsScreen, SupportScreen } from "./i
 import { LoginScreen, MyAccountScreen, SecurityScreen } from "./account-screens";
 import { CommunicationsScreen, DashboardOptionsScreen, NotificationsScreen } from "./preference-screens";
 import { ProfileScreen, ProfileWizardScreen } from "./profile-screen";
+import { AiSettingsScreen } from "./ai-screen";
 import { SettingsHub } from "./settings-hub";
 import type { SettingsProps } from "./types";
 
@@ -24,6 +25,7 @@ export function SettingsRouter({ hash, ...p }: SettingsProps & { hash: string })
     case "support": return <SupportScreen {...p} />;
     case "help": return <HelpScreen onNavigate={p.onNavigate} />;
     case "profile": return <ProfileScreen userId={p.userId} onNavigate={p.onNavigate} />;
+    case "aisettings": return <AiSettingsScreen {...p} />;
     case "profilewizard": return <ProfileWizardScreen userId={p.userId} onNavigate={p.onNavigate} />;
   }
 }

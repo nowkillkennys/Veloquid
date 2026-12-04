@@ -67,6 +67,7 @@ function checked(value: unknown): Preferences {
     "institutions",
     "feedback",
     "payday",
+    "automaticAi",
   ]);
   if (
     typeof data.view !== "string" ||
@@ -131,6 +132,8 @@ function checked(value: unknown): Preferences {
     return { id, name, kind: row.kind };
   });
   if (data.payday !== undefined) data.payday = checkedPayday(data.payday);
+  if (data.automaticAi !== undefined && typeof data.automaticAi !== "boolean")
+    throw new HttpError(400, "Invalid automatic AI setting");
   return { ...data, institutions } as unknown as Preferences;
 }
 export async function savePreferences(

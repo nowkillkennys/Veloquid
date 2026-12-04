@@ -15,6 +15,8 @@ export interface Preferences {
   institutions: { id: string; name: string; kind: string }[];
   feedback: string;
   /** Optional; absent means automatic (detected) payday. */
+  /** Optional; absent means ON when the server's AI connection is enabled. Strictly boolean when present. */
+  automaticAi?: boolean;
   payday?: { mode: "auto" | "manual"; next: string; frequency: "weekly" | "fourweekly" | "monthly" | "lastworkingday" };
 }
 const context = (owner: string, version: number) =>

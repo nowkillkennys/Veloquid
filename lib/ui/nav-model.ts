@@ -35,7 +35,7 @@ export const EVERYTHING_ELSE: readonly NavLink[] = [
   { label: "Statements", hash: "#statementplaceholder", icon: "statements" },
   { label: "Tags & rules", hash: "#tags", icon: "tags" },
   { label: "Merchants", hash: "#merchants", icon: "merchants" },
-  { label: "Insights & AI", hash: "#insights", icon: "insights" },
+  { label: "Insights & AI", hash: "#aisettings", icon: "insights" },
   { label: "Settings & security", hash: "#settings", icon: "settings" },
   { label: "Profile questions", hash: "#profilewizard", icon: "settings" },
   { label: "Quick tips", hash: "#help", icon: "help" },

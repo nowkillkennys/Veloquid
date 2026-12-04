@@ -1,6 +1,6 @@
 "use client";
 import { useMemo } from "react";
-import { ChevronRight, CalendarClock, Sparkles, Tags } from "lucide-react";
+import { ChevronRight, CalendarClock, Tags } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { formatMinor, relativeTime } from "@/lib/home/money";
 import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
@@ -8,6 +8,7 @@ import { detectRecurring } from "@/lib/home/recurring";
 import { effectivePayday } from "@/lib/bills/payday";
 import { addDays, balanceAfterBills, daysBetween, nextPayday, upcomingBills } from "@/lib/home/bills";
 import type { HomeData } from "@/lib/home/types";
+import { AiCards } from "./ai-cards";
 
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
 const monthOf = (d: string) => d.slice(0, 7);
@@ -19,7 +20,7 @@ function Link({ label, onClick }: { label: string; onClick: () => void }) {
   return <button onClick={onClick} className="mt-2 flex w-full items-center justify-between rounded-xl py-1 text-sm font-semibold text-primary cursor-pointer">{label}<ChevronRight className="h-4 w-4" aria-hidden /></button>;
 }
 
-export function HomeScreen({ data, state, error, stale = false, reload, onNavigate }: { data?: HomeData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
+export function HomeScreen({ userId, data, state, error, stale = false, reload, onNavigate }: { userId: string; data?: HomeData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
   const view = useMemo(() => {
     if (!data) return null;
     const t = today(), tags = tagMap(data.customTags);
@@ -105,7 +106,7 @@ export function HomeScreen({ data, state, error, stale = false, reload, onNaviga
           {view.toPlan > 0 && <button onClick={() => onNavigate("#suggestions")} className="flex w-full items-center gap-3 py-2 text-left text-sm cursor-pointer"><CalendarClock className="h-5 w-5 text-primary" aria-hidden /><span className="flex-1">{view.toPlan} repeating payment{view.toPlan === 1 ? "" : "s"} to plan</span><ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden /></button>}
         </Card>
       )}
-      <p className="flex items-center gap-1 text-xs text-muted-foreground xl:col-span-2"><Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden />AI insights arrive in a later stage.</p>
+      <AiCards userId={userId} onNavigate={onNavigate} />
     </div>
   );
 }

@@ -127,7 +127,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
             {deskAsk ? <PanelRightClose className="h-5 w-5" /> : <PanelRightOpen className="h-5 w-5" />}
           </button>
         </div>
-        {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
+        {onHome && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><HomeScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onAccounts && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenAccount={(id) => openDetail("accountdetail", "account", id)} /></div>}
         {onAddAccount && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AddAccountScreen userId={userId} data={data} state={state} error={error} reload={reload} onNavigate={navigate} onCreated={(id) => { if (id) { setOpenNew(id); reload(); } else { reload(); navigate("#accounts"); } }} /></div>}
         {onAccountDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountDetailScreen userId={userId} accountId={new URLSearchParams(location.search).get("account")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
@@ -147,7 +147,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
         <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", reactRoute && "hidden")}>{children}</div>
         <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
-      <AskPanel open={ask} onOpenChange={setAsk} desktopOpen={deskAsk} />
+      <AskPanel open={ask} onOpenChange={setAsk} desktopOpen={deskAsk} userId={userId} hash={hash} onNavigate={navigate} />
       <EverythingElse open={menu} onOpenChange={setMenu} onNavigate={navigate} userId={userId} />
     </div>
   );

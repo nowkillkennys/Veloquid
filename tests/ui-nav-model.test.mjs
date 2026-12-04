@@ -32,7 +32,7 @@ test('More and leftover routes redirect',()=>{
   assert.equal(redirectFor('#transactions'),null);
 });
 
-const LEGACY_ROUTES='dashboard quickview dashboardoptions accounts accountdetail bankstart addaccount bankmanual connectionmethod bankhandoff bankpreview bankreview bankcomplete catalogentry monzodirect statementplaceholder transactions quicktag budgets reports merchants tags tagrules planner predictionoptions plannersettings suggestions insights bankconnections settings help support profilewizard profile loginsettings'.split(' ');
+const LEGACY_ROUTES='dashboard quickview dashboardoptions accounts accountdetail bankstart addaccount bankmanual connectionmethod bankhandoff bankpreview bankreview bankcomplete catalogentry monzodirect statementplaceholder transactions quicktag budgets reports merchants tags tagrules planner predictionoptions plannersettings suggestions insights bankconnections settings help support profilewizard profile loginsettings aisettings'.split(' ');
 test('every legacy More-screen route stays reachable or is an approved removal',()=>{
   const reachable=new Set([...TABS.flatMap(t=>[t.hash,...t.peek.map(l=>l.hash)]),...EVERYTHING_ELSE.map(l=>l.hash)].filter(Boolean));
   const more='quickview planner reports tags settings onboarding merchants help support connectionstatus profilewizard reportwelcome feedbackpreview'.split(' ');

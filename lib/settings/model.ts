@@ -3,7 +3,7 @@ import type { PlannerEvent } from "../home/types";
 /** Hashes rendered by the React settings family (the ☰ "Settings & security" and "Profile questions" entries). */
 export const SETTINGS_ROUTES = [
   "settings", "accountsettings", "authpreview", "loginsettings", "securitypreview", "subscriptions", "notifications",
-  "communications", "dashboardoptions", "about", "support", "help", "profile", "profilewizard",
+  "communications", "dashboardoptions", "about", "support", "help", "profile", "profilewizard", "aisettings",
 ] as const;
 export type SettingsRoute = (typeof SETTINGS_ROUTES)[number];
 export const isSettingsRoute = (name: string): name is SettingsRoute => (SETTINGS_ROUTES as readonly string[]).includes(name);
@@ -13,6 +13,7 @@ export const HUB_LINKS: readonly { hash: string; label: string; hint: string }[]
   { hash: "#profilewizard", label: "Profile questions", hint: "Answer step by step; every question is optional" },
   { hash: "#notifications", label: "Notifications", hint: "Saved preferences; delivery is not configured" },
   { hash: "#communications", label: "Communication preferences", hint: "Saved preferences; delivery is not configured" },
+  { hash: "#aisettings", label: "Insights & AI", hint: "Automatic AI switch, what is sent and your allowance" },
   { hash: "#dashboardoptions", label: "Dashboard options", hint: "Categories and credits on Home" },
   { hash: "#subscriptions", label: "Subscriptions & recurring bills", hint: "Your saved planner series" },
   { hash: "#loginsettings", label: "Login", hint: "Change your password" },
