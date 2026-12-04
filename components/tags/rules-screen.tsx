@@ -78,7 +78,7 @@ export function RulesScreen({ userId, data, state, error, reload, onNavigate }: 
     if (problem) { setFailure(problem); return; }
     void run(buildRuleSave(s, draft, editing), (r) => `Rule saved. ${draft.applyExisting ? `${entries(r.taggedCount ?? 0)} tagged now. ` : ""}Matching new imports are tagged automatically.`, true);
   }
-  const edit = (rule: AutoRule) => { setEditing(rule); setDraft(draftFromRule(rule)); setMessage(""); setFailure(""); };
+  const edit = (rule: AutoRule) => { setEditing(rule); setDraft(draftFromRule(rule)); setMessage(""); setFailure(""); void load(rule.merchant); };
   const cancelEdit = () => { setEditing(null); setDraft(blankDraft()); setFailure(""); };
   const starter = s.starter;
   return (
@@ -140,7 +140,7 @@ export function RulesScreen({ userId, data, state, error, reload, onNavigate }: 
           <DialogHeader><DialogTitle>Remove the rule for {removing?.merchant}?</DialogTitle><DialogDescription>Future imports will no longer be tagged by this rule. Tags already given to existing transactions are kept.</DialogDescription></DialogHeader>
           <DialogFooter>
             <button type="button" onClick={() => setRemoving(null)} disabled={busy} className={btn}>Cancel</button>
-            <button type="button" disabled={busy} onClick={() => { const r = removing; if (!r) return; setRemoving(null); void run(buildRuleRemove(s, r.id), () => "Rule removed. Existing transaction tags were retained.", editing?.id === r.id); }} className={`${btn} border-transparent bg-danger text-white hover:bg-danger`}>Remove rule</button>
+            <button type="button" disabled={busy} onClick={() => { const r = removing; if (!r) return; setRemoving(null); void run(buildRuleRemove(s, r.id), () => "Rule removed. Existing transaction tags were retained.", editing?.id === r.id); }} className={`${btn} border-transparent bg-danger text-danger-foreground hover:bg-danger`}>Remove rule</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

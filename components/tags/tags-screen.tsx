@@ -129,7 +129,7 @@ export function TagsScreen({ userId, data, state, error, stale = false, reload, 
           {dialogError && <p role="alert" className="text-sm text-danger">{dialogError}</p>}
           <DialogFooter>
             <button type="button" onClick={() => setDeleting(null)} disabled={busy} className={btn}>Cancel</button>
-            <button type="button" onClick={remove} disabled={busy} className={`${btn} border-transparent bg-danger text-white hover:bg-danger`}>{busy ? "Deleting…" : "Delete tag"}</button>
+            <button type="button" onClick={remove} disabled={busy} className={`${btn} border-transparent bg-danger text-danger-foreground hover:bg-danger`}>{busy ? "Deleting…" : "Delete tag"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
