@@ -7,7 +7,7 @@ import { Failed, Frame, Loading, btn } from "./frame";
 import { usePreferences } from "./use-preferences";
 import type { SettingsProps } from "./types";
 
-export const AI_SENT_STATEMENT = "Google Gemini via your AI Studio key. What you ask a summary of your saved data and your money profile notes are sent, and that may include account names, numbers, balances, transaction descriptions and amounts. On the free tier, Google may use this data.";
+export const AI_SENT_STATEMENT = "Google Gemini via your AI Studio key. What you ask, a summary of your saved data and your money profile notes are sent, and that may include account names, numbers, balances, transaction descriptions and amounts. On the free tier, Google may use this data.";
 const time = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const FEATURE = { ask: "Ask", insights: "Home insights", statement: "Statement reading", sort: "Sort helper", outgoings: "Outgoings finder" } as const;
 
