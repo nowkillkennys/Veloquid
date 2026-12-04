@@ -156,9 +156,11 @@ function checked(value: unknown): Preferences {
   if (data.pushTypes !== undefined) {
     const t = data.pushTypes as Record<string, unknown>;
     if (!t || typeof t !== "object" || Array.isArray(t)) throw new HttpError(400, "Invalid notification types");
-    onlyFields(t, ["transactions", "bills", "payday", "budgets"]);
+    onlyFields(t, ["transactions", "bills", "payday", "budgets", "bankConsent"]);
     for (const k of ["transactions", "bills", "payday", "budgets"]) if (typeof t[k] !== "boolean") throw new HttpError(400, "Invalid notification types");
-    data.pushTypes = { transactions: t.transactions, bills: t.bills, payday: t.payday, budgets: t.budgets };
+    // bankConsent (bank access renewal reminders) is optional so existing saved choices stay valid; absent = on.
+    if (t.bankConsent !== undefined && typeof t.bankConsent !== "boolean") throw new HttpError(400, "Invalid notification types");
+    data.pushTypes = { transactions: t.transactions, bills: t.bills, payday: t.payday, budgets: t.budgets, ...(t.bankConsent !== undefined ? { bankConsent: t.bankConsent } : {}) };
   }
   if (data.pushHideAmounts !== undefined && typeof data.pushHideAmounts !== "boolean")
     throw new HttpError(400, "Invalid notification amount setting");

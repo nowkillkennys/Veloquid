@@ -5,6 +5,8 @@ import { loadPlanner } from "../planner-storage";
 import { loadPreferences } from "../preference-storage";
 import { loadTags } from "../tags";
 import { listMonzoStates, monzoSchemaReady } from "../monzo/storage";
+import { endutePresent, loadWorkspace } from "../endute/storage";
+import { consentReminders } from "../endute/consent";
 import { formatMinor } from "@/lib/home/money";
 import { tagMap } from "@/lib/home/spending";
 import { addDays, nextPayday } from "@/lib/home/bills";
@@ -47,6 +49,7 @@ async function newTransactions(owner: string) {
     const ledger = await loadLedger(c, owner);
     const imported = new Set<string>();
     if (await monzoSchemaReady(c)) for (const row of await listMonzoStates(c, owner, "connection")) for (const s of row.data.sources) if (s.ledgerId) imported.add(s.ledgerId);
+    if (await endutePresent(c)) for (const s of (await loadWorkspace(c, owner)).data.sources) if (s.ledgerId) imported.add(s.ledgerId);
     const since = addDays(london(), -3);
     const baseline = await claimSent(c, owner, "tx-baseline");
     const fresh = [];
@@ -100,7 +103,7 @@ export function dailyChecks(owner: string, now = new Date()) {
     }));
     const prefs = data.prefs, hide = prefs?.pushHideAmounts === true;
     const due = data.planner.events.filter((e) => !e.paid && BigInt(e.amountMinor) < 0n && e.date === tomorrow);
-    const messages: { type: "bills" | "payday"; key: string; message: PushMessage }[] = [];
+    const messages: { type: "bills" | "payday" | "bankConsent"; key: string; message: PushMessage }[] = [];
     if (due.length) messages.push({ type: "bills", key: `bills:${tomorrow}:${due.map((e) => e.id).sort().join(",")}`.slice(0, 190), message: hide ? {
       title: due.length > 1 ? `${due.length} bills are due tomorrow` : "A bill is due tomorrow", body: "Open Veloquid to see which.", route: "#planner", tag: "bills" } : {
       title: due.length > 1 ? `${due.length} bills due tomorrow` : "Bill due tomorrow",
@@ -109,6 +112,8 @@ export function dailyChecks(owner: string, now = new Date()) {
     const recurring = detectRecurring(data.ledger.transactions, data.planner.events.map((e) => e.name));
     const payday = effectivePayday(nextPayday({ today, events: data.planner.events, recurring, after: "tomorrow" }), prefs?.payday ?? null, today, "tomorrow");
     if (payday && payday.date === tomorrow) messages.push({ type: "payday", key: `payday:${tomorrow}`, message: hide ? { title: "Reminder for tomorrow", body: "Open Veloquid for details.", route: "#dashboard", tag: "payday" } : { title: "Payday tomorrow", body: "Your payday is expected tomorrow.", route: "#dashboard", tag: "payday" } });
+    const consent = await forOwner(owner, async (c) => ((await endutePresent(c)) ? (await loadWorkspace(c, owner)).data.accounts : []));
+    for (const r of consentReminders(consent, today)) messages.push({ type: "bankConsent", key: r.key, message: { title: "Bank access needs renewing", body: hide ? "Open Veloquid for details." : r.body, route: "#bankconnections", tag: "bankconsent" } });
     for (const m of messages) {
       // Claim only when allowed, so turning a type on later still sends today's reminder once.
       if (!typeAllowed(prefs, m.type)) continue;

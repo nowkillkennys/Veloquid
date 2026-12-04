@@ -10,6 +10,7 @@ const TYPES = [
   ["bills", "Bills due tomorrow", "Needs “Upcoming payment reminders” on"],
   ["payday", "Payday tomorrow", "Needs “Upcoming payment reminders” on"],
   ["budgets", "Budget over its limit", "When spending passes a budget's limit"],
+  ["bankConsent", "Bank access renewal", "7 days and 1 day before a bank connection in Endute needs renewing"],
 ] as const;
 type Key = (typeof TYPES)[number][0];
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "not yet");
@@ -27,7 +28,7 @@ export function PushControls({ userId, data, busy, set }: { userId: string; data
   useEffect(() => { void refresh(); }, [refresh]);
   if (!status) return <p className="text-sm text-muted-foreground">Checking notification support…</p>;
   if (!status.configured) return <Card><CardTitle>Push notifications</CardTitle><p className="text-sm text-muted-foreground">Push notifications are not set up on this server, so nothing is sent to your devices. Your choices above are still saved.</p></Card>;
-  const types = { transactions: true, bills: true, payday: true, budgets: true, ...(data.pushTypes as Partial<Record<Key, boolean>> | undefined) };
+  const types = { transactions: true, bills: true, payday: true, budgets: true, bankConsent: true, ...(data.pushTypes as Partial<Record<Key, boolean>> | undefined) };
   const needsHomeScreen = isIos() && !isStandalone();
   const supported = pushSupported() && !needsHomeScreen;
   const subscribedHere = here !== null;
