@@ -34,6 +34,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
   const [removeError, setRemoveError] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [syncing, setSyncing] = useState(false);
   const removeKey = useRef<string | null>(null);
   const account = data?.accounts.find((a) => a.id === accountId);
   const parent = account?.parentAccountId ? data?.accounts.find((a) => a.id === account.parentAccountId) : undefined;
@@ -66,7 +67,6 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
   ];
   const conflict = () => setNote("This account changed elsewhere — reloaded the latest details. Check them and try again.");
 
-  const [syncing, setSyncing] = useState(false);
   async function syncNow() {
     if (!link || syncing) return;
     setSyncing(true); setNote("");
