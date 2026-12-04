@@ -10,6 +10,7 @@ import {
   BALANCE_CONFIRM, DISCONNECT_BANK_CONFIRM, attemptText, buildMapChoices, providerHandoff, providersEnabled, startDestination, statusText, validStatus,
   type BankAttempt, type BankConnectionRow, type BankDetail, type BankingStatusView,
 } from "@/lib/banking/hub";
+import { EnduteCard } from "@/components/endute/endute-card";
 import { bankCommand, checkBankSession, readBankConnection, readBankConnections, readBankingStatus } from "@/lib/client/banking";
 
 interface Props { userId: string; data?: WorkspaceData; state: "loading" | "ready" | "error"; error?: string; stale?: boolean; reload: () => void; onNavigate: (hash: string) => void }
@@ -95,6 +96,8 @@ export function BankConnectionsScreen({ userId, data, reload, onNavigate }: Prop
         <button type="button" onClick={() => onNavigate("#monzodirect")} className={`mt-1 flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>{monzo?.phase === "connected" ? "Manage Monzo" : "Set up Monzo"}<ChevronRight className="h-4 w-4" aria-hidden /></button>
       </Card>
 
+      <EnduteCard userId={userId} onNavigate={onNavigate} reload={reload} />
+
       <Card aria-label="Bank-feed providers">
         <CardTitle>Bank-feed providers</CardTitle>
         {statusState === "loading" && <p role="status" className={note}>Loading…</p>}
@@ -105,7 +108,7 @@ export function BankConnectionsScreen({ userId, data, reload, onNavigate }: Prop
         </>)}
         {status && (<div className="mt-2 flex flex-col gap-2">
           {status.providers.map((p) => <div key={p.id} className="rounded-xl border border-border p-3 text-sm"><strong>{p.name}</strong><p className={note}>{p.enabled ? "Enabled" : providerHandoff(p.id)}</p></div>)}
-          <p className={note}>Plaid declined production access for personal use. Its Sandbox contains synthetic test data only. Enable Banking access and UK coverage remain unconfirmed. No other bank-feed provider has been selected. No authorisation has started and no account has been connected through these providers.</p>
+          <p className={note}>Plaid declined production access for personal use. Its Sandbox contains synthetic test data only. Enable Banking access and UK coverage remain unconfirmed. Endute (above) is the selected UK bank-feed provider, handled separately from these aggregators. No authorisation has started and no account has been connected through the aggregators.</p>
           <h3 className="text-sm font-semibold">Initial institutions</h3>
           <ul className="m-0 list-none p-0 text-sm text-muted-foreground">{status.institutions.map((i) => <li key={i.id}>{i.name} — coverage unconfirmed</li>)}</ul>
         </div>)}
