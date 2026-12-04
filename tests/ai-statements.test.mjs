@@ -7,7 +7,7 @@ const reserve=async()=>()=>{released++;};
 const gen=loadTs('lib/server/ai/generate.ts',{'../insights/usage':{reserveAiAttempt:reserve},'../insights/snapshot':{aiModel:'test-model'}});
 const st=loadTs('lib/server/ai/statement.ts',{'./gate':{aiDecision:async()=>'ok'},'./generate':gen});
 const good={closing:{date:'2026-11-06',balance:'1234.50',limit:'5000',minimumPayment:'25',dueDate:'2026-12-01'},transactions:[{date:'2026-10-20',description:'TESCO STORES',amount:'-12.34'}],rates:[{kind:'purchase',aprPercent:24.9,promoAprPercent:null,promoEndsOn:null,feePercent:null,minimumFeePounds:null,label:null},{kind:'cash',aprPercent:29.95,promoAprPercent:null,promoEndsOn:null,feePercent:3,minimumFeePounds:'3.00',label:null}]};
-const deps=(out,decision='ok')=>({decision:async()=>decision,generate:(o,f,s,p,schema,opt)=>gen.generateJson(o,f,s,p,schema,opt,{reserve,call:async(sys,prompt,sch,max,signal,file)=>{calls.push({sys,prompt,file});return typeof out==='function'?out():out;}})});
+const deps=(out,decision='ok')=>({decision:async()=>decision,generate:(o,f,s,p,schema,opt)=>(gen.clearAiFeatureUse(),gen.generateJson)(o,f,s,p,schema,opt,{reserve,call:async(sys,prompt,sch,max,signal,file)=>{calls.push({sys,prompt,file});return typeof out==='function'?out():out;}})});
 const pdf=(extra='')=>Buffer.from('%PDF-1.7\n'+extra+'\n%%EOF');
 test('gate refusal makes no model call',async()=>{
   for(const d of ['off','unconfigured']){calls=[];const r=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:'t'},deps(good,d));assert.deepEqual(r,{status:'off'});assert.equal(calls.length,0);}
