@@ -174,7 +174,7 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
   if (!loaded && !status) return <Frame title="Connect Monzo directly" back="#bankstart" backLabel="Add account" onNavigate={onNavigate}><p role="status" className={note}>Loading…</p>{err && <Failed message={err} retry={() => act.status()} />}</Frame>;
   return (
     <Frame title={connected ? "Monzo" : "Connect Monzo directly"} back="#bankstart" backLabel="Back to Add account" onNavigate={onNavigate}>
-      <p className="text-sm text-muted-foreground">Read-only access for your own Monzo account. Your password stays with Monzo. Nothing goes to AI automatically.</p>
+      <p className="text-sm text-muted-foreground">Read-only access for your own Monzo account. Your password stays with Monzo. If automatic AI is on (Settings, Insights &amp; AI), a summary of your saved data, including imported Monzo transactions, may be sent to Google Gemini.</p>
       <div aria-live="polite">{(msg || busy) && <p role="status" className="text-sm">{msg || "Working…"}</p>}{err && <p role="alert" className="text-sm text-danger">{err}</p>}</div>
 
       <Card aria-label="Monzo connection">
