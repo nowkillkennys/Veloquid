@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomBytes} from 'node:crypto';
+process.env.VELOQUID_COMMAND_KEY=randomBytes(32).toString('hex'); // fingerprinting runs before database access
 import {loadTs} from './helpers/load-ts.mjs';
 // Validation runs before any database access; a sentinel forOwner proves a payload passed it.
 const reached=new Error('reached database');

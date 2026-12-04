@@ -132,7 +132,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
           <ul className="m-0 list-none p-0">
             {g.rows.map((e) => (
               <li key={e.id} className={`flex items-center justify-between gap-2 py-1.5 ${e.paid ? "opacity-60" : ""}`}>
-                <button type="button" aria-label={`Edit ${e.name}`} onClick={() => setEditing(e)} className={`min-h-[44px] min-w-0 flex-1 rounded-xl text-left text-sm cursor-pointer ${focus}`}>
+                <button type="button" title={`Edit ${e.name}`} onClick={() => setEditing(e)} className={`min-h-[44px] min-w-0 flex-1 rounded-xl text-left text-sm cursor-pointer ${focus}`}>
                   <span className="block truncate">{e.name}</span>
                   <span className="block text-xs text-muted-foreground">{e.paid ? "Paid" : e.frequency ?? "One-off"}{e.seriesId ? " · Series" : ""}{view.accountName(e.account) ? ` · ${view.accountName(e.account)}` : " · Account removed — edit to assign another"}</span>
                 </button>
@@ -173,7 +173,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
           {dialogError && <p role="alert" className="text-sm text-danger">{dialogError}</p>}
           <DialogFooter>
             <button type="button" onClick={() => setRemoving(null)} disabled={busy} className={btn}>Cancel</button>
-            <button type="button" onClick={remove} disabled={busy} className={`${btn} border-transparent bg-danger text-white hover:bg-danger`}>{busy ? "Deleting…" : "Delete predictions"}</button>
+            <button type="button" onClick={remove} disabled={busy} className={`${btn} border-transparent bg-danger text-danger-foreground hover:bg-danger`}>{busy ? "Deleting…" : "Delete predictions"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

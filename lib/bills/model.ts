@@ -37,7 +37,7 @@ export function parseAmount(text: string): bigint | null {
   const pence = BigInt(p) * 100n + BigInt((f + "00").slice(0, 2));
   return pence >= 1n && pence <= 100000000n ? pence : null;
 }
-export const validDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= "1900-01-01" && v <= "9999-12-31" && new Date(v + "T12:00:00Z").toISOString().slice(0, 10) === v;
+export const validDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= "1900-01-01" && v <= "9999-12-31" && Number.isFinite(Date.parse(v + "T12:00:00Z")) && new Date(v + "T12:00:00Z").toISOString().slice(0, 10) === v;
 export function poundsText(minor: string): string {
   const v = BigInt(minor), abs = v < 0n ? -v : v;
   return `${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`;
