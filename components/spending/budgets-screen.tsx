@@ -15,12 +15,14 @@ const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 const btn = `inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 const today = () => new Date().toLocaleDateString("en-CA");
 const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+/** Period windows are [start, end); show the last included day, as the legacy screen did. */
+const lastDay = (end: string) => { const d = new Date(end + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
 function Bar({ label, progress, colour }: { label: string; progress: Pick<Progress, "percent" | "barPercent" | "over">; colour?: string }) {
   return (
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.barPercent}
       aria-valuetext={`${progress.percent}% used${progress.over ? ", over budget" : ""}`} className="h-2.5 overflow-hidden rounded-full bg-muted">
-      <div className={`h-full rounded-full ${progress.over ? "bg-danger" : ""}`} style={{ width: `${progress.barPercent}%`, ...(progress.over || !colour ? {} : { background: colour }) }} />
+      <div className={`h-full rounded-full ${progress.over ? "bg-danger" : colour ? "" : "bg-primary"}`} style={{ width: `${progress.barPercent}%`, ...(progress.over || !colour ? {} : { background: colour }) }} />
     </div>
   );
 }
@@ -82,7 +84,7 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
       <Card>
         <div className="flex items-baseline justify-between gap-2">
-          <CardTitle>{set.duration} · {day(view.window.start)} to {day(view.window.end)}</CardTitle>
+          <CardTitle>{set.duration} · {day(view.window.start)} to {day(lastDay(view.window.end))}</CardTitle>
           <button type="button" onClick={() => setPeriod(true)} className={`min-h-[44px] rounded-xl px-2 text-sm font-semibold text-primary cursor-pointer ${focus}`}>Change period</button>
         </div>
         {set.budgets.length > 0 && (
@@ -108,7 +110,7 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
             )}
             {b.tagIds.length !== names.length && <p className="text-xs text-muted-foreground">Some tracked tags are unavailable.</p>}
             <div className="mt-1 flex flex-wrap gap-2">
-              <button type="button" data-budget-detail={b.id} aria-label={`Details for ${b.name}`} onClick={() => onOpenBudget(b.id)} className={btn}>Details</button>
+              <button type="button" data-budget-open={b.id} aria-label={`Details for ${b.name}`} onClick={() => onOpenBudget(b.id)} className={btn}>Details</button>
               <button type="button" aria-label={`Edit ${b.name} budget`} onClick={() => setEditing(b)} className={btn}>Edit</button>
               <button type="button" aria-label={`Remove ${b.name} budget`} onClick={() => { setDialogError(""); setRemoving(b); }} className={btn}>Remove</button>
             </div>

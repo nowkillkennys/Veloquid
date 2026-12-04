@@ -36,7 +36,13 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onAccounts = hash !== null && normaliseHash(hash) === "#accounts";
   const onAccountDetail = hash !== null && normaliseHash(hash) === "#accountdetail";
   const onTransactionDetail = hash !== null && normaliseHash(hash) === "#transactiondetail";
-  const openDetail = (route: string, param: string, id: string) => {
+  const openDetail = async (route: string, param: string, id: string) => {
+    // Legacy-rendered detail routes resolve the id from the legacy renderer's own copies, which don't yet
+    // include records just created in a React screen; refresh them first so the selection isn't dropped.
+    if (route === "budgetdetail") {
+      const legacy = window as unknown as { veloquidLedgerRefresh?: () => Promise<unknown> };
+      try { await legacy.veloquidLedgerRefresh?.(); } catch { /* legacy bridge shows its own error */ }
+    }
     const u = new URL(location.href);
     u.searchParams.set(param, id);
     u.hash = route;
