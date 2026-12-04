@@ -127,3 +127,6 @@ Fix on a new branch from main, in this order:
 10. Peek payday uses effectivePayday (lib/ui/peek-highlights.ts:43).
 11. All client command modules use lib/client/request.ts (Sign-in changed redirect).
 Nits: toRates duplicate kinds; shared class constants; double refresh on focus+visibility; AppShell route table.
+
+### Ultrareview fixes 2–11 done on branch fix/ultrareview-findings (2026-12-04)
+Items 2–11 and the toRates/shared-constant nits are fixed (item 1, idle timeout, is on a separate branch). Notes: AI sub-caps (insights 3/day, statement 4/day) are in memory per owner and reset on restart; the shared DB cap stays 10. Statement extract is deadline-based (75 s budget, AI skipped under 8 s left). AppShell route-table refactor and the focus+visibility double refresh were not done.
