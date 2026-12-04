@@ -19,7 +19,9 @@ export interface ContextInput{accounts:AccountView[];transactions:Transaction[];
 const bytes=(value:unknown)=>Buffer.byteLength(JSON.stringify(value),'utf8');
 /** Pure: what the model may see, built only from the owner's saved records (accounts have no stored sort code or account number, so none can appear).
  * Bounded by `cap` UTF-8 bytes; trimming is deterministic: oldest transactions first, then budgets, then rates, then bills. */
-export function composeContext(input:ContextInput,now:Date,cap=AI_PAYLOAD_CAP_BYTES){
+/** Room kept free for the question, route list and wrapper that are added around the context before sending. */
+export const CONTEXT_CAP_BYTES=AI_PAYLOAD_CAP_BYTES-2048;
+export function composeContext(input:ContextInput,now:Date,cap=CONTEXT_CAP_BYTES){
  const today=now.toISOString().slice(0,10),month=today.slice(0,7),tags=tagMap(input.customTags);
  const all=[...BUILTIN_TAGS,...input.customTags].map(t=>t.id);
  const names=new Map(input.accounts.map(a=>[a.id,a.name]));

@@ -32,7 +32,7 @@ export function AiSettingsScreen(p: SettingsProps) {
     <Frame title="Insights & AI" back="#settings" backLabel="Settings" onNavigate={p.onNavigate}>
       <Card>
         <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 py-1">
-          <span className="text-sm"><span className="font-medium">Automatic AI</span><span className="block text-xs text-muted-foreground">Ask and the insight cards on Home. Off stops all AI sending immediately.</span></span>
+          <span className="text-sm"><span className="font-medium">Automatic AI</span><span className="block text-xs text-muted-foreground">On by default. Off stops all automatic AI sending. Money insights' Explain still asks each time.</span></span>
           <input type="checkbox" role="switch" checked={on} disabled={prefs.saving} onChange={(e) => void change(e.target.checked)} className="h-5 w-5 shrink-0" />
         </label>
         {status && !status.configured && <p className="mt-1 text-xs text-muted-foreground">AI is not configured on this server, so nothing is sent whatever this switch says.</p>}

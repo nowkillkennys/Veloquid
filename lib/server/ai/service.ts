@@ -1,7 +1,7 @@
 import {z,ZodError} from 'zod';
 import {HttpError} from '../http';
 import {AI_ROUTES,type AiCard,type AiSuggestion,type AiStatus} from '@/lib/ai/routes';
-import {aiConfigured,aiDecision,requireAi} from './gate';
+import {aiConfigured,aiDecision,readAutomaticAi,requireAi} from './gate';
 import {generateJson,recentAiRequests} from './generate';
 import {buildAiContext} from './context';
 import {AI_DAILY_LIMIT} from '../insights/usage';
@@ -50,7 +50,7 @@ export async function aiInsights(owner:string,options:{refresh?:boolean}={},deps
  return view(target);
 }
 export async function aiStatus(owner:string):Promise<AiStatus>{
- const decision=await aiDecision(owner);
+ const decision=await aiDecision(owner),enabled=await readAutomaticAi(owner);
  const used=await forOwner(owner,async c=>Number((await c.query("SELECT attempts FROM ai_usage WHERE user_id=$1 AND day=(now() AT TIME ZONE 'UTC')::date",[owner])).rows[0]?.attempts??0));
- return {configured:aiConfigured(),enabled:decision!=='off',allowed:decision==='ok',limit:AI_DAILY_LIMIT,used,remaining:Math.max(0,AI_DAILY_LIMIT-used),recent:recentAiRequests(owner)};
+ return {configured:aiConfigured(),enabled,allowed:decision==='ok',limit:AI_DAILY_LIMIT,used,remaining:Math.max(0,AI_DAILY_LIMIT-used),recent:recentAiRequests(owner)};
 }

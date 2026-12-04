@@ -45,7 +45,7 @@ function AskBody({ userId, hash, onNavigate, onClose }: { userId: string; hash: 
         )}
         {answer && (
           <section aria-label="Answer" className="rounded-xl border border-border p-3">
-            <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-ask"><Sparkles className="h-3.5 w-3.5" aria-hidden />✦ AI</p>
+            <p className="mb-1 text-xs font-semibold text-ask">✦ AI</p>
             <p className="whitespace-pre-wrap">{answer.text}</p>
             {answer.suggestions.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{answer.suggestions.map((s) => <button key={s.route + s.label} type="button" onClick={() => go(s.route)} className={`min-h-[44px] rounded-xl border border-border px-3 text-sm font-medium cursor-pointer hover:bg-muted ${focus}`}>{s.label}</button>)}</div>}
             <p className="mt-2 text-xs text-muted-foreground">A suggestion from AI, not financial advice. Nothing is changed or saved.</p>

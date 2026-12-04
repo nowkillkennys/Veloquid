@@ -38,3 +38,10 @@ test('loads only the given owner\'s records',async()=>{
   assert.ok(calls.length>=7);
   for(const c of calls)assert.equal(c[1]??c.at(-1),owner,JSON.stringify(c));
 });
+test('Ask payload with a 500-char question and all routes stays under the cap',()=>{
+  const big=Array.from({length:1000},(_,i)=>({...txs[0],id:'b'+i,date:'2026-12-0'+(1+(i%3)),name:'é'.repeat(80)+i}));
+  const context=ctx.composeContext({...input,transactions:big},now);
+  const routes=Array.from({length:16},(_,i)=>'#route'+i);
+  const payload={question:'q'.repeat(500),screen:'#dashboard',allowedRoutes:routes,context};
+  assert.ok(Buffer.byteLength(JSON.stringify(payload),'utf8')<=32000);
+});

@@ -49,5 +49,5 @@ export async function generateJson<T>(owner:string,feature:AiFeature,systemText:
  }catch{
   recordAiRequest(owner,feature,false,deps.now?.());
   throw new HttpError(502,'AI could not answer right now. Nothing was changed.');
- }finally{await release().catch(()=>{});}
+ }finally{try{await release();}catch{/* lease expires by itself */}}
 }
