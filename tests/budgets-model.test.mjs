@@ -72,3 +72,18 @@ test('command builders keep other budgets, version, period and colour',()=>{
   assert.deepEqual(m.buildBudgetRemove(set,'b1').budgets.map(b=>b.id),['b2']);
   const p=m.buildBudgetPeriod(set,'Monthly','2026-12-15');assert.equal(p.duration,'Monthly');assert.equal(p.start,'2026-12-15');assert.equal(p.budgets.length,2);
 });
+test('budgetTransactions lists counted rows newest first with the largest outgoing amount',()=>{
+  const rows=[tx({amountMinor:-4250,tagId:'tag-2',date:'2026-12-02'}),tx({amountMinor:-9000,tagId:'tag-2',date:'2026-12-09'}),tx({amountMinor:-100,tagId:'tag-3'}),tx({amountMinor:-500,tagId:'tag-2',transferId:'x'}),tx({amountMinor:-700,tagId:'tag-2',excludeFromReports:true}),tx({amountMinor:-800,tagId:'tag-2',date:'2027-01-01'}),tx({amountMinor:1000,tagId:'tag-2',date:'2026-12-03'})];
+  const r=m.budgetTransactions(budget,rows,tags,win);
+  assert.deepEqual(r.rows.map(x=>x.date),['2026-12-09','2026-12-03','2026-12-02']);
+  assert.equal(r.largestMinor,9000n);
+  assert.equal(m.budgetTransactions({...budget,tagIds:[]},rows,tags,win).largestMinor,0n);
+});
+test('presets match the legacy examples and resolve tags by name',()=>{
+  assert.deepEqual(m.BUDGET_PRESETS.map(p=>[p.name,p.limit]),[['Food & groceries',300],['Home & bills',1400],['Getting around',120],['Leisure & shopping',250]]);
+  const avail=[...tags.values()];
+  const d=m.presetDraft(m.BUDGET_PRESETS[1],avail,[]);
+  assert.equal(d.limit,'1400.00');assert.equal(d.tagIds.length,2);
+  assert.equal(m.presetDraft(m.BUDGET_PRESETS[0],avail,['food & groceries']).name,'Food & groceries 2');
+  assert.deepEqual(m.presetDraft({name:'X',tags:['Nope'],limit:5},avail,[]).tagIds,[]);
+});

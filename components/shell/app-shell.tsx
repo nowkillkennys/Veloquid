@@ -7,6 +7,7 @@ import { AddAccountScreen } from "@/components/accounts/add-account-screen";
 import { AccountDetailScreen } from "@/components/accounts/account-detail-screen";
 import { TransactionDetailScreen } from "@/components/spending/transaction-detail-screen";
 import { BudgetsScreen } from "@/components/spending/budgets-screen";
+import { BudgetDetailScreen } from "@/components/spending/budget-detail-screen";
 import { ReportScreen } from "@/components/spending/report-screen";
 import { QuickTagScreen } from "@/components/spending/quick-tag-screen";
 import { TagsScreen } from "@/components/tags/tags-screen";
@@ -53,13 +54,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onAccounts = hash !== null && normaliseHash(hash) === "#accounts";
   const onAccountDetail = hash !== null && normaliseHash(hash) === "#accountdetail";
   const onTransactionDetail = hash !== null && normaliseHash(hash) === "#transactiondetail";
-  const openDetail = async (route: string, param: string, id: string) => {
-    // Legacy-rendered detail routes resolve the id from the legacy renderer's own copies, which don't yet
-    // include records just created in a React screen; refresh them first so the selection isn't dropped.
-    if (route === "budgetdetail") {
-      const legacy = window as unknown as { veloquidLedgerRefresh?: () => Promise<unknown> };
-      try { await legacy.veloquidLedgerRefresh?.(); } catch { /* legacy bridge shows its own error */ }
-    }
+  const openDetail = (route: string, param: string, id: string) => {
     const u = new URL(location.href);
     u.searchParams.set(param, id);
     u.hash = route;
@@ -67,6 +62,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
     dispatchEvent(new HashChangeEvent("hashchange"));
   };
   const onSpending = hash !== null && normaliseHash(hash) === "#transactions";
+  const onBudgetDetail = hash !== null && normaliseHash(hash) === "#budgetdetail";
   const onBudgets = hash !== null && normaliseHash(hash) === "#budgets";
   const onReports = hash !== null && normaliseHash(hash) === "#reports";
   const onQuickTag = hash !== null && normaliseHash(hash) === "#quicktag";
@@ -82,7 +78,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onHome = hash !== null && normaliseHash(hash) === "#dashboard";
   const onAddAccount = hash !== null && normaliseHash(hash) === "#bankstart";
   const onSettings = hash !== null && isSettingsRoute(normaliseHash(hash).slice(1));
-  const reactRoute = onSettings || onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onReports || onQuickTag || onTags || onTagRules || onMerchants || onPlanner || onSuggestions || onInsights || onStatements || onMonzo || onBankConnections;
+  const reactRoute = onSettings || onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onBudgetDetail || onReports || onQuickTag || onTags || onTagRules || onMerchants || onPlanner || onSuggestions || onInsights || onStatements || onMonzo || onBankConnections;
   // Legacy screens save through their own bridge, so refresh in the background when returning to a React screen.
   const wasReact = useRef<boolean | null>(null);
   useEffect(() => {
@@ -121,6 +117,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
         {onAccountDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><AccountDetailScreen userId={userId} accountId={new URLSearchParams(location.search).get("account")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
         {onSpending && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SpendingScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
         {onBudgets && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BudgetsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenBudget={(id) => openDetail("budgetdetail", "budget", id)} /></div>}
+        {onBudgetDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BudgetDetailScreen userId={userId} budgetId={new URLSearchParams(location.search).get("budget")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenTransaction={(id) => openDetail("transactiondetail", "transaction", id)} /></div>}
         {onReports && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><ReportScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onQuickTag && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><QuickTagScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onTags && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><TagsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}

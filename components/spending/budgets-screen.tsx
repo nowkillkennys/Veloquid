@@ -3,9 +3,10 @@ import { useMemo, useRef, useState } from "react";
 import { ChevronLeft, Plus } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BudgetSheet, PeriodSheet } from "@/components/spending/budget-sheet";
+import { BudgetSheet, PeriodSheet, type BudgetPreset } from "@/components/spending/budget-sheet";
+import { BudgetPresetsSheet } from "@/components/spending/budget-presets-sheet";
 import { presetSpendingCategory } from "@/components/spending/spending-screen";
-import { budgetProgress, budgetTotals, budgetWindow, buildBudgetRemove, MAX_BUDGETS, type Budget, type Progress } from "@/lib/budgets/model";
+import { budgetProgress, budgetTotals, budgetWindow, BUDGET_PRESETS, buildBudgetRemove, MAX_BUDGETS, presetDraft, type Budget, type Progress } from "@/lib/budgets/model";
 import { postBudgets } from "@/lib/client/budget-command";
 import { formatMinor } from "@/lib/home/money";
 import { tagMap } from "@/lib/home/spending";
@@ -17,6 +18,10 @@ const today = () => new Date().toLocaleDateString("en-CA");
 const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 /** Period windows are [start, end); show the last included day, as the legacy screen did. */
 const lastDay = (end: string) => { const d = new Date(end + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+
+let pendingNote = "";
+/** One-shot status note shown the next time Budgets renders (e.g. after deleting from Budget details). */
+export function setBudgetsNote(message: string) { pendingNote = message; }
 
 function Bar({ label, progress, colour }: { label: string; progress: Pick<Progress, "percent" | "barPercent" | "over">; colour?: string }) {
   return (
@@ -30,10 +35,12 @@ function Bar({ label, progress, colour }: { label: string; progress: Pick<Progre
 export function BudgetsScreen({ userId, data, state, error, stale = false, reload, onNavigate, onOpenBudget }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenBudget: (id: string) => void }) {
   const [editing, setEditing] = useState<Budget | "new" | null>(null);
   const [period, setPeriod] = useState(false);
+  const [presets, setPresets] = useState(false);
+  const [preset, setPreset] = useState<BudgetPreset | undefined>();
   const [removing, setRemoving] = useState<Budget | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState("");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(() => { const m = pendingNote; pendingNote = ""; return m; });
   const removeKey = useRef<{ id: string; key: string } | null>(null);
   const tags = useMemo(() => (data ? tagMap(data.customTags) : new Map()), [data]);
   const pickable = useMemo(() => [...tags.values()].filter((t) => t.id !== "tag-0"), [tags]);
@@ -77,9 +84,9 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
       {back}
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Budgets</h1>
-        <button type="button" disabled={set.budgets.length >= MAX_BUDGETS} onClick={() => setEditing("new")} className={`${btn} gap-1 bg-primary text-primary-foreground hover:bg-primary`}><Plus className="h-4 w-4" aria-hidden />Add budget</button>
+        <button type="button" disabled={set.budgets.length >= MAX_BUDGETS} onClick={() => { setPreset(undefined); setEditing("new"); }} className={`${btn} gap-1 bg-primary text-primary-foreground hover:bg-primary`}><Plus className="h-4 w-4" aria-hidden />Add budget</button>
       </div>
-      <button type="button" onClick={() => onNavigate("#budgetoptions")} className={`${focus} min-h-[44px] self-start rounded-xl px-1 text-sm font-semibold text-primary cursor-pointer`}>Example budgets</button>
+      <button type="button" disabled={set.budgets.length >= MAX_BUDGETS} onClick={() => setPresets(true)} className={`${focus} min-h-[44px] self-start rounded-xl px-1 text-sm font-semibold text-primary cursor-pointer disabled:opacity-50`}>Example budgets</button>
       {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
       <Card>
@@ -118,7 +125,8 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
         );
       })}
 
-      <BudgetSheet userId={userId} set={set} budget={editing && editing !== "new" ? editing : undefined} tags={pickable} open={editing !== null} onOpenChange={(o) => { if (!o) setEditing(null); }}
+      <BudgetPresetsSheet open={presets} onOpenChange={setPresets} onPick={(i) => { setPreset(presetDraft(BUDGET_PRESETS[i], pickable, set.budgets.map((b) => b.name))); setPresets(false); setEditing("new"); }} />
+      <BudgetSheet userId={userId} set={set} budget={editing && editing !== "new" ? editing : undefined} preset={preset} tags={pickable} open={editing !== null} onOpenChange={(o) => { if (!o) { setEditing(null); setPreset(undefined); } }}
         onSaved={saved("Budget saved. Spending uses saved outgoing transactions.")} onConflict={conflict} />
       <PeriodSheet userId={userId} set={set} open={period} onOpenChange={setPeriod} onSaved={saved("Budget period saved.")} onConflict={conflict} />
       <Dialog open={removing !== null} onOpenChange={(o) => { if (!o && !busy) setRemoving(null); }}>

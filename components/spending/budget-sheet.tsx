@@ -7,6 +7,7 @@ import type { TagLike } from "@/lib/home/types";
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const field = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm disabled:opacity-60 ${focus}`;
+export interface BudgetPreset { name: string; limit: string; tagIds: string[] }
 const lbl = "mb-1 block text-xs text-muted-foreground";
 
 function useDesktop(open: boolean) {
@@ -45,11 +46,11 @@ const buttons = (busy: boolean, label: string, onClose: () => void) => (
   </div>
 );
 
-function BudgetForm({ userId, set, budget, tags, onClose, onSaved, onConflict }: { userId: string; set: BudgetSet; budget?: Budget; tags: TagLike[]; onClose: () => void; onSaved: () => void; onConflict: () => void }) {
+function BudgetForm({ userId, set, budget, preset, tags, onClose, onSaved, onConflict }: { userId: string; set: BudgetSet; budget?: Budget; preset?: BudgetPreset; tags: TagLike[]; onClose: () => void; onSaved: () => void; onConflict: () => void }) {
   const init = useRef({ version: set.version, id: budget?.id ?? crypto.randomUUID() }).current;
-  const [name, setName] = useState(budget?.name ?? "");
-  const [limit, setLimit] = useState(budget ? poundsText(budget.limitMinor) : "");
-  const [chosen, setChosen] = useState<string[]>(budget?.tagIds ?? []);
+  const [name, setName] = useState(budget?.name ?? preset?.name ?? "");
+  const [limit, setLimit] = useState(budget ? poundsText(budget.limitMinor) : preset?.limit ?? "");
+  const [chosen, setChosen] = useState<string[]>(budget?.tagIds ?? preset?.tagIds ?? []);
   const { error, setError, busy, changed, submit } = useSaver(userId, init.version, set.version, onSaved, onConflict, onClose);
   const available = new Set(tags.map((t) => t.id));
   const missing = chosen.filter((id) => !available.has(id)).length; // tracked tags that no longer exist
@@ -114,13 +115,13 @@ function PeriodForm({ userId, set, onClose, onSaved, onConflict }: { userId: str
 }
 
 interface Common { userId: string; set: BudgetSet; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void; onConflict: () => void }
-export function BudgetSheet({ budget, tags, open, onOpenChange, ...rest }: Common & { budget?: Budget; tags: TagLike[] }) {
+export function BudgetSheet({ budget, preset, tags, open, onOpenChange, ...rest }: Common & { budget?: Budget; preset?: BudgetPreset; tags: TagLike[] }) {
   const desktop = useDesktop(open);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>{budget ? `Edit budget — ${budget.name}` : "Add budget"}</SheetTitle><SheetDescription>Saved to your workspace</SheetDescription></SheetHeader>
-        {open && <BudgetForm {...rest} budget={budget} tags={tags} onClose={() => onOpenChange(false)} />}
+        <SheetHeader><SheetTitle>{budget ? `Edit budget — ${budget.name}` : preset ? `Add budget — ${preset.name}` : "Add budget"}</SheetTitle><SheetDescription>{preset && !budget ? "Example budget — review the target and tags, then save" : "Saved to your workspace"}</SheetDescription></SheetHeader>
+        {open && <BudgetForm {...rest} budget={budget} preset={preset} tags={tags} onClose={() => onOpenChange(false)} />}
       </SheetContent>
     </Sheet>
   );

@@ -99,3 +99,38 @@ export function buildBudgetPeriod(set: BudgetSet, duration: string, start: strin
   return body(set, set.budgets.map(row), duration as Duration, start);
 }
 export type BudgetBody = ReturnType<typeof body>;
+
+/** The transactions that count toward `budget` in `window`, newest first (same rules as budgetProgress), and the
+ * largest single outgoing amount in pence (0 when none; legacy "Largest transaction"). */
+export function budgetTransactions(budget: Budget, transactions: LedgerTx[], tags: Map<string, TagLike>, window: { start: string; end: string }): { rows: LedgerTx[]; largestMinor: bigint } {
+  const names = new Set(budget.tagIds.map((id) => tags.get(id)?.name).filter((n): n is string => !!n));
+  const rows: LedgerTx[] = [];
+  let largest = 0n;
+  for (const t of transactions) {
+    if (t.date < window.start || t.date >= window.end || t.transferId || t.excludeFromReports) continue;
+    const category = categoryOf(t, tags), amount = BigInt(t.amountMinor);
+    if (!names.has(category)) continue;
+    if (!(amount < 0n || (amount > 0n && !NOT_REFUND.has(category)))) continue;
+    rows.push(t);
+    if (-amount > largest) largest = -amount;
+  }
+  rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  return { rows, largestMinor: largest };
+}
+
+/** Legacy example presets (reference-ui/extras.js localPresets): illustrative names, tracked tags and monthly targets in pounds. */
+export const BUDGET_PRESETS: readonly { name: string; tags: readonly string[]; limit: number }[] = [
+  { name: "Food & groceries", tags: ["Groceries"], limit: 300 },
+  { name: "Home & bills", tags: ["Home", "Bills"], limit: 1400 },
+  { name: "Getting around", tags: ["Transport"], limit: 120 },
+  { name: "Leisure & shopping", tags: ["Shopping", "Eating out"], limit: 250 },
+];
+/** Prefill for the budget sheet: tags resolved by name against the available tags (unknown names are skipped), and
+ * a name already used by a saved budget gets a numeric suffix so the user can save without a clash. */
+export function presetDraft(preset: (typeof BUDGET_PRESETS)[number], available: TagLike[], existingNames: string[]): { name: string; limit: string; tagIds: string[] } {
+  const taken = new Set(existingNames.map((n) => n.toLowerCase()));
+  let name = preset.name;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${preset.name} ${n}`.slice(0, 40);
+  const byName = new Map(available.map((t) => [t.name.toLowerCase(), t.id]));
+  return { name, limit: `${preset.limit}.00`, tagIds: preset.tags.map((t) => byName.get(t.toLowerCase())).filter((id): id is string => !!id) };
+}
