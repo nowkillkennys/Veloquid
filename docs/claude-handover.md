@@ -110,3 +110,20 @@ Browser check 3c done: view, change tag, edit amount (tag kept), remove → Spen
 - Stage 6e-3 deployed (2026-12-04): legacy renderer REMOVED (CompleteUi, prepare-ui, ui/*.js, reference-ui/, root snapshot, legacy CSS, legacy jsdom tests → assertions ported to TS tests). Tailwind preflight on. public/ui + lib/ui-markup.ts kept ignored (.gitignore/.dockerignore). Deploy removed the 118 deleted tracked files + generated files on gizmo (tar extract never deletes). Suite 306/306; visual check: login, Home (dark phone), Spending + Add sheet (light), Settings + Ask (desktop light). Opus review: provenance intact (51 manifest hashes verify), no dangling refs. Follow-ups: run tests/browser-journeys.mjs end to end; stale doc refs in docs/monzo-direct.md:46,70 and docs/financial-assistant.md:42; legacy charts/date-range filter not in React (dropped in earlier stages — confirm with user).
 - UI REDESIGN COMPLETE. Next candidates: Endute Connect sandbox adapter (user confirmed coverage), merge feat/ui-redesign → main (user approval needed).
 - DEPLOY NOTE: `git archive | tar -x` never deletes files. After each deploy, remove files deleted in git since gizmo's `.source-commit` (`git diff --name-only --diff-filter=D <gizmo-commit> HEAD`, skip `.local*`/`..`). On 2026-12-04 three earlier leftovers were also removed (components/home/use-home-data.ts, tests/monzo-ui.test.mjs, ui/monzo-connection.js); gizmo's code dirs now match git exactly.
+
+## Ultrareview follow-up (2026-12-04) — NEXT SESSION STARTS HERE
+Redesign merged to main (#2, 0eadf37). Ultrareviews ran on review-only slice PRs #3 (server+logic) and #4 (screens) — DO NOT MERGE them; close after fixes. Full findings: docs/ultrareview-2026-12-04-*.md.
+By design (no change): automatic AI without per-request consent (#3 items 1–2, #4 items 3–4) — reviewers used pre-redesign CLAUDE.md; user confirmed automatic AI 2026-12-03/04.
+Fix on a new branch from main, in this order:
+1. Idle timeout: background refresh must not touch the session — /api/planner, /api/preferences, /api/budgets must honour X-Veloquid-Background (requireUser(!background)) like /api/ledger, or skip them on background ticks (legacy skipped budgets/planner). Security.
+2. Optimistic versions: rates-sheet.tsx:60, edit-account-sheet.tsx:75, edit-transaction-sheet.tsx:58 send the version captured when the form opened (show 409).
+3. account-detail-screen.tsx:69 useState after early returns → move hooks above returns.
+4. everything-else.tsx:27 sign-out must check r.ok / 401 like lib/client/auth.ts signOut.
+5. Statement timeout: client 80 s vs server 70 s + AI 25 s. Option: skip AI when local extraction took > ~50 s, or cap AI to remaining budget (deadline-based), keeping total < 80 s.
+6. Lenient output parsing for statement.ts / sort.ts / outgoings.ts (trim text, slice arrays, drop invalid rows) like service.ts fit().
+7. AI allowance: automatic features (cards, statement) need their own sub-cap so they can't starve Ask/Explain; no cooldown on lease-busy 429.
+8. Security status screen (components/settings/account-screens.tsx:74) reflect AI/Monzo reality.
+9. Monzo webhook registration should require sync.enabled (lib/server/monzo/webhook.ts:38).
+10. Peek payday uses effectivePayday (lib/ui/peek-highlights.ts:43).
+11. All client command modules use lib/client/request.ts (Sign-in changed redirect).
+Nits: toRates duplicate kinds; shared class constants; double refresh on focus+visibility; AppShell route table.

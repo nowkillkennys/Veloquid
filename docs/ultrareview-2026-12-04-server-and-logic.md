@@ -1,0 +1,46 @@
+**Claude Code review** — 10 findings on commit 13a2ecd
+
+### 🔴 Normal — `app/api/statements/extract/route.ts:20`
+
+Every statement upload now automatically sends the PDF, or the decrypted text of a password-protected PDF, to Gemini. The user never asks for it per request, which breaks the CLAUDE.md rules 'No PDF goes to AI automatically' and 'require per-request summary consent'.
+
+### 🔴 Normal — `lib/server/ai/gate.ts:11`
+
+The AI gate counts a missing automaticAi preference as on, and GET /api/ai/insights builds the owner's full financial context and sends it to Gemini once a day with no per-request consent. This breaks the CLAUDE.md rule 'keep it disabled… and require per-request summary consent' and 'Saved financial data is not sent externally without explicit permission'.
+
+### 🔴 Normal — `lib/statements/review.ts:7`
+
+The client gives up on statement extraction after 80 s (EXTRACT_TIMEOUT_MS), but the server can now spend up to 95 s: 70 s for local extraction plus up to 25 s of AI reading (AI_STATEMENT_TIMEOUT_MS). The user loses even a successful local extraction result. [also at: lib/server/ai/statement.ts:10 - The AI read is now chained after the 70 s extractor in the same request (up to 70 + 25 = 95 s), but the browser aborts the extract request at 80 s (EXTRACT_TIMEOUT_MS). A slow extraction followed by a slow Gemini reply loses even the local result. An OCR-heavy statement takes about 60 s in the extractor (the limit is 70 s, statements.ts:132).]
+
+### 🔴 Normal — `lib/server/ai/statement.ts:15-17`
+
+AI replies for statements, sort suggestions and found outgoings are checked against strict length/count/shape limits, and one over-limit item makes the whole reply fail. service.ts already notes that Gemini 'does not strictly honour maxLength/maxItems' and trims ask/insights output instead. Fix: validate all three output schemas the same way service.ts does (trim text, slice arrays, drop invalid rows), which covers the 3 sites listed. Same pattern at 3 sites (lib/server/ai/statement.ts:17, lib/server/ai/sort.ts:14, lib/server/ai/outgoings.ts:13). [also at: lib/server/ai/sort.ts:14 - Class: the new AI output schemas for sort, outgoings and statement use strict max-length, max-items and regex limits, so one over-long or off-format field rejects Gemini's whole reply. service.ts says Gemini does not strictly honour maxLength/maxItems and trims instead (fit()) for ask and cards; these three features were not given the same treatment.]
+
+### 🔴 Normal — `lib/server/insights/usage.ts:4-5`
+
+The 10-per-day AI_DAILY_LIMIT, previously used only by the consent-gated explain flow, is now also consumed by automatic paths with no cap of their own: every statement upload's AI read and each 10-minute retry of the Home insights GET. Ordinary use can exhaust the allowance and block explain, ask and later statement reads for the rest of the day. Fix: give the automatic features their own bound (a per-feature sub-cap or separate counter) so they cannot starve the explicit explain flow.
+
+### 🟡 Nit — `lib/server/ai/statement.ts:45`
+
+toRates fallback returns an invalid rate list. When the final checkRates fails because Gemini returned two rows of the same kind (e.g. two 'purchase' lines), the catch returns rates.filter(kind!=='other').slice(0,4), which still contains the duplicates. Every consumer that re-validates (offerRatesProposal, account.update) then rejects it.
+
+### 🟡 Nit — `lib/server/ai/service.ts:43-52`
+
+aiInsights puts insights into a 10-minute failure cooldown on any error, including the brief 429 that reserveAiAttempt returns when another AI request for the same owner is running. After a short lease collision, insights stay blocked for 10 minutes, and so does the explicit refresh. Fix: apply the cooldown only to failed Gemini calls (or to 502/503 from generateJson), not to lease-busy 429s or other pre-call rejections.
+
+### 🟡 Nit — `lib/server/monzo/webhook.ts:38`
+
+registerMonzoWebhooks registers Monzo webhooks for a connection whose auto-sync is turned off: it checks only that row.data.sync exists, not sync.enabled. handleMonzoWebhook drops every delivery unless sync.enabled is true. The user is told 'Instant updates are on' but nothing will ever refresh.
+
+### 🟡 Nit — `lib/ui/peek-highlights.ts:43-44`
+
+Peek 'Payday' highlight uses only the detected payday (nextPayday) and ignores the user's saved manual payday (HomeData.payday). Every other consumer goes through effectivePayday.
+
+### 🟡 Nit — `lib/client/request.ts:12`
+
+The shared client request helper (request/isSignInChanged) is re-implemented as a private fetch wrapper in 6 new client modules (monzo.ts, statements.ts, profile.ts, banking.ts, insights-api.ts, auth.ts). Several other new clients (ledger-command.ts, preferences.ts, tag-rules.ts, tags-command.ts, budget-command.ts, planner-command.ts, account-update.ts) skip the 'Sign-in changed' redirect altogether.
+
+<!-- claude-code-ultrareview-post:f78ebd42-1cd2-4f33-8ffc-9c762e56964a -->
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
