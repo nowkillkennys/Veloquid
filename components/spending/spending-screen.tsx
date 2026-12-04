@@ -12,7 +12,9 @@ const lastState: { month?: string; search: string; category: string; accountId: 
 /** Preselects the Account filter the next time Spending opens (e.g. "View all in Spending" from Account details). */
 export function presetSpendingAccount(accountId: string) { lastState.accountId = accountId; lastState.search = ""; lastState.category = ""; lastState.direction = "all"; delete lastState.month; }
 /** Opens Spending filtered to one tag/category for the current month (e.g. from a budget). */
-export function presetSpendingCategory(category: string) { lastState.category = category; lastState.search = ""; lastState.accountId = ""; lastState.direction = "all"; delete lastState.month; }
+export function presetSpendingCategory(category: string, month?: string) { lastState.category = category; lastState.search = ""; lastState.accountId = ""; lastState.direction = "all"; if (month) lastState.month = month; else delete lastState.month; }
+/** Opens Spending searching for a merchant/description (e.g. from the Spend report), optionally in a given month. */
+export function presetSpendingSearch(search: string, month?: string) { lastState.search = search; lastState.category = ""; lastState.accountId = ""; lastState.direction = "all"; if (month) lastState.month = month; else delete lastState.month; }
 let pendingNote = "";
 /** One-shot status note shown the next time Spending renders (e.g. after a detail was already removed). */
 export function setSpendingNote(message: string) { pendingNote = message; }

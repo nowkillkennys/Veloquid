@@ -4,7 +4,7 @@ import type { HomeData } from "@/lib/home/types";
 import type { BudgetSet } from "@/lib/budgets/model";
 
 export interface MonzoStatus { ready?: boolean; connections: { id: string; phase: string; accountIds: string[]; sync?: { enabled: boolean; lastSuccessAt: string | null; error: string | null } }[] }
-export type WorkspaceData = HomeData & { monzo: MonzoStatus | null; ledgerVersion: number; budgets: BudgetSet | null; institutions: { id: string; name: string; kind: string }[] };
+export type WorkspaceData = HomeData & { monzo: MonzoStatus | null; ledgerVersion: number; budgets: BudgetSet | null; institutions: { id: string; name: string; kind: string }[]; reportGrouping: string };
 
 // Background refreshes must not extend the idle session (server skips the touch).
 export function headersFor(userId: string, background: boolean): Record<string, string> {
@@ -72,6 +72,7 @@ export function useWorkspaceData(userId: string) {
           events: planner.events ?? [],
           dashboardTagIds: prefs.data?.dashboardTagIds ?? [],
           institutions: Array.isArray(prefs.data?.institutions) ? prefs.data.institutions : [],
+          reportGrouping: typeof prefs.data?.reportGrouping === "string" ? prefs.data.reportGrouping : "Monthly",
           ledgerVersion: Number.isSafeInteger(ledger.version) ? ledger.version : 0,
           budgets: budgets.status === "fulfilled" ? budgets.value : null,
           monzo: monzo.status === "fulfilled" ? monzo.value : null,
