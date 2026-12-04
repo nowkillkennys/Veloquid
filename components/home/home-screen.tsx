@@ -36,8 +36,9 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
     const six = sixMonthSpend(data.transactions, tags, monthOf(t));
     const set = data.budgets ?? null;
     const budgets = set && set.budgets.length > 0 ? budgetTotals(set.budgets, set.budgets.map((b) => budgetProgress(b, data.transactions, tags, budgetWindow(set.duration, set.start, t)))) : null;
+    const sixTop = six.months.reduce((a, b) => (b.minor > a ? b.minor : a), 1n);
     return {
-      six, budgets,
+      six, sixTop, budgets,
       t, month, last, payday, windowPayday, until,
       balance: balanceAfterBills({ accounts: data.accounts, events: data.events, today: t, until }),
       bills: upcomingBills(data.events, t, 3),
@@ -110,7 +111,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
         <CardTitle>Last six months</CardTitle>
         <p className="tabular text-2xl font-semibold">{formatMinor(view.six.meanMinor)}<span className="ml-1 text-sm font-normal text-muted-foreground">average a month</span></p>
         <div className="my-3 flex h-[72px] items-end gap-1.5" role="img" aria-label={`Spending by month, ${view.six.months.map((m) => `${m.month} ${formatMinor(m.minor)}`).join(", ")}`}>
-          {view.six.months.map((m) => { const top = view.six.months.reduce((a, b) => (b.minor > a ? b.minor : a), 1n); return <i key={m.month} title={m.month} className="flex-1 rounded-t bg-primary" style={{ height: `${Math.max(2, Number((m.minor > 0n ? m.minor : 0n) * 72n / top))}px` }} />; })}
+          {view.six.months.map((m) => { return <i key={m.month} title={m.month} className="flex-1 rounded-t bg-primary" style={{ height: `${Math.max(2, Number((m.minor > 0n ? m.minor : 0n) * 72n / view.sixTop))}px` }} />; })}
         </div>
         <p className="text-xs text-muted-foreground">Recorded months only ({view.six.months[0].month} to {view.six.months[5].month}); missing transactions are not estimated.</p>
         <Link label="Spend report" onClick={() => onNavigate("#reports")} />

@@ -6,7 +6,7 @@ import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 import { tagMap } from "@/lib/home/spending";
 import { formatMinor } from "@/lib/home/money";
 import {
-  AI_LABEL, CSV_HEADER, DEBT_KINDS, FIGURE_LABELS, MAX_FILE_BYTES, aiSuggestions, appendAiRows, aprOffer, balancePrefillFromAi, buildImportCommand,
+  AI_LABEL, CSV_HEADER, afterCsvEdit, busyBlock, createReadGuard, readStatementFile, DEBT_KINDS, FIGURE_LABELS, MAX_FILE_BYTES, aiSuggestions, appendAiRows, aprOffer, balancePrefillFromAi, buildImportCommand,
   buildImportRows, buildStatementBody, balanceDefaults, needsOcrReview, ocrPagesOf, parseReviewCsv, saveGate, type BalancePrefill, type Extracted, type ReviewRow,
 } from "@/lib/statements/review";
 import { extractStatement, pendingKey, postStatementCommand, readStatementHistory, resolvePending, type Attempt, type SavedStatement } from "@/lib/client/statements";
@@ -33,7 +33,7 @@ export function StatementsScreen({ userId, data, state, error, stale = false, re
   const [forceOcr, setForceOcr] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null); // uncontrolled: the password is never in React state
   const fileRef = useRef<HTMLInputElement>(null);
-  const generation = useRef(0);
+  const generation = useRef(createReadGuard()).current;
   const balanceAttempt = useRef<Attempt>({ current: null }).current;
   const importAttempt = useRef<Attempt>({ current: null }).current;
 
@@ -65,13 +65,14 @@ export function StatementsScreen({ userId, data, state, error, stale = false, re
       // An interrupted earlier save is resolved before another can be made.
       for (const [scope, attempt] of [["statement-review", balanceAttempt], ["statement-import", importAttempt]] as const) {
         const key = pendingKey(scope, userId);
-        if (key) { try { await resolvePending(userId, scope, attempt, key); } catch { /* the reads below report problems */ } }
+        if (key) { try { if (await resolvePending(userId, scope, attempt, key)) reload(); } catch { /* the reads below report problems */ } }
       }
       if (alive) await loadHistory();
     })();
     return () => { alive = false; };
-  }, [userId, loadHistory, balanceAttempt, importAttempt]);
-  useEffect(() => () => { generation.current++; const w = window as unknown as Win; w.veloquidOfferAprSuggestion?.(null); w.veloquidOfferRatesProposal?.(null); }, []);
+  }, [userId, loadHistory, balanceAttempt, importAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Hand-offs (APR offer, rates proposal) must survive leaving this screen: Insights and Account details read them next.
+  useEffect(() => () => { generation.invalidate(); }, []);
 
   const ocr = needsOcrReview(extracted);
   const ai = aiSuggestions(extracted);
@@ -89,26 +90,17 @@ export function StatementsScreen({ userId, data, state, error, stale = false, re
     const input = e.target;
     const password = String(passwordRef.current?.value ?? "");
     if (passwordRef.current) passwordRef.current.value = ""; // cleared as soon as it is read
-    const ocrAll = forceOcr, name = file.name, mine = ++generation.current;
+    const ocrAll = forceOcr, name = file.name, mine = generation.begin();
     // Never associate a new filename with an earlier file's candidates/rows.
     resetFile();
     const w = window as unknown as Win;
     w.veloquidOfferAprSuggestion?.(null); w.veloquidOfferRatesProposal?.(null);
     setFileName(name); setBusy(true); setMessage("");
     void (async () => {
-      let ok = false, failure = "";
-      let nextCsv = CSV_HEADER, nextReview: ReviewRow[] = [], nextExtracted: Extracted | null = null;
-      try {
-        if (file.size > MAX_FILE_BYTES) throw new Error("Use a file up to 5 MiB.");
-        if (/\.csv$/i.test(name)) { nextCsv = await file.text(); nextReview = parseReviewCsv(nextCsv); }
-        else {
-          const res = await extractStatement(userId, file, password, ocrAll);
-          if (!res.ok) throw new Error(res.message);
-          nextExtracted = res.data;
-        }
-        ok = true;
-      } catch (err) { failure = err instanceof Error && err.message ? err.message : "Unable to read this file. Choose it again to retry."; }
-      if (generation.current !== mine) return;
+      const read = await readStatementFile(file, () => extractStatement(userId, file, password, ocrAll));
+      const ok = read.ok, failure = read.ok ? "" : read.message;
+      const nextCsv = read.ok ? read.csv : CSV_HEADER, nextReview = read.ok ? read.review : [], nextExtracted = read.ok ? read.extracted : null;
+      if (!generation.isCurrent(mine)) return;
       setBusy(false);
       if (ok) {
         setCsv(nextCsv); showReview(nextReview); setExtracted(nextExtracted); setBal(withDefaults(nextExtracted));
@@ -121,21 +113,23 @@ export function StatementsScreen({ userId, data, state, error, stale = false, re
 
   function previewRows(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) { setMessage("Wait for the selected file to finish loading before reviewing or saving."); return; }
+    if (busy) { setMessage(busyBlock(true)!); return; }
     try { showReview(parseReviewCsv(csv)); setMessage(""); } catch (err) { setReview([]); setMessage(err instanceof Error ? err.message : "Check the CSV and try again."); }
   }
   function editCsv(value: string) {
     setCsv(value);
-    if (review.length) { setReview([]); setMessage("CSV changed. Preview the edited rows again before importing."); }
+    const r = afterCsvEdit(review.length > 0);
+    if (r.message) { setReview(r.review); setMessage(r.message); }
   }
 
   async function saveBalance(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || saving) { if (busy) setMessage("Wait for the selected file to finish loading before reviewing or saving."); return; }
+    if (busy || saving) { if (busy) setMessage(busyBlock(true)!); return; }
     const gate = saveGate(bal.confirmed, bal.ocrConfirmed, ocr);
     if (gate) { setMessage(gate); return; }
     const account = data?.accounts.find((a) => a.id === bal.account);
-    if (!account || !data || !history) { setMessage("Choose an existing account."); return; }
+    if (!history) { setMessage(historyError || "Reviewed statements are still loading. Try again."); return; }
+    if (!account || !data) { setMessage("Choose an existing account."); return; }
     setSaving(true);
     const res = await postStatementCommand(userId, "statement-review", "/api/statements",
       buildStatementBody(bal, { statements: history.version, account: account.version, ledger: data.ledgerVersion }, fileName), balanceAttempt);
@@ -146,7 +140,7 @@ export function StatementsScreen({ userId, data, state, error, stale = false, re
   }
   async function importHistory(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || saving) { if (busy) setMessage("Wait for the selected file to finish loading before reviewing or saving."); return; }
+    if (busy || saving) { if (busy) setMessage(busyBlock(true)!); return; }
     const gate = saveGate(importConfirmed, importOcr, ocr);
     if (gate) { setMessage(gate); return; }
     if (!importAccount || !data) { setMessage("Choose an account."); return; }
@@ -163,7 +157,7 @@ export function StatementsScreen({ userId, data, state, error, stale = false, re
     if (!ai || busy) return;
     if (kind === "balance") {
       const p: BalancePrefill = balancePrefillFromAi(ai);
-      setBal((b) => ({ ...b, asOf: p.date || defaults.asOf, balance: p.balance || defaults.balance, limit: p.limit || defaults.limit, payment: p.payment || defaults.payment, due: p.due || defaults.due, confirmed: false }));
+      setBal((b) => ({ ...b, asOf: p.date || defaults.asOf, balance: p.balance || defaults.balance, limit: p.limit || defaults.limit, payment: p.payment || defaults.payment, due: p.due || defaults.due, confirmed: false, ocrConfirmed: false }));
       setMessage("AI figures filled in. Check them against the statement before saving.");
     } else if (kind === "rows") {
       const r = appendAiRows(csv, ai.transactions); // appended below anything typed; never overwrites

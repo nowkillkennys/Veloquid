@@ -111,3 +111,34 @@ test('409 duplicate rejection keeps the server message and clears the attempt',a
   const attempt={current:null};const res=await C.postStatementCommand('u1','statement-import','/api/ledger',{a:1},attempt);
   assert.equal(res.kind,'conflict');assert.match(res.message,/matching transactions/);assert.equal(attempt.current,null);
 });
+const P=loadTs('lib/ai/rates-proposal.ts');
+test('a pending file read blocks preview, import and save',()=>{
+  assert.match(R.busyBlock(true),/Wait for the selected file/);assert.equal(R.busyBlock(false),null);
+});
+test('read guard: a newer file or leaving the screen stops an older read from publishing',()=>{
+  const g=R.createReadGuard();const a=g.begin();assert.equal(g.isCurrent(a),true);
+  const b=g.begin();assert.equal(g.isCurrent(a),false);assert.equal(g.isCurrent(b),true);
+  g.invalidate();assert.equal(g.isCurrent(b),false);
+});
+test('file reads: failures and timeouts give a message and no state, so busy can clear and retry works',async()=>{
+  const csvFile=t=>({name:'a.csv',size:t.length,text:async()=>t});
+  const ok=await R.readStatementFile(csvFile(valid),async()=>assert.fail());
+  assert.equal(ok.ok,true);assert.equal(ok.review.length,1);assert.equal(ok.extracted,null);
+  assert.match((await R.readStatementFile({name:'a.pdf',size:5*1024*1024+1,text:async()=>''},async()=>assert.fail())).message,/5 MiB/);
+  assert.match((await R.readStatementFile(csvFile('bad'),async()=>assert.fail())).message,/at least one|Use columns/);
+  assert.match((await R.readStatementFile({name:'a.pdf',size:1,text:async()=>''},async()=>({ok:false,message:'Synthetic timeout'}))).message,/Synthetic timeout/);
+  assert.match((await R.readStatementFile({name:'a.pdf',size:1,text:async()=>''},async()=>{throw new Error('boom');})).message,/boom/);
+  const pdfRead=await R.readStatementFile({name:'a.pdf',size:1,text:async()=>''},async()=>({ok:true,data:{text:'t'}}));
+  assert.equal(pdfRead.ok,true);assert.equal(pdfRead.extracted.text,'t');assert.deepEqual(pdfRead.review,[]);
+});
+test('editing the CSV discards a preview and says so; no message without a preview',()=>{
+  assert.deepEqual(R.afterCsvEdit(true),{review:[],message:'CSV changed. Preview the edited rows again before importing.'});
+  assert.equal(R.afterCsvEdit(false).message,null);
+});
+test('a rates proposal offered by Statements survives until the account takes it',()=>{
+  const id='11111111-1111-4111-8111-111111111111';
+  assert.equal(P.offerRatesProposal({accountId:id,rates:[{kind:'purchase',annualRateBps:2990}],source:'AI reading of imported statement'}),true);
+  // leaving the Statements screen runs only the read guard's invalidate, which never touches the proposal
+  R.createReadGuard().invalidate();
+  assert.equal(P.takeRatesProposal(id).rates[0].annualRateBps,2990);assert.equal(P.takeRatesProposal(id),null);
+});

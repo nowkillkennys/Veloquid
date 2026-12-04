@@ -129,3 +129,31 @@ export const FIGURE_LABELS: Record<string, string> = {
   amount: "Closing balance (£)", observed_on: "Statement date", minimum_payment: "Minimum payment (£)", credit_limit: "Credit limit (£)",
   payment_due_date: "Payment due date", fees: "Fees (£)", current_apr: "APR (%)",
 };
+
+export const BUSY_MESSAGE = "Wait for the selected file to finish loading before reviewing or saving.";
+/** While a file is still loading, previewing, importing and saving are all blocked. Returns the message, or null. */
+export const busyBlock = (busy: boolean): string | null => (busy ? BUSY_MESSAGE : null);
+
+/** Generation guard: a read may publish its result only if no newer file was chosen and the screen is still current. */
+export function createReadGuard() {
+  let n = 0;
+  return { begin: () => ++n, isCurrent: (token: number) => token === n, invalidate: () => { n++; } };
+}
+
+export type FileRead = { ok: true; csv: string; review: ReviewRow[]; extracted: Extracted | null } | { ok: false; message: string };
+/** Reads a chosen file into the CSV draft/preview (CSV) or asks `extract` for a PDF. Any failure (size, parse, extraction, timeout) yields a message and no state. */
+export async function readStatementFile(
+  file: { name: string; size: number; text: () => Promise<string> },
+  extract: () => Promise<{ ok: true; data: Extracted } | { ok: false; message: string }>,
+): Promise<FileRead> {
+  try {
+    if (file.size > MAX_FILE_BYTES) return { ok: false, message: "Use a file up to 5 MiB." };
+    if (/\.csv$/i.test(file.name)) { const csv = await file.text(); return { ok: true, csv, review: parseReviewCsv(csv), extracted: null }; }
+    const res = await extract();
+    return res.ok ? { ok: true, csv: CSV_HEADER, review: [], extracted: res.data } : { ok: false, message: res.message };
+  } catch (err) { return { ok: false, message: err instanceof Error && err.message ? err.message : "Unable to read this file. Choose it again to retry." }; }
+}
+/** Editing the CSV draft discards any preview; the message tells the user to preview again. */
+export function afterCsvEdit(hadPreview: boolean): { review: ReviewRow[]; message: string | null } {
+  return { review: [], message: hadPreview ? "CSV changed. Preview the edited rows again before importing." : null };
+}
