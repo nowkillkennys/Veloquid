@@ -3,7 +3,10 @@ import { useMemo, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PredictionSheet } from "@/components/bills/prediction-sheet";
-import { describeSuggestions, suggestionDraft, type PredictionInput } from "@/lib/bills/model";
+import { describeSuggestions, foundOutgoingDraft, suggestionDraft, type PredictionInput } from "@/lib/bills/model";
+import { aiProblem, loadFoundOutgoings, PROBLEM_TEXT } from "@/lib/client/ai-api";
+import { useAiAllowed } from "@/components/ai/use-ai-allowed";
+import type { FoundOutgoing } from "@/lib/ai/routes";
 import { saveMerchantRule } from "@/lib/client/tag-rules";
 import { formatMinor } from "@/lib/home/money";
 import { detectRecurring } from "@/lib/home/recurring";
@@ -19,6 +22,10 @@ export function SuggestionsScreen({ userId, data, state, error, stale = false, r
   const [draft, setDraft] = useState<PredictionInput | null>(null);
   const [busyKey, setBusyKey] = useState("");
   const [note, setNote] = useState("");
+  const ai = useAiAllowed(userId);
+  const [found, setFound] = useState<FoundOutgoing[] | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [aiNote, setAiNote] = useState("");
   const ruleKey = useRef<{ current: { body: string; key: string } | null }>({ current: null }).current;
   const items = useMemo(() => {
     if (!data) return [];
@@ -39,6 +46,13 @@ export function SuggestionsScreen({ userId, data, state, error, stale = false, r
     const res = await saveMerchantRule(userId, { merchant: name, tagId: "tag-0", displayName: name }, ruleKey);
     setBusyKey("");
     if (res.ok) { setNote(`Saved: ${name} is tagged Income from now on.`); reload(); } else setNote(res.message);
+  }
+  async function findMore() {
+    if (asking) return;
+    setAsking(true); setAiNote("");
+    try { const list = await loadFoundOutgoings(userId); setFound(list); setAiNote(list.length ? "" : "AI found nothing new."); }
+    catch (e) { setAiNote(PROBLEM_TEXT[aiProblem(e)]); }
+    setAsking(false);
   }
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
@@ -64,6 +78,25 @@ export function SuggestionsScreen({ userId, data, state, error, stale = false, r
           </Card>
         );
       })}
+      {ai === "ready" && (
+        <div className="flex flex-col items-start gap-1">
+          <button type="button" disabled={asking} onClick={() => void findMore()} className={btn}><span className="text-ask mr-1">✦</span>{asking ? "Asking AI…" : "Find more with AI"}</button>
+          <span className="text-xs text-muted-foreground">Sends your recent transaction descriptions and amounts to AI. It only suggests; you review each one.</span>
+        </div>
+      )}
+      {ai === "off" && <p className="text-xs text-muted-foreground">Automatic AI is off — <button type="button" onClick={() => onNavigate("#aisettings")} className="font-semibold text-primary underline-offset-2 hover:underline cursor-pointer">turn on in Insights &amp; AI</button> to find more.</p>}
+      {aiNote && <p role="status" className="text-sm text-muted-foreground">{aiNote}</p>}
+      {found && found.map((f) => (
+        <Card key={f.name + f.direction} aria-label={`AI found ${f.name}`}>
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="min-w-0"><p className="truncate text-sm font-semibold"><span className="text-ask">✦</span> {f.name}</p>
+              <p className="text-xs text-muted-foreground">{f.frequency}{f.interval > 1 ? ` every ${f.interval}` : ""} · next about {day(f.nextDate)}</p>
+              <p className="text-xs text-muted-foreground">{f.evidence}</p></div>
+            <span className="tabular shrink-0 text-sm font-semibold">{f.direction === "out" ? "-" : ""}£{f.amountPounds}</span>
+          </div>
+          <div className="mt-1"><button type="button" disabled={!set || data.accounts.length === 0} aria-label={`Review ${f.name} as a prediction`} onClick={() => setDraft(foundOutgoingDraft(f, today(), ids))} className={btn}>Review</button></div>
+        </Card>
+      ))}
       {set && <PredictionSheet userId={userId} set={set} accounts={data.accounts} open={draft !== null} onOpenChange={(o) => { if (!o) setDraft(null); }} draft={draft ?? undefined}
         onSaved={() => { setNote("Prediction saved. Account balances were kept."); reload(); }} onConflict={() => setNote("Your planner changed elsewhere — showing the latest. Check and try again.")} />}
     </div>

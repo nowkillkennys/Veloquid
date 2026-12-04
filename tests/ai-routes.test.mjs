@@ -12,6 +12,7 @@ const service=loadTs('lib/server/ai/service.ts',{
   './gate':{aiConfigured:()=>true,aiDecision:async()=>'ok',requireAi:async()=>{seen.push('gate');if(gateError)throw gateError;}},
   './generate':gen,
   './context':{buildAiContext:async(o)=>{seen.push('context:'+o);return {today:'2026-12-04'};}},
+  './profile':{saveAiProfile:async()=>false,PROFILE_MAX:2000},
   '../insights/usage':{AI_DAILY_LIMIT:10},
 });
 const viaModel=(call)=>(o,f,s,p,schema,opt)=>gen.generateJson(o,f,s,p,schema,opt,{reserve,call:async(...a)=>{seen.push('model');return call(...a);}});

@@ -6,14 +6,15 @@ import {generateJson,recentAiRequests} from './generate';
 import {buildAiContext} from './context';
 import {AI_DAILY_LIMIT} from '../insights/usage';
 import {forOwner} from '../db';
+import {saveAiProfile,PROFILE_MAX} from './profile';
 const route=z.enum(AI_ROUTES);
 export const askBody=z.object({question:z.string().trim().min(1).max(500),screen:route}).strict();
 const askOutput=z.object({answer:z.string().min(1).max(1200),suggestions:z.array(z.object({label:z.string().min(1).max(60),route}).strict()).max(3)}).strict();
-const cardsOutput=z.object({cards:z.array(z.object({title:z.string().min(1).max(60),body:z.string().min(1).max(300),route:z.enum([...AI_ROUTES,'none'])}).strict()).min(2).max(4)}).strict();
+const cardsOutput=z.object({cards:z.array(z.object({title:z.string().min(1).max(60),body:z.string().min(1).max(300),route:z.enum([...AI_ROUTES,'none'])}).strict()).min(2).max(4),profileUpdate:z.string().max(PROFILE_MAX).optional()}).strict();
 const RULES='You are a read-only assistant inside a personal money app. Use only the figures and names in the supplied JSON; quote numbers exactly as given and never invent, estimate or compute new amounts. Say when the data does not answer something. You can only suggest; you cannot change, move or pay anything. This is information, not regulated financial advice. Plain British English, no markdown.';
 const ASK_SYSTEM=`${RULES} Answer the user's question in at most 1200 characters. Optionally add up to 3 suggestions, each a short label and one of the allowed app routes, for screens where the user could look further.`;
-const CARDS_SYSTEM=`${RULES} Write 2 to 4 short insight cards (title up to 60 characters, body up to 300) that would be useful on a home screen today: spending changes, upcoming bills before payday, budgets nearly or over limit, debt costs. Each card may name one allowed app route, or "none".`;
-export interface AiDeps{requireAi?:typeof requireAi;context?:typeof buildAiContext;generate?:typeof generateJson;now?:()=>Date}
+const CARDS_SYSTEM=`${RULES} Write 2 to 4 short insight cards (title up to 60 characters, body up to 300) that would be useful on a home screen today: spending changes, upcoming bills before payday, budgets nearly or over limit, debt costs. Each card may name one allowed app route, or "none". Optionally also return profileUpdate: the complete, revised plain-text notes (up to 2000 characters) about this user's durable money habits and circumstances (for example how they are paid, regular commitments, goals), starting from context.moneyProfile and adding only what the data clearly supports. Omit it if nothing needs changing. Never include account numbers or passwords.`;
+export interface AiDeps{requireAi?:typeof requireAi;context?:typeof buildAiContext;generate?:typeof generateJson;saveProfile?:typeof saveAiProfile;now?:()=>Date}
 export async function askAi(owner:string,body:unknown,deps:AiDeps={}){
  await (deps.requireAi??requireAi)(owner);
  let parsed;try{parsed=askBody.parse(body);}catch(e){if(e instanceof ZodError)throw new HttpError(400,'Ask a question of 1 to 500 characters from a known screen.');throw e;}
@@ -43,6 +44,8 @@ export async function aiInsights(owner:string,options:{refresh?:boolean}={},deps
    const context=await (deps.context??buildAiContext)(owner,now);
    const out=await (deps.generate??generateJson)(owner,'insights',CARDS_SYSTEM,{allowedRoutes:AI_ROUTES,context},cardsOutput,{maxOutputTokens:900});
    target.cards=out.cards.map(c=>c.route==='none'?{title:c.title,body:c.body}:{title:c.title,body:c.body,route:c.route});
+   // The one AI-initiated write: the profile note, only when automatic AI is on and the owner has not locked it (checked again inside the save).
+   if(out.profileUpdate)try{await (deps.saveProfile??saveAiProfile)(owner,out.profileUpdate,now);}catch{/* never blocks the cards */}
    target.generatedAt=now.toISOString();if(wantRefresh)target.refreshes++;target.failedUntil=0;
   }catch(e){target.failedUntil=now.getTime()+FAILURE_COOLDOWN_MS;throw e;}
  })();

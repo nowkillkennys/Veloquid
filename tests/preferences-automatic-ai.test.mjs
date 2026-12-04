@@ -16,3 +16,13 @@ test('automaticAi is optional and strictly boolean when present',async()=>{
 test('automaticAi coexists with payday',async()=>{
   await assert.rejects(save({...base,automaticAi:false,payday:{mode:'auto',next:'',frequency:'monthly'}}),reached);
 });
+test('moneyProfile and moneyProfileLocked are optional and strict when present',async()=>{
+  const profile={notes:'Paid monthly on the 28th.',updatedAt:'2026-12-04T10:00:00.000Z'};
+  await assert.rejects(save({...base,moneyProfile:profile,moneyProfileLocked:true}),reached);
+  await assert.rejects(save({...base,moneyProfile:{...profile,aiWritten:true}}),reached);
+  await assert.rejects(save({...base,moneyProfile:{...profile,notes:''}}),reached);
+  await assert.rejects(save({...base,moneyProfile:{...profile,notes:'x'.repeat(2000)}}),reached);
+  for(const moneyProfile of ['x',null,[],{},{notes:'a'},{...profile,notes:'x'.repeat(2001)},{...profile,notes:5},{...profile,updatedAt:'yesterday'},{...profile,updatedAt:'2026-12-04'},{...profile,extra:1},{...profile,aiWritten:'yes'}])
+    await assert.rejects(save({...base,moneyProfile}),{status:400},JSON.stringify(moneyProfile));
+  for(const moneyProfileLocked of ['true',1,null,{}])await assert.rejects(save({...base,moneyProfileLocked}),{status:400});
+});

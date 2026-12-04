@@ -7,7 +7,7 @@ import {reserveAiAttempt} from '../insights/usage';
 import type {AiRequestMeta} from '@/lib/ai/routes';
 /** Payload cap for the automatic features (the legacy consent-gated explain flow keeps its 8000-byte cap). */
 export const AI_PAYLOAD_CAP_BYTES=32000;
-export type AiFeature='ask'|'insights'|'statement';
+export type AiFeature='ask'|'insights'|'statement'|'sort'|'outgoings';
 /** An unprotected PDF sent inline to Gemini for statement reading (held in memory for the request only). */
 export interface AiFile{data:Buffer;mediaType:'application/pdf'}
 export interface GenerateOptions{maxOutputTokens:number;/** Statement reading only; default 15000. */timeoutMs?:number;/** Prompt-text cap in bytes; default AI_PAYLOAD_CAP_BYTES. */payloadCap?:number;file?:AiFile}

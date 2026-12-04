@@ -15,7 +15,7 @@ import {AI_PAYLOAD_CAP_BYTES} from './generate';
 const DAY=86400000;
 const addDays=(date:string,n:number)=>new Date(Date.parse(date+'T12:00:00Z')+n*DAY).toISOString().slice(0,10);
 const prevMonth=(m:string)=>{const [y,mo]=m.split('-').map(Number);return mo===1?`${y-1}-12`:`${y}-${String(mo-1).padStart(2,'0')}`;};
-export interface ContextInput{accounts:AccountView[];transactions:Transaction[];events:{id:string;name:string;amountMinor:string;date:string;account:string|null;paid:boolean;frequency?:string;interval?:number;seriesId?:string|null}[];budgets:{budgets:{id:string;name:string;limitMinor:string;tagIds:string[];color:string}[];duration:string;start:string};customTags:{id:string;name:string;color?:string}[];payday?:{mode:'auto'|'manual';next:string;frequency:'weekly'|'fourweekly'|'monthly'|'lastworkingday'}|null}
+export interface ContextInput{accounts:AccountView[];transactions:Transaction[];events:{id:string;name:string;amountMinor:string;date:string;account:string|null;paid:boolean;frequency?:string;interval?:number;seriesId?:string|null}[];budgets:{budgets:{id:string;name:string;limitMinor:string;tagIds:string[];color:string}[];duration:string;start:string};customTags:{id:string;name:string;color?:string}[];payday?:{mode:'auto'|'manual';next:string;frequency:'weekly'|'fourweekly'|'monthly'|'lastworkingday'}|null;profile?:string|null}
 const bytes=(value:unknown)=>Buffer.byteLength(JSON.stringify(value),'utf8');
 /** Pure: what the model may see, built only from the owner's saved records (accounts have no stored sort code or account number, so none can appear).
  * Bounded by `cap` UTF-8 bytes; trimming is deterministic: oldest transactions first, then budgets, then rates, then bills. */
@@ -31,6 +31,7 @@ export function composeContext(input:ContextInput,now:Date,cap=CONTEXT_CAP_BYTES
  const window=budgetWindow(input.budgets.duration,input.budgets.start,today);
  const data={
   today,currency:'GBP',
+  moneyProfile:input.profile?input.profile.slice(0,2000):null,
   accounts:input.accounts.slice(0,20).map(a=>({name:a.name,provider:a.provider,type:a.displayType??a.kind,balance:formatPence(a.signedMinor),includedInTotals:a.included!==false,limit:a.limitMinor?formatPence(a.limitMinor):null,monthlyPayment:a.paymentMinor?formatPence(a.paymentMinor):null,paymentDue:a.due??null,rates:(a.rates??[]).map(r=>({kind:r.kind,annualRatePercent:r.annualRateBps===undefined?null:r.annualRateBps/100,promoRatePercent:r.promoRateBps===undefined?null:r.promoRateBps/100,promoEndsOn:r.promoEndsOn??null,feePercent:r.feeBps===undefined?null:r.feeBps/100,label:r.label??null}))})),
   spending:{thisMonth:spend(month),lastMonth:spend(prevMonth(month))},
   payday:payday?{date:payday.date,name:payday.name}:null,
@@ -53,6 +54,6 @@ export async function buildAiContext(owner:string,now=new Date()):Promise<AiCont
   await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['accounts:'+owner]);
   await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['planning:'+owner]);
   const [accounts,ledger,planner,budgets,tags,prefs]=[await readAccountsWithin(c,owner),await loadLedger(c,owner),await loadPlanner(c,owner),await loadBudgets(c,owner),await loadTags(c,owner),await loadPreferences(c,owner)];
-  return composeContext({accounts,transactions:ledger.transactions,events:planner.events,budgets,customTags:tags.tags,payday:prefs?.data.payday??null},now);
+  return composeContext({accounts,transactions:ledger.transactions,events:planner.events,budgets,customTags:tags.tags,payday:prefs?.data.payday??null,profile:prefs?.data.moneyProfile?.notes??null},now);
  });
 }

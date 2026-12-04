@@ -17,6 +17,10 @@ export interface Preferences {
   /** Optional; absent means automatic (detected) payday. */
   /** Optional; absent means ON when the server's AI connection is enabled. Strictly boolean when present. */
   automaticAi?: boolean;
+  /** Optional free-text "what the AI knows about you"; aiWritten marks text last written by the AI. */
+  moneyProfile?: { notes: string; updatedAt: string; aiWritten?: boolean };
+  /** Optional; true stops the AI from updating moneyProfile. */
+  moneyProfileLocked?: boolean;
   payday?: { mode: "auto" | "manual"; next: string; frequency: "weekly" | "fourweekly" | "monthly" | "lastworkingday" };
 }
 const context = (owner: string, version: number) =>

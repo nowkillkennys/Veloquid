@@ -9,7 +9,7 @@ import type { SettingsProps } from "./types";
 
 export const AI_SENT_STATEMENT = "Google Gemini via your AI Studio key. What you ask and a summary of your saved data are sent, and that may include account names, numbers, balances, transaction descriptions and amounts. On the free tier, Google may use this data.";
 const time = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const FEATURE = { ask: "Ask", insights: "Home insights", statement: "Statement reading" } as const;
+const FEATURE = { ask: "Ask", insights: "Home insights", statement: "Statement reading", sort: "Sort helper", outgoings: "Outgoings finder" } as const;
 
 export function AiSettingsScreen(p: SettingsProps) {
   const prefs = usePreferences(p.userId, p.data?.fetchedAt, p.reload);
@@ -17,6 +17,11 @@ export function AiSettingsScreen(p: SettingsProps) {
   const [statusError, setStatusError] = useState("");
   const [note, setNote] = useState("");
   const [bad, setBad] = useState("");
+  const [draft, setDraft] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const profile = prefs.prefs?.data.moneyProfile as { notes?: string; updatedAt?: string; aiWritten?: boolean } | undefined;
+  const stored = typeof profile?.notes === "string" ? profile.notes : "";
+  useEffect(() => { if (!dirty) setDraft(stored); }, [stored, dirty]);
   const refreshStatus = useCallback(() => {
     void loadAiStatus(p.userId).then((s) => { setStatus(s); setStatusError(""); }).catch(() => setStatusError("Couldn't load AI status. Try again"));
   }, [p.userId]);
@@ -27,6 +32,22 @@ export function AiSettingsScreen(p: SettingsProps) {
     setNote(""); setBad("");
     const res = await prefs.save({ automaticAi: value });
     if (res.ok) { setNote(value ? "Automatic AI is on." : "Automatic AI is off; nothing more will be sent."); refreshStatus(); } else setBad(res.message);
+  }
+  const locked = prefs.prefs.data.moneyProfileLocked === true;
+  async function saveProfile() {
+    setNote(""); setBad("");
+    const res = await prefs.save({ moneyProfile: { notes: draft.trim(), updatedAt: new Date().toISOString() } }, { serverErrors: true });
+    if (res.ok) { setDirty(false); setNote("Profile saved."); } else setBad(res.message);
+  }
+  async function deleteProfile() {
+    setNote(""); setBad("");
+    const res = await prefs.save({ moneyProfile: undefined });
+    if (res.ok) { setDirty(false); setDraft(""); setNote("Profile deleted."); } else setBad(res.message);
+  }
+  async function lock(value: boolean) {
+    setNote(""); setBad("");
+    const res = await prefs.save({ moneyProfileLocked: value });
+    if (!res.ok) setBad(res.message);
   }
   return (
     <Frame title="Insights & AI" back="#settings" backLabel="Settings" onNavigate={p.onNavigate}>
@@ -39,6 +60,17 @@ export function AiSettingsScreen(p: SettingsProps) {
       </Card>
       {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
       {bad && <p role="alert" className="text-sm text-danger">{bad}</p>}
+      <Card aria-label="What the AI knows about you"><CardTitle>What the AI knows about you</CardTitle>
+        <p className="mb-2 text-xs text-muted-foreground">Optional notes (for example how you are paid, regular commitments, goals). They are sent with your questions and insights so answers fit you. You can edit or delete them any time.</p>
+        <label className="block text-xs text-muted-foreground" htmlFor="money-profile">Money profile
+          <textarea id="money-profile" value={draft} maxLength={2000} rows={5} onChange={(e) => { setDraft(e.target.value); setDirty(true); }} className="mt-1 w-full rounded-xl border border-border bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator" /></label>
+        <p className="mt-1 text-xs text-muted-foreground">{draft.length} / 2000{profile?.aiWritten === true && stored && profile.updatedAt ? ` · ✦ AI updated ${new Date(profile.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" disabled={prefs.saving || !dirty} onClick={() => void saveProfile()} className={btn}>Save</button>
+          <button type="button" disabled={prefs.saving || (!stored && !draft)} onClick={() => void deleteProfile()} className={btn}>Delete</button>
+        </div>
+        <label className="mt-2 flex min-h-[44px] cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={locked} disabled={prefs.saving} onChange={(e) => void lock(e.target.checked)} className="h-5 w-5" />Don&rsquo;t let AI update this</label>
+      </Card>
       <Card aria-label="What is sent"><CardTitle>What is sent, and where</CardTitle><p className="text-sm">{AI_SENT_STATEMENT}</p>
         <p className="mt-2 text-xs text-muted-foreground">AI only suggests. It cannot change, move or pay anything, and answers are not saved.</p></Card>
       <Card aria-label="Daily allowance"><CardTitle>Daily allowance</CardTitle>

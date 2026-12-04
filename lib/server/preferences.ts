@@ -48,6 +48,17 @@ function checkedPayday(value: unknown) {
     throw new HttpError(400, p.mode === "auto" ? "Automatic payday takes no date" : "Enter a valid payday date from 2000");
   return { mode: p.mode, next: p.next, frequency: p.frequency };
 }
+export const MONEY_PROFILE_MAX = 2000;
+function checkedProfile(value: unknown) {
+  const bad = () => new HttpError(400, "Invalid money profile");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad();
+  const p = value as Record<string, unknown>;
+  onlyFields(p, ["notes", "updatedAt", "aiWritten"]);
+  if (typeof p.notes !== "string" || p.notes.length > MONEY_PROFILE_MAX) throw new HttpError(400, "Use up to 2,000 characters for your money profile");
+  if (typeof p.updatedAt !== "string" || !Number.isFinite(Date.parse(p.updatedAt)) || new Date(p.updatedAt).toISOString() !== p.updatedAt) throw bad();
+  if (p.aiWritten !== undefined && typeof p.aiWritten !== "boolean") throw bad();
+  return { notes: p.notes, updatedAt: p.updatedAt, ...(p.aiWritten === undefined ? {} : { aiWritten: p.aiWritten }) };
+}
 function checked(value: unknown): Preferences {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new HttpError(400, "Invalid preferences");
@@ -68,6 +79,8 @@ function checked(value: unknown): Preferences {
     "feedback",
     "payday",
     "automaticAi",
+    "moneyProfile",
+    "moneyProfileLocked",
   ]);
   if (
     typeof data.view !== "string" ||
@@ -134,6 +147,9 @@ function checked(value: unknown): Preferences {
   if (data.payday !== undefined) data.payday = checkedPayday(data.payday);
   if (data.automaticAi !== undefined && typeof data.automaticAi !== "boolean")
     throw new HttpError(400, "Invalid automatic AI setting");
+  if (data.moneyProfile !== undefined) data.moneyProfile = checkedProfile(data.moneyProfile);
+  if (data.moneyProfileLocked !== undefined && typeof data.moneyProfileLocked !== "boolean")
+    throw new HttpError(400, "Invalid money profile lock setting");
   return { ...data, institutions } as unknown as Preferences;
 }
 export async function savePreferences(

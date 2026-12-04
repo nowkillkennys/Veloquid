@@ -1,6 +1,6 @@
 // Client for the automatic-AI endpoints. Answers and cards are kept in component state only: never in browser storage.
 import { insightsRequest, InsightsApiError } from "./insights-api";
-import { isAiRoute, type AiCard, type AiStatus, type AiSuggestion } from "@/lib/ai/routes";
+import { isAiRoute, type AiCard, type AiStatus, type AiSuggestion, type FoundOutgoing, type SortSuggestion } from "@/lib/ai/routes";
 
 export type AiProblem = "off" | "unconfigured" | "limit" | "failed";
 /** Maps the server's status codes (403 off, 503 not configured, 429 allowance/in flight) to what the UI shows. */
@@ -29,4 +29,18 @@ export async function loadAiCards(userId: string, refresh: boolean, signal?: Abo
 }
 export async function loadAiStatus(userId: string, signal?: AbortSignal): Promise<AiStatus> {
   return insightsRequest<AiStatus>(userId, "/api/ai/status", { signal });
+}
+
+const CONF = ["low", "medium", "high"];
+export async function loadSortSuggestions(userId: string, signal?: AbortSignal): Promise<SortSuggestion[]> {
+  const r = await insightsRequest<{ suggestions?: unknown }>(userId, "/api/ai/sort-suggestions", { method: "POST", body: {}, signal });
+  if (!Array.isArray(r.suggestions)) throw new InsightsApiError("Unexpected suggestions", 502);
+  return r.suggestions.filter((s): s is SortSuggestion => !!s && typeof s.merchant === "string" && typeof s.tagId === "string" && typeof s.reason === "string" && CONF.includes(s.confidence))
+    .map((s) => ({ merchant: s.merchant, tagId: s.tagId, confidence: s.confidence, reason: s.reason }));
+}
+export async function loadFoundOutgoings(userId: string, signal?: AbortSignal): Promise<FoundOutgoing[]> {
+  const r = await insightsRequest<{ items?: unknown }>(userId, "/api/ai/outgoings", { method: "POST", body: {}, signal });
+  if (!Array.isArray(r.items)) throw new InsightsApiError("Unexpected outgoings", 502);
+  return r.items.filter((i): i is FoundOutgoing => !!i && typeof i.name === "string" && typeof i.amountPounds === "string" && (i.direction === "out" || i.direction === "in") && typeof i.frequency === "string" && Number.isInteger(i.interval) && typeof i.nextDate === "string" && typeof i.evidence === "string")
+    .map((i) => ({ name: i.name, amountPounds: i.amountPounds, direction: i.direction, frequency: i.frequency, interval: i.interval, nextDate: i.nextDate, evidence: i.evidence }));
 }

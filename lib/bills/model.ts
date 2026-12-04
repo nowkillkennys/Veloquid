@@ -82,6 +82,11 @@ export function suggestionDraft(item: RecurringItem, today: string, accountIds: 
     frequency: item.frequency === "Fortnightly" ? "Weekly" : item.frequency, interval: item.frequency === "Fortnightly" ? 2 : 1, count: 3, weekdays: [], end: "",
   };
 }
+/** AI-found outgoing → prefilled draft (the user still reviews and saves it in the prediction editor). Dates before today roll to today. */
+export function foundOutgoingDraft(item: { name: string; amountPounds: string; direction: "out" | "in"; frequency: string; interval: number; nextDate: string }, today: string, accountIds: string[]): PredictionInput {
+  const frequency = (FREQUENCIES as readonly string[]).includes(item.frequency) ? (item.frequency as Frequency) : "One-off";
+  return { name: item.name.slice(0, 60), amount: item.amountPounds, direction: item.direction, date: validDate(item.nextDate) && item.nextDate >= today ? item.nextDate : today, account: accountIds[0] ?? "", frequency, interval: Math.min(12, Math.max(1, Math.trunc(item.interval) || 1)), count: 3, weekdays: [], end: "" };
+}
 /** "Add an existing transaction": copy description and amount; it never posts the transaction again. */
 export const transactionDraft = (t: LedgerTx, today: string, accountIds: string[]): PredictionInput => ({
   ...blankInput(today, t.account && accountIds.includes(t.account) ? t.account : accountIds[0] ?? ""),

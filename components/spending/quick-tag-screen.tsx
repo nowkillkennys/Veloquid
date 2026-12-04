@@ -3,10 +3,13 @@ import { useMemo, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { buildTransactionTags, postLedgerCommand } from "@/lib/client/ledger-command";
+import { aiProblem, loadSortSuggestions, PROBLEM_TEXT } from "@/lib/client/ai-api";
+import { useAiAllowed } from "@/components/ai/use-ai-allowed";
+import type { SortSuggestion } from "@/lib/ai/routes";
 import { saveMerchantRule, stillUncategorised } from "@/lib/client/tag-rules";
 import { formatMinor } from "@/lib/home/money";
 import { tagMap } from "@/lib/home/spending";
-import { choosableTags, looksLikeReference, quickTagGroups, type QuickTagGroup } from "@/lib/spending/quick-tag";
+import { choosableTags, looksLikeReference, normaliseMerchant, quickTagGroups, type QuickTagGroup } from "@/lib/spending/quick-tag";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
@@ -17,7 +20,9 @@ const signed = (m: string) => (BigInt(m) > 0n ? `+${formatMinor(m)}` : formatMin
 
 interface Submit { merchant: string; tagId: string; always: boolean; displayName: string }
 
-function GroupCard({ group, tags, busy, onSubmit }: { group: QuickTagGroup; tags: { id: string; name: string }[]; busy: boolean; onSubmit: (g: QuickTagGroup, s: Submit) => void }) {
+const CONFIDENCE = { low: "low confidence", medium: "medium confidence", high: "high confidence" } as const;
+
+function GroupCard({ group, tags, busy, onSubmit, suggestion, onSkip }: { group: QuickTagGroup; tags: { id: string; name: string }[]; busy: boolean; onSubmit: (g: QuickTagGroup, s: Submit) => void; suggestion?: SortSuggestion; onSkip: () => void }) {
   const isRef = looksLikeReference(group.merchant);
   const [merchant, setMerchant] = useState(group.merchant);
   const [tagId, setTagId] = useState("");
@@ -26,11 +31,23 @@ function GroupCard({ group, tags, busy, onSubmit }: { group: QuickTagGroup; tags
   const n = group.rows.length;
   const id = `qt-${group.key.replace(/[^a-z0-9]+/gi, "-")}`;
   const ready = tagId !== "" && merchant.trim().length >= 2;
+  const suggestedName = suggestion ? tags.find((t) => t.id === suggestion.tagId)?.name : undefined;
   return (
     <Card>
       <form onSubmit={(e) => { e.preventDefault(); if (ready && !busy) onSubmit(group, { merchant: merchant.trim(), tagId, always: always || displayName.trim() !== "", displayName: displayName.trim() }); }}>
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="text-sm font-semibold">{group.merchant} <span className="font-normal text-muted-foreground">· {n} {n === 1 ? "entry" : "entries"} · <span className="tabular">{formatMinor(group.totalMinor)}</span></span></legend>
+          {suggestion && suggestedName && (
+            <div aria-label={`AI suggestion for ${group.merchant}`} className="mt-2 rounded-xl bg-muted p-3 text-sm">
+              <p><span className="text-ask">✦ AI</span> suggests <span className="font-semibold">{suggestedName}</span> <span className="text-xs text-muted-foreground">({CONFIDENCE[suggestion.confidence]})</span></p>
+              <p className="text-xs text-muted-foreground">{suggestion.reason}</p>
+              <div className="mt-1 flex flex-wrap gap-2">
+                <button type="button" disabled={tagId === suggestion.tagId} onClick={() => setTagId(suggestion.tagId)} className={`min-h-[44px] rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-card disabled:cursor-default disabled:opacity-60 ${focus}`}>{tagId === suggestion.tagId ? "Selected" : "Accept"}</button>
+                <button type="button" onClick={onSkip} className={`min-h-[44px] rounded-xl px-4 text-sm font-medium text-muted-foreground cursor-pointer hover:bg-card ${focus}`}>Skip</button>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">Accept only picks the tag below. Nothing is tagged until you press Tag.</p>
+            </div>
+          )}
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <label className="text-xs text-muted-foreground" htmlFor={id + "-m"}>Merchant text to match
               <input id={id + "-m"} value={merchant} maxLength={80} minLength={2} required onChange={(e) => setMerchant(e.target.value)} className={fieldCls} /></label>
@@ -59,6 +76,10 @@ export function QuickTagScreen({ data, state, error, stale = false, userId, relo
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState("");
+  const ai = useAiAllowed(userId);
+  const [suggestions, setSuggestions] = useState<Map<string, SortSuggestion>>(new Map());
+  const [asking, setAsking] = useState(false);
+  const [aiNote, setAiNote] = useState("");
   const ruleKey = useRef<{ body: string; key: string } | null>(null);
   const tagKey = useRef<{ sig: string; key: string } | null>(null);
   const groups = useMemo(() => (data ? quickTagGroups(data.transactions) : []), [data]);
@@ -105,6 +126,17 @@ export function QuickTagScreen({ data, state, error, stale = false, userId, relo
     reload(); // success removes the group; a conflict or partial save needs the latest data either way
   }
 
+  async function suggest() {
+    if (asking) return;
+    setAsking(true); setAiNote("");
+    try {
+      const list = await loadSortSuggestions(userId);
+      setSuggestions(new Map(list.map((x) => [normaliseMerchant(x.merchant), x])));
+      setAiNote(list.length ? `AI made ${list.length} suggestion${list.length === 1 ? "" : "s"}. Nothing has been tagged.` : "AI had no confident suggestions.");
+    } catch (e) { setAiNote(PROBLEM_TEXT[aiProblem(e)]); }
+    setAsking(false);
+  }
+  const skip = (key: string) => setSuggestions((m) => { const n = new Map(m); n.delete(key); return n; });
   const shown = groups.slice(0, MAX_GROUPS);
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
@@ -113,9 +145,17 @@ export function QuickTagScreen({ data, state, error, stale = false, userId, relo
       <p className="text-sm text-muted-foreground">Pick a tag for each merchant. With &ldquo;Always&rdquo;, a merchant rule is saved so future imports are tagged automatically. Manual choices, transfers and pot movements are not changed.</p>
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
       <p role={failure ? "alert" : "status"} className="min-h-5 text-sm">{failure || message || (busy ? "Working…" : "")}</p>
+      {shown.length > 0 && ai === "ready" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={asking || busy} onClick={() => void suggest()} className={`inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-semibold cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${focus}`}><span className="text-ask mr-1">✦</span>{asking ? "Asking AI…" : "Suggest tags"}</button>
+          <span className="text-xs text-muted-foreground">Sends merchant names and amounts from these groups to AI. It only suggests.</span>
+        </div>
+      )}
+      {shown.length > 0 && ai === "off" && <p className="text-xs text-muted-foreground">Automatic AI is off — <button type="button" onClick={() => onNavigate("#aisettings")} className="font-semibold text-primary underline-offset-2 hover:underline cursor-pointer">turn on in Insights &amp; AI</button> to get tag suggestions.</p>}
+      {aiNote && <p role="status" className="text-sm text-muted-foreground">{aiNote}</p>}
       {shown.length === 0 ? (
         <Card className="text-center"><h2 className="text-base font-semibold">All sorted</h2><p className="text-sm text-muted-foreground">No eligible uncategorised entries.</p></Card>
-      ) : shown.map((g) => <GroupCard key={g.key} group={g} tags={tags} busy={busy} onSubmit={submit} />)}
+      ) : shown.map((g) => <GroupCard key={g.key} group={g} tags={tags} busy={busy} onSubmit={submit} suggestion={suggestions.get(g.key)} onSkip={() => skip(g.key)} />)}
       {groups.length > MAX_GROUPS && <p className="text-xs text-muted-foreground">Showing the {MAX_GROUPS} biggest groups of {groups.length}. Sort these and the rest will follow.</p>}
       <button type="button" onClick={() => onNavigate("#tagrules")} className={`inline-flex min-h-[44px] items-center self-start rounded-xl px-1 text-sm font-semibold text-primary cursor-pointer ${focus}`}>Automatic tagging rules</button>
     </div>
