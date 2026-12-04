@@ -7,7 +7,8 @@ import { isSignInChanged } from "@/lib/client/request";
 export interface MonzoStatus { ready?: boolean; connections: { id: string; phase: string; accountIds: string[]; sync?: { enabled: boolean; lastSuccessAt: string | null; error: string | null } }[] }
 export type WorkspaceData = HomeData & { monzo: MonzoStatus | null; ledgerVersion: number; budgets: BudgetSet | null; institutions: { id: string; name: string; kind: string }[]; reportGrouping: string; planner: { version: number; selectedAccounts: string[] } | null };
 
-// Background refreshes must not extend the idle session (server skips the touch).
+// Background refreshes send X-Veloquid-Background; every polled GET route (ledger, planner, preferences, budgets,
+// monzo/status, accounts, tags, ai/status) then authenticates without touching last_seen_at, so polling never extends the session.
 export function headersFor(userId: string, background: boolean): Record<string, string> {
   return background ? { "X-Veloquid-Owner": userId, "X-Veloquid-Background": "true" } : { "X-Veloquid-Owner": userId };
 }
@@ -48,7 +49,9 @@ export function useWorkspaceData(userId: string) {
   const reload = useCallback(() => { nextBackground.current = false; setTick((n) => n + 1); }, []); // explicit user reload: counts as activity
   const refresh = useCallback(() => { nextBackground.current = true; setTick((n) => n + 1); }, []);
   useEffect(() => {
-    const refetch = () => { if (document.visibilityState === "visible") refresh(); };
+    let last = 0;
+    // focus and visibilitychange often fire together; coalesce refreshes started within 5 s of each other.
+    const refetch = () => { if (document.visibilityState !== "visible" || Date.now() - last < 5_000) return; last = Date.now(); refresh(); };
     const timer = setInterval(refetch, 60_000);
     document.addEventListener("visibilitychange", refetch);
     addEventListener("focus", refetch);

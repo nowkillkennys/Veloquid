@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookieMaxAgeSeconds } from "./session-policy";
 export class HttpError extends Error {
   constructor(
     public status: number,
@@ -94,10 +95,10 @@ export const cookieName = () =>
   appOrigin().protocol === "https:"
     ? "__Host-veloquid_session"
     : "veloquid_local_session";
-export const cookieOptions = () => ({
+export const cookieOptions = (remember = false) => ({
   httpOnly: true,
   secure: appOrigin().protocol === "https:",
   sameSite: "strict" as const,
   path: "/",
-  maxAge: 8 * 60 * 60,
+  maxAge: cookieMaxAgeSeconds(remember),
 });

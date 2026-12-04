@@ -1,3 +1,4 @@
+import { touchesSession } from "@/lib/server/session-policy";
 import { requireUser } from "@/lib/server/auth";
 import { readPlanner, plannerCommand } from "@/lib/server/planner";
 import { readWrite, json, failure, HttpError } from "@/lib/server/http";
@@ -10,7 +11,7 @@ async function owner(request: Request, touch = true) {
 }
 export async function GET(request: Request) {
   try {
-    return json(await readPlanner(await owner(request, request.headers.get("x-veloquid-background") !== "true")));
+    return json(await readPlanner(await owner(request, touchesSession(request))));
   } catch (e) {
     return failure(e);
   }

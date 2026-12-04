@@ -47,6 +47,8 @@ Create a new encrypted backup before migrations:
 
 Backups use a separate local AES-256-GCM key in private `.local/backup.key`, outside the database and backup directory. Keep that key and the separate application data-encryption configuration securely with your recovery material; losing it loses access to those backups. Older demo backups created before this command may be unwrapped dumps and must stay private. Restore rehearsal and production key management remain release gates. The generated initial demo-access file is not updated after a user changes their password.
 
+Sessions: 30-minute idle limit and 8-hour absolute lifetime by default. Sign-in has an opt-in "Keep me signed in on this device" (login body `remember: boolean`, unticked by default) that stores a server-side `remember` flag on the session: 30 days idle, 90 days absolute (`lib/server/session-policy.ts`); the browser never chooses the limit. Background polling (GET with `X-Veloquid-Background: true`) never extends a session. Sign-out and password change delete every session of the user, remembered ones included. Requires `migrations/016-session-remember.sql` (additive, default false); apply it after a backup and before deploying the app version that uses it.
+
 Migrations 001–010 are applied locally. Fresh volumes run init scripts automatically; existing volumes require deliberate application of new migrations after backup. Do not reset a volume or regenerate keys to perform an upgrade.
 
 ## Sources and assets
