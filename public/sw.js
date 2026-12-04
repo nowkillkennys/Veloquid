@@ -4,7 +4,7 @@
  * - shows Web Push notifications and opens the app at a whitelisted in-app route. */
 const CACHE = "veloquid-shell-v1";
 const SHELL = ["/offline.html", "/icons/icon-192.png"];
-const ROUTES = ["#dashboard", "#transactions", "#budgets", "#planner", "#accounts"];
+const ROUTES = ["#dashboard", "#transactions", "#budgets", "#planner", "#accounts", "#bankconnections"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

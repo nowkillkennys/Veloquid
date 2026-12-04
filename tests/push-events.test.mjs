@@ -13,6 +13,7 @@ const events=loadTs('lib/server/push/events.ts',{
  'lib/server/planner-storage.ts':{loadPlanner:async()=>({events:world.events,selectedAccounts:[]})},
  'lib/server/preference-storage.ts':{loadPreferences:async()=>({version:1,data:world.prefs})},
  'lib/server/tags.ts':{loadTags:async()=>({tags:[],rules:[]})},
+ 'lib/server/endute/storage.ts':{endutePresent:async()=>Boolean(world.endute),loadWorkspace:async()=>({data:{sources:world.endute?.sources??[],accounts:world.endute?.accounts??[]}})},
  'lib/server/monzo/storage.ts':{monzoSchemaReady:async()=>true,listMonzoStates:async()=>[{data:{sources:world.transactions.map(t=>({ledgerId:t.id}))}}]},
  'lib/server/push/storage.ts':{pushSchemaReady:async()=>true,prunePushSent:async()=>{},claimSent:async(c,o,k)=>{if(claims.has(k))return false;claims.add(k);return true;},releaseSent:async(c,o,k)=>{claims.delete(k);}},
  'lib/server/push/send.ts':{typeAllowed:send.typeAllowed,notify:async(o,type,message)=>{notes.push({type,message});return deliver;}},
@@ -117,4 +118,16 @@ test('hide setting removes bill, payday, budget and merchant names from titles a
 test('dailyChecks does not run the budget check (the scheduler does, once per tick)',async()=>{
  fresh({transactions:[]});let loads=0;const orig=world.budgets;Object.defineProperty(world,'budgets',{get(){loads++;return orig;},configurable:true});
  await events.dailyChecks(owner,noon);assert.equal(loads,0);
+});
+
+test('Endute imports are announced through the same pipeline; consent reminders respect bankConsent',async()=>{
+ const due=new Date(Date.now()+3*86400000).toISOString().slice(0,10);
+ fresh({transactions:[tx('e0','Old',"-100")],endute:{sources:[{ledgerId:'e0'},{ledgerId:'e1'}],accounts:[{institution:'Barclays',consentRenewalDue:due,sandbox:false}]}});
+ await events.notifyAfterRefresh(owner);assert.equal(notes.length,0);
+ world.transactions.push(tx('e1','Costa','-350'));await events.notifyAfterRefresh(owner);assert.equal(notes.length,1);assert.equal(notes[0].message.body,'£3.50 at Costa');
+ notes.length=0;await events.dailyChecks(owner,new Date(Date.now()+0));
+ const h=Number(new Date().toLocaleString('en-GB',{timeZone:'Europe/London',hour:'2-digit',hour12:false}));
+ if(h>=9&&h<=20){assert.equal(notes.filter(n=>n.type==='bankConsent').length,1);notes.length=0;await events.dailyChecks(owner);assert.equal(notes.filter(n=>n.type==='bankConsent').length,0,'once per tier');}
+ fresh({endute:{sources:[],accounts:[{institution:'Barclays',consentRenewalDue:due,sandbox:false}]},prefs:{notifications:true,billReminders:true,pushTypes:{bankConsent:false}}});
+ await events.dailyChecks(owner);assert.equal(notes.filter(n=>n.type==='bankConsent').length,0);
 });
