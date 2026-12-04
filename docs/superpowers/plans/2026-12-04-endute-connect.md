@@ -81,3 +81,10 @@ Each phase: plan → build (subagents) → tests → Opus review (security/data)
 
 ## 7. Review notes (2026-12-04)
 An external review (ChatGPT, relayed by the user) was assessed. Adopted: no silent row drops (incomplete runs + quarantine, checkpoints held), weekly full reconciliation, explicit transfer rules, sandbox in a separate workspace, durable webhook jobs, confirmed-only "Live via Endute" labels, pending wording, Monzo-refresh wording, billing deferred. Not adopted: "per-request AI consent" — superseded by the user's automatic-AI decision (2026-12-03/04) recorded in CLAUDE.md; the Automatic AI switch remains the control.
+
+## 8. Decisions (2026-12-04, controller after review; user asked "have a think")
+1. Closed-app poll: YES — every 2 h, linked accounts only, paused while a run is incomplete or a connection is suspended/expired/lapsed (< 100 calls/day). Needed before webhooks exist (E4).
+2. Pending transactions: DEFERRED — not in the first build (Monzo direct shows none; avoids double counting across totals/budgets/AI/push/chart). Revisit for all providers once real data flows.
+3. Endute categories: opt-in tick in the combined review ("Use Endute's categories for new transactions", default on); applied only to new imports, only when no merchant rule matches, and only when enrichment.source is rule/curated/bank or confidence ≥ 0.8; otherwise Uncategorised. Editable mapping.
+4. Skip accounts already connected directly: Monzo by institution name plus masked-identifier match as a second check; default skip in the review.
+5. Billing: deferred until the sandbox proves useful.
