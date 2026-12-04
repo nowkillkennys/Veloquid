@@ -75,7 +75,7 @@ export function buildTagUpsert(set: TagSet, input: Tag): TagsBody {
   return { version: set.version, tags, detailed: set.detailed };
 }
 export function validateTag(set: TagSet, input: Tag): string | null {
-  if (input.parent === input.name.trim()) return "Choose a different parent tag.";
+  if (input.parent && input.parent === input.name.trim()) return "Choose a different parent tag.";
   return checkTags(buildTagUpsert(set, input).tags);
 }
 /** Removing a tag clears it as a parent. The server removes it from budgets, entries and rules. */
