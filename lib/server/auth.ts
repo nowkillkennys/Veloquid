@@ -3,7 +3,7 @@ import { verify } from "@node-rs/argon2";
 import { cookies } from "next/headers";
 import { authDb } from "./db";
 import { HttpError, cookieName } from "./http";
-import { absoluteLimitMs } from "./session-policy";
+import { absoluteLimitMs, IDLE_MINUTES, REMEMBER_IDLE_DAYS } from "./session-policy";
 export const tokenHash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 const DUMMY =
@@ -79,7 +79,7 @@ export async function login(username: unknown, password: unknown, remember: unkn
 export async function currentUser(touch = true) {
   const token = (await cookies()).get(cookieName())?.value;
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  const idle = `s.last_seen_at>now()-CASE WHEN s.remember THEN interval '30 days' ELSE interval '30 minutes' END`;
+  const idle = `s.last_seen_at>now()-CASE WHEN s.remember THEN interval '${REMEMBER_IDLE_DAYS} days' ELSE interval '${IDLE_MINUTES} minutes' END`;
   const row = (
     await authDb().query(
       touch ? `UPDATE app_sessions s SET last_seen_at=now() FROM app_users u WHERE s.user_id=u.id AND s.token_hash=$1 AND s.expires_at>now() AND ${idle} AND NOT u.disabled RETURNING u.id,u.username,s.remember` : `SELECT u.id,u.username,s.remember FROM app_sessions s JOIN app_users u ON s.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now() AND ${idle} AND NOT u.disabled`,
@@ -93,12 +93,15 @@ export async function requireUser(touch = true) {
   if (!user) throw new HttpError(401, "Sign in required");
   return user;
 }
-export async function logout() {
+export async function logout(all = false) {
   const token = (await cookies()).get(cookieName())?.value;
   if (token && /^[A-Za-z0-9_-]{43}$/.test(token))
-    await authDb().query("DELETE FROM app_sessions WHERE token_hash=$1", [
-      tokenHash(token),
-    ]);
+    await authDb().query(
+      all
+        ? "DELETE FROM app_sessions WHERE user_id=(SELECT user_id FROM app_sessions WHERE token_hash=$1)"
+        : "DELETE FROM app_sessions WHERE token_hash=$1",
+      [tokenHash(token)],
+    );
 }
 
 // Same local Argon2id policy as provisioning; no password is logged or retained.
