@@ -3,10 +3,11 @@ import { useState } from "react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { BUILTIN_TAGS } from "@/lib/home/spending";
 import { formatMinor } from "@/lib/home/money";
-import { DELIVERY_HINT, DELIVERY_NOTE, dueReminders, orderedSelection, PREFS_SAVED, toggleAll } from "@/lib/settings/model";
+import { DELIVERY_HINT, DELIVERY_NOTE, NOTIFY_NOTE, NOTIFY_SWITCH_HINT, dueReminders, orderedSelection, PREFS_SAVED, toggleAll } from "@/lib/settings/model";
 import type { PrefsData } from "@/lib/client/preferences";
 import { Failed, Frame, Loading, btn, focus, primaryBtn } from "./frame";
 import { usePreferences } from "./use-preferences";
+import { PushControls } from "./push-controls";
 import type { SettingsProps } from "./types";
 
 const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -41,12 +42,13 @@ export function NotificationsScreen(p: SettingsProps) {
   return (
     <Frame title="Notifications" back="#settings" backLabel="Settings" onNavigate={p.onNavigate}>
       <Card>
-        <Switch label="Notifications" hint={DELIVERY_HINT} checked={on} busy={s.saving} onChange={(v) => void s.set({ notifications: v })} />
-        <Switch label="Upcoming payment reminders" hint={DELIVERY_HINT} checked={bills} busy={s.saving} onChange={(v) => void s.set({ billReminders: v })} />
+        <Switch label="Notifications" hint={NOTIFY_SWITCH_HINT} checked={on} busy={s.saving} onChange={(v) => void s.set({ notifications: v })} />
+        <Switch label="Upcoming payment reminders" hint={NOTIFY_SWITCH_HINT} checked={bills} busy={s.saving} onChange={(v) => void s.set({ billReminders: v })} />
       </Card>
-      <p className="text-xs text-muted-foreground">{DELIVERY_NOTE}</p>
+      <p className="text-xs text-muted-foreground">{NOTIFY_NOTE}</p>
       {s.note && <p role="status" className="text-sm text-muted-foreground">{s.note}</p>}
       {s.bad && <p role="alert" className="text-sm text-danger">{s.bad}</p>}
+      <PushControls userId={p.userId} data={d} busy={s.saving} set={s.set} />
       {on && bills && (
         <Card aria-label="In-app reminders"><CardTitle>In-app reminders</CardTitle>
           {rows.length === 0 ? <p className="text-sm text-muted-foreground">No unpaid predictions due within the next seven days.</p> : (

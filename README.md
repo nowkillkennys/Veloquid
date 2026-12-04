@@ -37,6 +37,10 @@ Only pending account/profile/tag/budget/planner command UUIDs, not credentials o
 
 No bank-grade certification is claimed. Database-volume/disk encryption, encrypted backups/recovery, production TLS/key management/rotation, MFA/passkeys, full accessibility/device checks and independent security review remain release gates. The localhost demo uses HTTP only with an explicit loopback-only exception. The application encryption layer does not prove the Docker volume itself is encrypted.
 
+## Installable app and push notifications
+
+Veloquid is installable as a PWA (iPhone: Share, Add to Home Screen). Push notifications are optional and configured only when the `compose.push.yml` override is enabled; see docs/push-notifications.md.
+
 ## Verification and backups
 
 Verification resumed on2026-12-01. The isolated suite exercises financial, authentication, database and synthetic PDF behavior, with representative desktop/phone browser journeys. See docs/verification-results.md for the exact evidence and docs/verification-queue.md for remaining work. Tests/builds do not establish certification or verify live provider behavior.
