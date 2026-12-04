@@ -1,11 +1,11 @@
 import {randomUUID} from 'node:crypto';
 import {forOwner} from '../db';
 import {HttpError} from '../http';
-/** Attempts per owner per UTC day, shared by the consent-gated explain flow and the automatic features (was 10 before stage 5a). */
-export const AI_DAILY_LIMIT=40;
+/** Attempts per owner per UTC day, shared by the consent-gated explain flow and the automatic features (kept at 10 = migration013 CHECK; raising it needs a reviewed migration). */
+export const AI_DAILY_LIMIT=10;
 export async function reserveAiAttempt(owner:string){
  const lease=randomUUID();
- // 23514 = the pre-migration015 CHECK(attempts<=10) still in force: report the allowance as used.
+ // 23514 (CHECK attempts<=10) is treated as "allowance used" as a defensive fallback.
  const accepted=await forOwner(owner,async c=>{
  await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['ai:'+owner]);
  if((await c.query('SELECT 1 FROM ai_usage WHERE user_id=$1 AND lease_until>now()',[owner])).rows.length)return false;
