@@ -1,4 +1,5 @@
 import type { LedgerTx } from "../home/types";
+import { updatePrefs } from "./preferences";
 import { eligible, normaliseMerchant } from "../spending/quick-tag";
 
 export type RuleResult = { ok: true } | { ok: false; status: number; message: string };
@@ -46,44 +47,14 @@ export async function stillUncategorised(userId: string, ids: string[]): Promise
   }
 }
 
-/** Saves the report period preference: read-modify-write of the stored preferences so nothing else changes. */
+/** Saves the report period preference through the shared preferences client (read-modify-write, nothing else changes). */
 export async function saveReportGrouping(userId: string, reportGrouping: string): Promise<RuleResult> {
-  try {
-    const g = await fetch("/api/preferences", { cache: "no-store", headers: H(userId) });
-    if (g.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
-    if (!g.ok) return { ok: false, status: g.status, message: "Couldn't save the period" };
-    const cur = await g.json();
-    const r = await fetch("/api/preferences", { method: "POST", headers: { "Content-Type": "application/json", ...H(userId), "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ version: cur.version, data: { ...cur.data, reportGrouping } }) });
-    if (r.ok) return { ok: true };
-    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
-    if (r.status === 409) return { ok: false, status: 409, message: "Your settings changed elsewhere — reloaded, try again" };
-    return { ok: false, status: r.status, message: "Couldn't save the period" };
-  } catch {
-    return { ok: false, status: 0, message: "Couldn't reach the server" };
-  }
+  return updatePrefs(userId, { reportGrouping }, undefined, { failed: "Couldn't save the period", network: "Couldn't reach the server" });
 }
 
-/** Saves the payday setting: read-modify-write of the stored preferences so nothing else changes. */
+/** Saves the payday setting through the shared preferences client; an identical retry reuses its idempotency key. */
 export async function savePayday(userId: string, payday: import("../bills/payday").Payday, keys: { current: { body: string; key: string } | null }): Promise<RuleResult> {
-  try {
-    const g = await fetch("/api/preferences", { cache: "no-store", headers: H(userId) });
-    if (g.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
-    if (!g.ok) return { ok: false, status: g.status, message: "Couldn't save the payday" };
-    const cur = await g.json();
-    const body = JSON.stringify({ version: cur.version, data: { ...cur.data, payday } });
-    const key = keys.current?.body === body ? keys.current.key : crypto.randomUUID();
-    keys.current = { body, key };
-    const r = await fetch("/api/preferences", { method: "POST", headers: { "Content-Type": "application/json", ...H(userId), "Idempotency-Key": key }, body });
-    if (r.ok) { keys.current = null; return { ok: true }; }
-    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
-    if (r.status === 400 || r.status === 409) keys.current = null;
-    if (r.status === 409) return { ok: false, status: 409, message: "Your settings changed elsewhere — reloaded, try again" };
-    let message = "Couldn't save the payday. Try again";
-    if (r.status === 400) { try { const j = await r.json(); if (typeof j.error === "string") message = j.error; } catch {} }
-    return { ok: false, status: r.status, message };
-  } catch {
-    return { ok: false, status: 0, message: "Couldn't reach the server. Try again" };
-  }
+  return updatePrefs(userId, { payday }, keys, { failed: "Couldn't save the payday. Try again", serverErrors: true });
 }
 
 export type RuleSnapshotResult = { ok: true; snapshot: import("../tags/model").RuleSnapshot & { rules: import("../tags/model").AutoRule[]; tags: import("../tags/model").Tag[]; starter: { merchant: string; tag: string }[]; matched: number } } | { ok: false; status: number; message: string };
