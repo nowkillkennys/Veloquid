@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { changePassword, signOut } from "@/lib/client/auth";
 import { loadAiStatus } from "@/lib/client/ai-api";
 import { readStatus } from "@/lib/client/monzo";
@@ -12,13 +13,14 @@ export function MyAccountScreen({ userId, onNavigate }: { userId: string; onNavi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [remembered, setRemembered] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
+  const allBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => { // the server-stored flag decides; a failed lookup just hides the note
     fetch("/api/auth/session", { cache: "no-store", headers: { "X-Veloquid-Background": "true" } })
       .then((r) => (r.ok ? r.json() : null)).then((j) => setRemembered(j?.user?.remember === true)).catch(() => {});
   }, []);
   async function out(all = false) {
     if (busy) return;
-    if (all && !confirm("Sign out of Veloquid on every device, including this one? This also turns off push notifications on every device.")) return;
     setBusy(true); setError("");
     const res = await signOut(userId, all);
     if (!res.ok) { setError(res.message); setBusy(false); }
@@ -31,12 +33,22 @@ export function MyAccountScreen({ userId, onNavigate }: { userId: string; onNavi
         {remembered && <p className="mt-1 text-sm text-muted-foreground">This device stays signed in for up to 30 days of inactivity (90 days at most). Sign out ends this device; Sign out all devices ends every session.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => out()} disabled={busy} className={primaryBtn}>{busy ? "Signing out…" : "Sign out"}</button>
-          <button type="button" onClick={() => out(true)} disabled={busy} className={btn}>Sign out all devices</button>
+          <button type="button" ref={allBtn} onClick={() => { setError(""); setConfirmAll(true); }} disabled={busy} className={btn}>Sign out all devices</button>
           <button type="button" onClick={() => onNavigate("#profile")} className={btn}>Edit profile</button>
           <button type="button" onClick={() => onNavigate("#loginsettings")} className={btn}>Change password</button>
         </div>
-        {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+        {error && !confirmAll && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
       </Card>
+      <Dialog open={confirmAll} onOpenChange={(o) => { if (!busy) setConfirmAll(o); }}>
+        <DialogContent onCloseAutoFocus={(e) => { e.preventDefault(); allBtn.current?.focus(); }}>
+          <DialogHeader><DialogTitle>Sign out everywhere?</DialogTitle><DialogDescription>Sign out of Veloquid on every device, including this one? This also turns off push notifications on every device.</DialogDescription></DialogHeader>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <DialogFooter>
+            <button type="button" disabled={busy} onClick={() => setConfirmAll(false)} className={`${btn} flex-1`}>Cancel</button>
+            <button type="button" disabled={busy} onClick={() => out(true)} className={`${primaryBtn} flex-1`}>{busy ? "Signing out…" : "Sign out all devices"}</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Frame>
   );
 }

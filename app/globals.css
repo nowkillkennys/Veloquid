@@ -7,3 +7,9 @@
 @layer base {
   body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
 }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes vq-chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes vq-chart-fade { from { opacity: 0; } to { opacity: 1; } }
+  .vq-chart-draw { stroke-dasharray: 1; animation: vq-chart-draw 900ms cubic-bezier(.22,.8,.3,1) both; }
+  .vq-chart-fade { animation: vq-chart-fade 700ms ease-out 500ms both; }
+}

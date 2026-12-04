@@ -11,6 +11,9 @@ import type { HomeData } from "@/lib/home/types";
 import { sixMonthSpend } from "@/lib/home/average";
 import { budgetProgress, budgetTotals, budgetWindow } from "@/lib/budgets/model";
 import type { BudgetSet } from "@/lib/budgets/model";
+import { CompactSpendingChart } from "@/components/spending/smart-chart";
+import { buildSpendChart } from "@/lib/spending/chart";
+import { presetSpendingCategory } from "@/components/spending/spending-screen";
 import { AiCards } from "./ai-cards";
 
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
@@ -39,6 +42,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
     const sixTop = six.months.reduce((a, b) => (b.minor > a ? b.minor : a), 1n);
     return {
       six, sixTop, budgets,
+      chart: buildSpendChart({ transactions: data.transactions, tags, dashboardTagIds: data.dashboardTagIds, month: monthOf(t), today: t }),
       t, month, last, payday, windowPayday, until,
       balance: balanceAfterBills({ accounts: data.accounts, events: data.events, today: t, until }),
       bills: upcomingBills(data.events, t, 3),
@@ -81,11 +85,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
         <CardTitle>Spending this month</CardTitle>
         <p className="tabular text-2xl font-semibold">{formatMinor(month.totalMinor)}</p>
         <p className="text-xs text-muted-foreground">{diff === 0n ? "Same as last month" : `${formatMinor(diff < 0n ? -diff : diff)} ${diff < 0n ? "less" : "more"} than all of last month`}</p>
-        {month.categories.length > 0 && (
-          <div className="my-3 flex h-2.5 overflow-hidden rounded-full" role="img" aria-label="Spending split by category">
-            {month.categories.map((c) => <i key={c.name} style={{ flex: Number(c.minor), background: c.color }} />)}
-          </div>
-        )}
+        {month.categories.length > 0 && <CompactSpendingChart chart={view.chart} onCategory={(name) => { presetSpendingCategory(name, view.t.slice(0, 7)); onNavigate("#transactions"); }} />}
         <ul className="m-0 list-none p-0 text-sm">
           {month.categories.slice(0, 4).map((c) => (
             <li key={c.name} className="flex justify-between py-1"><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />{c.name}</span><span className="tabular">{formatMinor(c.minor)}</span></li>
