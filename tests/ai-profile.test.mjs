@@ -61,7 +61,9 @@ test('profileUpdate from the model is handed to the save; absent means no save; 
   r=await service.aiInsights(owner,{},{generate:via(cards({profileUpdate:'x'})),saveProfile:async()=>{throw new Error('boom');},now:()=>now});assert.equal(r.cards.length,2);assert.equal(r.profileUpdated,false);
   service.clearAiCards();r=await service.aiInsights(owner,{},{generate:via(cards({profileUpdate:'x'})),saveProfile:async()=>false,now:()=>now});assert.equal(r.profileUpdated,false);
   service.clearAiCards();
-  await assert.rejects(service.aiInsights(owner,{},{generate:via(cards({profileUpdate:'x'.repeat(2001)})),saveProfile:async()=>{saved.push('bad');return true;},now:()=>now}),{status:502});
+  // An over-long profileUpdate is trimmed (the save path cleans and caps AI text further), not a reason to drop the cards.
+  const long=[];await service.aiInsights(owner,{},{generate:via(cards({profileUpdate:'x'.repeat(2001)})),saveProfile:async(_o,text)=>{long.push(text);return true;},now:()=>now});
+  assert.ok(long.length===1&&long[0].length<=2000);
 });
 test('gate refusal (AI off or unconfigured) happens before any generation or save',async()=>{
   const s2=load2('lib/server/ai/service.ts',{'../db':{forOwner:async()=>({})},'./gate':{aiConfigured:()=>true,aiDecision:async()=>'off',requireAi:async()=>{const {HttpError}=load2('lib/server/http.ts');throw new HttpError(403,'off');}},'./generate':gen,'./context':{buildAiContext:async()=>({})},'../insights/usage':{AI_DAILY_LIMIT:10},'./profile':{saveAiProfile:async()=>true,PROFILE_MAX:2000}});

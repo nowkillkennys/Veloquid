@@ -41,7 +41,11 @@ test('ask sends the question, screen and server-built context only',async()=>{
   await assert.rejects(service.askAi(owner,{question:'q',screen:'#dashboard',context:{balance:'1'}},{generate:good({})}),{status:400}); // client-sent data refused
 });
 test('schema-invalid or non-whitelisted model output is rejected without leaking',async()=>{
-  const bads=[{answer:'x'.repeat(1201),suggestions:[]},{answer:'ok',suggestions:[{label:'x',route:'https://evil.example'}]},{answer:'ok',suggestions:[{label:'x',route:'#dashboard'},{label:'x',route:'#dashboard'},{label:'x',route:'#dashboard'},{label:'x',route:'#dashboard'}]},{answer:'ok'},'text',null,{answer:'ok',suggestions:[],extra:1}];
+  // Over-long text is trimmed, extra suggestions/fields dropped and missing suggestions default to []; unsafe routes and non-objects are rejected.
+  const lenient=await service.askAi(owner,{question:'q',screen:'#dashboard'},{generate:good({answer:'x'.repeat(1500),suggestions:[{label:'a',route:'#dashboard'},{label:'b',route:'#accounts'},{label:'c',route:'#budgets'},{label:'d',route:'#planner'}],extra:1})});
+  assert.equal(lenient.answer.length,1200);assert.equal(lenient.suggestions.length,3);assert.equal('extra' in lenient,false);
+  assert.deepEqual((await service.askAi(owner,{question:'q',screen:'#dashboard'},{generate:good({answer:'ok'})})).suggestions,[]);
+  const bads=[{answer:'ok',suggestions:[{label:'x',route:'https://evil.example'}]},{answer:'',suggestions:[]},'text',null,{suggestions:[]}];
   for(const bad of bads){released=0;await assert.rejects(service.askAi(owner,{question:'q',screen:'#dashboard'},{generate:good(bad)}),e=>e.status===502&&!/evil/.test(e.message));assert.equal(released,1);}
   const rec=gen.recentAiRequests(owner);assert.ok(rec.length>0&&rec.every(r=>Object.keys(r).sort().join()==='at,feature,ok'));
 });
@@ -81,4 +85,8 @@ test('route whitelist is app hashes only',()=>{
   const {AI_ROUTES,isAiRoute}=loadTs('lib/ai/routes.ts');
   assert.ok(AI_ROUTES.every(r=>/^#[a-z]+$/.test(r)));assert.ok(isAiRoute('#aisettings'));
   for(const bad of ['dashboard','#evil','javascript:alert(1)','//evil.example',undefined])assert.equal(isAiRoute(bad),false);
+});
+test('provider overload is reported as busy without provider text',async()=>{
+  const busy=Object.assign(new Error('provider says: high demand detail'),{statusCode:503});
+  await assert.rejects(gen.generateJson('00000000-0000-4000-8000-000000000001','ask','s',{},{safeParse:v=>({success:true,data:v})},{maxOutputTokens:10},{reserve:async()=>async()=>{},call:async()=>{throw busy;}}),e=>e.status===503&&/busy/.test(e.message)&&!/high demand detail/.test(e.message));
 });

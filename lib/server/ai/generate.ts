@@ -10,7 +10,7 @@ export const AI_PAYLOAD_CAP_BYTES=32000;
 export type AiFeature='ask'|'insights'|'statement'|'sort'|'outgoings';
 /** An unprotected PDF sent inline to Gemini for statement reading (held in memory for the request only). */
 export interface AiFile{data:Buffer;mediaType:'application/pdf'}
-export interface GenerateOptions{maxOutputTokens:number;/** Statement reading only; default 15000. */timeoutMs?:number;/** Prompt-text cap in bytes; default AI_PAYLOAD_CAP_BYTES. */payloadCap?:number;file?:AiFile}
+export interface GenerateOptions{maxOutputTokens:number;/** Simpler schema sent to Gemini when the strict one is too complex for structured output ("too many states"); the reply is still validated against the strict schema. */modelSchema?:ZodType<unknown>;/** Statement reading only; default 15000. */timeoutMs?:number;/** Prompt-text cap in bytes; default AI_PAYLOAD_CAP_BYTES. */payloadCap?:number;file?:AiFile}
 const KEEP=20;
 const store=globalThis as unknown as {__veloquidAiRecent?:Map<string,AiRequestMeta[]>};
 const recent=()=>(store.__veloquidAiRecent??=new Map());
@@ -44,13 +44,16 @@ export async function generateJson<T>(owner:string,feature:AiFeature,systemText:
  if(Buffer.byteLength(prompt,'utf8')>(options.payloadCap??AI_PAYLOAD_CAP_BYTES))throw new HttpError(413,'Your data summary is too large for AI.');
  const release=await (deps.reserve??reserveAiAttempt)(owner);
  try{
-  const output=await (deps.call??googleCall)(systemText,prompt,schema as ZodType<unknown>,options.maxOutputTokens,AbortSignal.timeout(options.timeoutMs??15000),options.file);
+  const output=await (deps.call??googleCall)(systemText,prompt,options.modelSchema??(schema as ZodType<unknown>),options.maxOutputTokens,AbortSignal.timeout(options.timeoutMs??15000),options.file);
   const parsed=schema.safeParse(output);
   if(!parsed.success)throw new Error('unsupported output');
   recordAiRequest(owner,feature,true,deps.now?.());
   return parsed.data;
- }catch{
+ }catch(error){
   recordAiRequest(owner,feature,false,deps.now?.());
+  // Google reports temporary overload as 503/429; say so (no provider text is passed through).
+  const status=(error as {statusCode?:number})?.statusCode;
+  if(status===503||status===429)throw new HttpError(503,'Gemini is busy right now. Try again in a minute. Nothing was changed.');
   throw new HttpError(502,'AI could not answer right now. Nothing was changed.');
  }finally{try{await release();}catch{/* lease expires by itself */}}
 }
