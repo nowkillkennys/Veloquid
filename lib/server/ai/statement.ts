@@ -8,6 +8,10 @@ export const AI_STATEMENT_MAX_BYTES=5*1024*1024;
 export const AI_STATEMENT_TEXT_CAP=100000;
 /** Extractor (70 s) + AI must stay under the ~100 s origin limit. */
 export const AI_STATEMENT_TIMEOUT_MS=25000;
+/** The whole extract request (local read + AI) must finish before the client gives up at 80 s. */
+export const STATEMENT_REQUEST_BUDGET_MS=75000;
+/** AI is skipped when less than this is left of the request budget. */
+export const AI_STATEMENT_MIN_BUDGET_MS=8000;
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v&&!v.startsWith('0000'));
 const money=z.string().regex(/^-?\d{1,8}(\.\d{1,2})?$/);
 const clean=(max:number)=>z.string().trim().min(1).max(max).refine(v=>!/[\u0000-\u001f\u007f]/.test(v));
@@ -48,10 +52,13 @@ export interface StatementAiDeps{decision?:typeof aiDecision;generate?:typeof ge
 /** Asks Gemini to read the statement and returns suggestions only: nothing here saves anything and nothing is stored.
  * Unprotected PDFs go to Gemini as the PDF itself; protected or encrypted PDFs (a password was supplied, or the file has an /Encrypt entry)
  * are never sent: only the text the local extractor already produced goes. The password never reaches this function's prompt or file. */
-export async function readStatementWithAi(owner:string,input:{bytes:Buffer;password:string;text:string},deps:StatementAiDeps={}):Promise<StatementAi>{
+export async function readStatementWithAi(owner:string,input:{bytes:Buffer;password:string;text:string;remainingMs?:number},deps:StatementAiDeps={}):Promise<StatementAi>{
  let decision;
  try{decision=await (deps.decision??aiDecision)(owner);}catch{return {status:'failed'};}
  if(decision!=='ok')return {status:'off'};
+ const remaining=input.remainingMs??AI_STATEMENT_TIMEOUT_MS;
+ if(remaining<AI_STATEMENT_MIN_BUDGET_MS)return {status:'skipped',reason:'Skipped: time limit reached reading the PDF.'};
+ const timeoutMs=Math.min(AI_STATEMENT_TIMEOUT_MS,remaining);
  const protectedPdf=input.password!==''||looksEncrypted(input.bytes);
  let options:GenerateOptions,payload:Record<string,unknown>,mode:'pdf'|'text';
  if(protectedPdf){
@@ -63,12 +70,12 @@ export async function readStatementWithAi(owner:string,input:{bytes:Buffer;passw
   sent=sent.replace(/[\uD800-\uDBFF]$/,'');
   if(!sent.length)return {status:'skipped',reason:'No text to send.'};
   mode='text';payload=wrap(sent);
-  options={maxOutputTokens:8000,modelSchema:statementModelSchema,timeoutMs:AI_STATEMENT_TIMEOUT_MS,payloadCap:cap};
+  options={maxOutputTokens:8000,modelSchema:statementModelSchema,timeoutMs,payloadCap:cap};
  }else{
   if(input.bytes.length>AI_STATEMENT_MAX_BYTES)return {status:'skipped',reason:'This PDF is too large for AI reading.'};
   const file:AiFile={data:input.bytes,mediaType:'application/pdf'};
   mode='pdf';payload={task:'Extract the statement details from the attached PDF statement.'};
-  options={maxOutputTokens:8000,modelSchema:statementModelSchema,timeoutMs:AI_STATEMENT_TIMEOUT_MS,file};
+  options={maxOutputTokens:8000,modelSchema:statementModelSchema,timeoutMs,file};
  }
  try{
   const out=await (deps.generate??generateJson)(owner,'statement',SYSTEM,payload,statementOutput,options);

@@ -1,9 +1,10 @@
 import { requireUser } from "@/lib/server/auth";
 import { appOrigin, json, failure, HttpError } from "@/lib/server/http";
 import { readPdfInput, inspectPdfBytes } from "@/lib/server/statements";
-import { readStatementWithAi } from "@/lib/server/ai/statement";
+import { readStatementWithAi, STATEMENT_REQUEST_BUDGET_MS } from "@/lib/server/ai/statement";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
+  const started = Date.now();
   try {
     const user = await requireUser();
     if (request.headers.get("x-veloquid-owner") !== user.id)
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     const local = await inspectPdfBytes(bytes, { password, forceOcr });
     // Suggestions only: a failure or the off switch leaves the local result exactly as before.
     let ai;
-    try { ai = await readStatementWithAi(user.id, { bytes, password, text: local.text }); } catch { ai = { status: "failed" as const }; }
+    try { ai = await readStatementWithAi(user.id, { bytes, password, text: local.text, remainingMs: STATEMENT_REQUEST_BUDGET_MS - (Date.now() - started) }); } catch { ai = { status: "failed" as const }; }
     return json(ai.status === "off" ? local : { ...local, ai });
   } catch (e) {
     return failure(e);

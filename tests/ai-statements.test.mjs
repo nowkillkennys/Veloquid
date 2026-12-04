@@ -73,3 +73,12 @@ test('protected text with thousands of short lines is trimmed to fit the seriali
 test('escaped or prefix encryption markers count as protected',async()=>{
   for(const m of ['/Encrypt','/Encr','/Enc#72ypt']){calls=[];const r=await st.readStatementWithAi(owner,{bytes:pdf(m+' 1 0 R'),password:'',text:'t'},deps(good));assert.equal(r.mode,'text',m);assert.equal(calls[0].file,undefined);}
 });
+test('AI gets only the remaining request budget and is skipped below 8 s',async()=>{
+  let seen;const d=(out)=>({decision:async()=>'ok',generate:async(o,f,s,p,schema,opt)=>{seen=opt.timeoutMs;return out;}});
+  calls=[];
+  const low=await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:'t',remainingMs:7999},d(good));
+  assert.deepEqual(low,{status:'skipped',reason:'Skipped: time limit reached reading the PDF.'});assert.equal(seen,undefined);
+  await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:'t',remainingMs:12000},d(good));assert.equal(seen,12000);
+  await st.readStatementWithAi(owner,{bytes:pdf(),password:'',text:'t',remainingMs:60000},d(good));assert.equal(seen,25000);
+  assert.equal(st.STATEMENT_REQUEST_BUDGET_MS,75000);
+});
