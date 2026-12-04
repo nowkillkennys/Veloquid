@@ -17,7 +17,7 @@ test('daysInMonth handles Feb, leap years and 31-day months',()=>{
 test('chartDayLabel and chartSummary',()=>{
   assert.match(chartDayLabel('2026-12-03'),/Thu.*3.*Dec/);
   const c=build([tx('2026-12-02',-30)]);
-  assert.equal(chartSummary(c),'Spent £30.00 so far across 10 days, projected £93.00 by month end.');
+  assert.equal(chartSummary(c),'Spent £30.00 so far across 10 days, projected £30.00 by month end.');
   assert.equal(chartSummary(build([tx('2026-11-02',-30)],'2026-11')),'Spent £30.00 so far across 30 days.');
 });
 test('cumulative series with refunds, transfers and excluded rows',()=>{
@@ -50,14 +50,37 @@ test('last-month curve shares the axis and carries flat',()=>{
   const c=build([tx('2026-11-30',-12),tx('2026-11-02',-3)]);
   assert.equal(c.last.length,31);assert.equal(c.last[0],0n);assert.equal(c.last[1],300n);assert.equal(c.last[30],1500n);
 });
-test('projection: current month only, from day 3',()=>{
+test('projection fallback (no usual): current month only, from day 7, one-off counted once',()=>{
   const spend=[tx('2026-12-01',-10),tx('2026-12-02',-10)];
-  assert.equal(build(spend,'2026-12','2026-12-02').projection,null);
-  const c=build(spend,'2026-12','2026-12-03');
-  assert.equal(c.projectedTotalMinor,(2000n*31n+1n)/3n);            // 20.67 pace -> rounded pence
-  assert.equal(c.projection.length,29);assert.equal(c.projection[0],2000n);assert.equal(c.projection.at(-1),c.projectedTotalMinor);
+  assert.equal(build(spend,'2026-12','2026-12-06').projection,null);
+  const c=build(spend,'2026-12','2026-12-07');   // £10 is 50% of spend: counted once, rest paced
+  assert.equal(c.projectedTotalMinor,1000n+(1000n*31n+3n)/7n);
+  assert.equal(c.projection.length,25);assert.equal(c.projection[0],2000n);assert.equal(c.projection.at(-1),c.projectedTotalMinor);
+  const even=build([tx('2026-12-01',-10),tx('2026-12-02',-10),tx('2026-12-03',-10)],'2026-12','2026-12-07'); // each 33% (<40%): plain linear
+  assert.equal(even.projectedTotalMinor,(3000n*31n+3n)/7n);
   assert.equal(build(spend,'2026-11','2026-12-10').projection,null);
   assert.equal(build([],'2026-12','2026-12-10').projection,null);
+});
+test('projection with usual history follows the usual curve shape',()=>{
+  const c=build([tx('2026-11-05',-100),tx('2026-10-05',-300),tx('2026-12-02',-50)],'2026-12','2026-12-03');
+  assert.equal(c.projection[0],5000n);                       // today's actual
+  assert.equal(c.projection[1],5000n);                       // day 4: usual flat
+  assert.equal(c.projection[2],5000n+20000n);                // day 5: usual steps up by £200
+  assert.equal(c.projectedTotalMinor,25000n);
+  assert.equal(c.projection.length,29);
+});
+test('rent-sized one-off on day 1 does not inflate the projection or trigger "more than usual"',()=>{
+  const month=(m)=>[tx(m+'-01',-950,'tag-1'),tx(m+'-05',-107.5),tx(m+'-12',-107.5),tx(m+'-20',-107.5),tx(m+'-27',-107.5)];
+  const t=[...month('2026-11'),...month('2026-10'),...month('2026-09'),...month('2026-08'),tx('2026-12-01',-950,'tag-1'),tx('2026-12-03',-30)];
+  const c=build(t,'2026-12','2026-12-04');
+  const usualTotal=c.usual.at(-1);assert.equal(usualTotal,138000n);
+  const diff=c.projectedTotalMinor-usualTotal;
+  assert.ok((diff<0n?-diff:diff)*100n<=usualTotal*15n,String(c.projectedTotalMinor));
+  assert.equal(c.projectedTotalMinor,98000n+138000n-95000n);
+  assert.equal(c.callouts.some(x=>x.id==='pace'&&/more than usual/.test(x.text)),false);
+  // fallback with no history: rent on the 1st is not multiplied
+  const f=build([tx('2026-12-01',-950,'tag-1'),tx('2026-12-03',-30),tx('2026-12-06',-40)],'2026-12','2026-12-08');
+  assert.equal(f.projectedTotalMinor,95000n+(7000n*31n+4n)/8n);
 });
 test('usual curve needs 2 months and averages only months with spend',()=>{
   const one=build([tx('2026-11-05',-100)]);assert.equal(one.usual,null);
@@ -71,20 +94,17 @@ test('usual curve needs 2 months and averages only months with spend',()=>{
 });
 const hist=(nov,oct,extra=[])=>[tx('2026-11-05',-nov),tx('2026-10-05',-oct),...extra];
 test('pace callout thresholds (£10 and 10% of usual)',()=>{
-  // usual 200; day 10 spend 100 -> projection 310 (+110): meaningful
-  const c=build(hist(100,300,[tx('2026-12-02',-50),tx('2026-12-03',-50)]));
-  assert.equal(has(c,'pace').tone,'up');assert.match(has(c,'pace').text,/On track to spend £310\.00 this month \(£110\.00 more than usual\)/);
-  // just below 10%: usual 1000, projection ~ 1000+99 = under 10% gap
-  const below=build(hist(1000,1000,[tx('2026-12-10',-354)]));
-  const projBelow=below.projectedTotalMinor-100000n;
-  assert.ok(projBelow>0n&&projBelow*10n<100000n);assert.equal(has(below,'pace'),undefined);
-  // just above 10%: spend 33.4/day-ish -> over
-  const above=build(hist(1000,1000,[tx('2026-12-10',-355)]));
-  assert.ok(above.projectedTotalMinor-100000n>=10000n);assert.ok(has(above,'pace'));
+  // usual 200 (all spent by day 5); spending £350 -> projection 350, +150: meaningful
+  const c=build(hist(100,300,[tx('2026-12-02',-350)]));
+  assert.equal(has(c,'pace').tone,'up');assert.match(has(c,'pace').text,/On track to spend £350\.00 this month \(£150\.00 more than usual\)/);
+  // usual 1000: gap must be >= £100 (10%)
+  assert.equal(has(build(hist(1000,1000,[tx('2026-12-02',-1099)])),'pace'),undefined);
+  assert.ok(has(build(hist(1000,1000,[tx('2026-12-02',-1100)])),'pace'));
+  assert.equal(has(build(hist(1000,1000,[tx('2026-12-02',-901)])),'pace'),undefined);
+  assert.equal(has(build(hist(1000,1000,[tx('2026-12-02',-900)])),'pace').tone,'down');
   // under £10 gap with tiny usual
-  const tiny=build(hist(10,10,[tx('2026-12-10',-3.2)]));assert.equal(has(tiny,'pace'),undefined);
-  // below usual
-  const under=build(hist(1000,1000,[tx('2026-12-10',-100)]));assert.equal(has(under,'pace').tone,'down');
+  assert.equal(has(build(hist(10,10,[tx('2026-12-02',-19.99)])),'pace'),undefined);
+  assert.ok(has(build(hist(10,10,[tx('2026-12-02',-20)])),'pace'));
 });
 test('pace callout without history needs day 7',()=>{
   assert.equal(has(build([tx('2026-12-06',-100)],'2026-12','2026-12-06'),'pace'),undefined);

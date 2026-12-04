@@ -85,11 +85,29 @@ export function buildSpendChart(input: { transactions: LedgerTx[]; tags: Map<str
   const usual = withData.length >= 2 ? Array.from({ length: dim }, (_, i) => withData.reduce((s, c) => s + c[i], 0n) / BigInt(withData.length)) : null;
 
   let projection: bigint[] | null = null, projectedTotalMinor: bigint | null = null;
-  if (todayDay !== null && todayDay >= 3 && totalMinor > 0n) {
-    const proj = (totalMinor * BigInt(dim) + BigInt(todayDay) / 2n) / BigInt(todayDay);
-    projectedTotalMinor = proj;
-    projection = [];
-    for (let d = todayDay; d <= dim; d++) projection.push(totalMinor + ((proj - totalMinor) * BigInt(d - todayDay)) / BigInt(dim - todayDay || 1));
+  if (todayDay !== null && totalMinor > 0n) {
+    if (usual) {
+      // Follow the shape of a usual month: remaining usual spend is added to what has actually been spent.
+      const base = usual[todayDay - 1];
+      projection = [];
+      for (let d = todayDay; d <= dim; d++) { const add = usual[d - 1] - base; projection.push(totalMinor + (add > 0n ? add : 0n)); }
+      projectedTotalMinor = projection[projection.length - 1];
+    } else if (todayDay >= 7) {
+      // Linear pace, but a single dominant one-off (e.g. rent) is counted once, not multiplied.
+      let big = 0n;
+      for (const t of input.transactions) {
+        const day = t.date.slice(0, 10);
+        if (day < dateOf(month, 1) || day > dateOf(month, todayDay)) continue;
+        const one = spendingBetween({ transactions: [t], tags: input.tags, dashboardTagIds: input.dashboardTagIds, startDate: day, endDate: day }).totalMinor;
+        if (one > big) big = one;
+      }
+      if (big * 10n < totalMinor * 4n) big = 0n;
+      const rest = totalMinor - big;
+      const proj = big + (rest * BigInt(dim) + BigInt(todayDay) / 2n) / BigInt(todayDay);
+      projectedTotalMinor = proj;
+      projection = [];
+      for (let d = todayDay; d <= dim; d++) projection.push(totalMinor + ((proj - totalMinor) * BigInt(d - todayDay)) / BigInt(dim - todayDay || 1));
+    }
   }
 
   // ---- callouts (deterministic, local) ----
