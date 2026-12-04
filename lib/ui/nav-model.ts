@@ -65,6 +65,11 @@ const REDIRECTS: Record<string, { hash: string; openMenu: boolean }> = {
   feedbackpreview: { hash: "#dashboard", openMenu: false },
   reportwelcome: { hash: "#reports", openMenu: false },
   connectionstatus: { hash: "#bankconnections", openMenu: false },
+  // Predictions are managed in sheets inside the Bills screen.
+  predictions: { hash: "#planner", openMenu: false },
+  predictionoptions: { hash: "#planner", openMenu: false },
+  plannersettings: { hash: "#planner", openMenu: false },
+  existingprediction: { hash: "#planner", openMenu: false },
 };
 
 export function normaliseHash(hash: string): string {

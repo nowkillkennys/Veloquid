@@ -10,6 +10,8 @@ import { BudgetsScreen } from "@/components/spending/budgets-screen";
 import { ReportScreen } from "@/components/spending/report-screen";
 import { QuickTagScreen } from "@/components/spending/quick-tag-screen";
 import { SpendingScreen } from "@/components/spending/spending-screen";
+import { BillsScreen } from "@/components/bills/bills-screen";
+import { SuggestionsScreen } from "@/components/bills/suggestions-screen";
 import { HomeScreen } from "@/components/home/home-screen";
 import { peekHighlights } from "@/lib/ui/peek-highlights";
 import { cn } from "@/lib/utils";
@@ -75,9 +77,11 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onBudgets = hash !== null && normaliseHash(hash) === "#budgets";
   const onReports = hash !== null && normaliseHash(hash) === "#reports";
   const onQuickTag = hash !== null && normaliseHash(hash) === "#quicktag";
+  const onPlanner = hash !== null && normaliseHash(hash) === "#planner";
+  const onSuggestions = hash !== null && normaliseHash(hash) === "#suggestions";
   const onHome = hash !== null && normaliseHash(hash) === "#dashboard";
   const onAddAccount = hash !== null && normaliseHash(hash) === "#bankstart";
-  const reactRoute = onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onReports || onQuickTag;
+  const reactRoute = onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onReports || onQuickTag || onPlanner || onSuggestions;
   // Legacy screens save through their own bridge, so refresh in the background when returning to a React screen.
   const wasReact = useRef<boolean | null>(null);
   useEffect(() => {
@@ -118,6 +122,8 @@ export function AppShell({ userId, children }: { userId: string; children: React
         {onBudgets && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BudgetsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} onOpenBudget={(id) => openDetail("budgetdetail", "budget", id)} /></div>}
         {onReports && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><ReportScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onQuickTag && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><QuickTagScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
+        {onPlanner && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BillsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
+        {onSuggestions && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SuggestionsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onTransactionDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><TransactionDetailScreen userId={userId} transactionId={new URLSearchParams(location.search).get("transaction")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {showClassicBanner && <div className="flex items-center justify-between gap-2 px-4 py-1 text-xs text-muted-foreground"><span>Classic view</span><button type="button" onClick={backToSpending} className="inline-flex min-h-[44px] items-center rounded-xl px-2 font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Back to new Spending</button></div>}
         <div className={cn("vq-content min-h-0 flex-1 overflow-hidden pb-[88px] xl:pb-0", reactRoute && "hidden")}>{children}</div>

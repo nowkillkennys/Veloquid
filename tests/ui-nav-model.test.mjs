@@ -26,6 +26,8 @@ test('peek and menu links all point at hashes',()=>{
 });
 test('More and leftover routes redirect',()=>{
   assert.deepEqual(redirectFor('#more'),{hash:'#dashboard',openMenu:true});
+  for(const h of ['predictions','predictionoptions','plannersettings','existingprediction'])assert.deepEqual(redirectFor('#'+h),{hash:'#planner',openMenu:false},h);
+  assert.equal(redirectFor('#planner'),null);assert.equal(redirectFor('#suggestions'),null);
   assert.equal(redirectFor('#profilewizard'),null);
   assert.equal(redirectFor('#transactions'),null);
 });
