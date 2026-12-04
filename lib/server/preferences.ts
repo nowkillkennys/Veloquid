@@ -82,6 +82,8 @@ function checked(value: unknown): Preferences {
     "automaticAi",
     "moneyProfile",
     "moneyProfileLocked",
+    "pushTypes",
+    "pushHideAmounts",
   ]);
   if (
     typeof data.view !== "string" ||
@@ -151,6 +153,15 @@ function checked(value: unknown): Preferences {
   if (data.moneyProfile !== undefined) data.moneyProfile = checkedProfile(data.moneyProfile);
   if (data.moneyProfileLocked !== undefined && typeof data.moneyProfileLocked !== "boolean")
     throw new HttpError(400, "Invalid money profile lock setting");
+  if (data.pushTypes !== undefined) {
+    const t = data.pushTypes as Record<string, unknown>;
+    if (!t || typeof t !== "object" || Array.isArray(t)) throw new HttpError(400, "Invalid notification types");
+    onlyFields(t, ["transactions", "bills", "payday", "budgets"]);
+    for (const k of ["transactions", "bills", "payday", "budgets"]) if (typeof t[k] !== "boolean") throw new HttpError(400, "Invalid notification types");
+    data.pushTypes = { transactions: t.transactions, bills: t.bills, payday: t.payday, budgets: t.budgets };
+  }
+  if (data.pushHideAmounts !== undefined && typeof data.pushHideAmounts !== "boolean")
+    throw new HttpError(400, "Invalid notification amount setting");
   return { ...data, institutions } as unknown as Preferences;
 }
 export async function savePreferences(

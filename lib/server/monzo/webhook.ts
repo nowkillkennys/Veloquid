@@ -6,6 +6,7 @@ import {appOrigin,HttpError} from '../http';
 import {MonzoClient} from './client';
 import {monzoLifecycle} from './oauth';
 import {refreshCombined} from './combined';
+import {notifyAfterRefresh} from '../push/events';
 // Monzo webhooks are unsigned, so a delivery is only a hint: the secret URL
 // path must match, nothing from the payload is stored, and the only effect is
 // a normal authenticated refresh of the matching connection (respecting its
@@ -24,6 +25,8 @@ export async function handleMonzoWebhook(body:unknown){
  const owner=(await monzoConfiguration()).ownerId;
  const ids=await forOwner(owner,async c=>{if(!await monzoSchemaReady(c))return [];return (await listMonzoStates(c,owner,'connection')).filter(r=>r.data.phase==='connected'&&r.data.sync?.enabled&&r.data.choices.some(ch=>ch.providerId===accountId&&r.data.sync!.choiceIds.includes(ch.choiceId))).map(r=>r.id);});
  for(const id of ids){try{await refreshCombined(owner,'monzo-webhook:'+id,id,true,false,true);}catch{/* refresh records its own error state */}}
+ // Push (when configured) compares the refreshed ledger with what it has already announced; failures never affect the refresh.
+ if(ids.length)await notifyAfterRefresh(owner).catch(()=>{});
  return {refreshed:ids.length};
 }
 // Explicit signed-in action: ask Monzo to send transaction webhooks for each
