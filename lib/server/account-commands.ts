@@ -13,6 +13,7 @@ import { detachLedgerAccount } from "./ledger-storage";
 import { detachPlannerAccount } from "./planner-storage";
 import { seal, open, fingerprint } from "./encryption";
 import { HttpError, uuid, onlyFields } from "./http";
+import { checkRates, checkRatesSource, RateInputError, type AccountRate } from "@/lib/domain/account-rates";
 function checkedAccount(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new HttpError(400, "Invalid account details");
@@ -27,6 +28,8 @@ function checkedAccount(value: unknown) {
     "payment",
     "due",
     "displayType",
+    "rates",
+    "ratesSource",
   ]);
   const kind = input.kind as AccountKind;
   if (!accountKinds.includes(kind))
@@ -96,7 +99,19 @@ function checkedAccount(value: unknown) {
     paymentMinor: optionalMoney(input.payment),
     due,
   };
-  return { kind, details };
+  const ratesProvided = input.rates !== undefined;
+  let rates: AccountRate[] = [];
+  let ratesSource: string | undefined;
+  try {
+    if (ratesProvided) rates = checkRates(input.rates);
+    ratesSource = checkRatesSource(input.ratesSource);
+  } catch (error) {
+    if (error instanceof RateInputError) throw new HttpError(400, error.message);
+    throw new HttpError(400, "Check the rates and fees");
+  }
+  if (rates.length && !isDebt(kind))
+    throw new HttpError(400, "Rates and fees can only be saved for cards and loans");
+  return { kind, details, ratesProvided, rates, ratesSource };
 }
 export async function accountCommand(
   owner: string,
@@ -154,7 +169,12 @@ export async function accountCommand(
     }
     const ids: string[] = [];
     if (action === "accounts.create") {
-      for (const { kind, details } of rows) {
+      for (const { kind, details, rates, ratesSource } of rows) {
+        if (rates.length && isDebt(kind)) {
+          details.rates = rates;
+          if (ratesSource) details.ratesSource = ratesSource;
+          details.ratesConfirmedAt = new Date().toISOString();
+        }
         const newId = randomUUID();
         const payload = seal(
           details,
@@ -192,7 +212,7 @@ export async function accountCommand(
           id,
         ]);
       } else {
-        const { kind, details } = rows[0];
+        const { kind, details, ratesProvided, rates, ratesSource } = rows[0];
         const previous = open<AccountDetails>(
           row.payload,
           `veloquid:accounts:v1:${owner}:${id}:${row.kind}:${version}`,
@@ -213,6 +233,17 @@ export async function accountCommand(
             details.statementAsOf = previous.statementAsOf;
           if (previous.ledgerAnchorIds)
             details.ledgerAnchorIds = previous.ledgerAnchorIds;
+        }
+        if (ratesProvided) {
+          if (rates.length && isDebt(kind)) {
+            details.rates = rates;
+            if (ratesSource) details.ratesSource = ratesSource;
+            details.ratesConfirmedAt = new Date().toISOString();
+          }
+        } else if (isDebt(kind) && previous.rates?.length) {
+          details.rates = previous.rates;
+          if (previous.ratesSource) details.ratesSource = previous.ratesSource;
+          if (previous.ratesConfirmedAt) details.ratesConfirmedAt = previous.ratesConfirmedAt;
         }
         if(previous.parentAccountId)details.parentAccountId=previous.parentAccountId;
         if(previous.balanceType&&details.balanceMinor===previous.balanceMinor&&kind===row.kind){details.balanceType=previous.balanceType;details.balanceObservedAt=previous.balanceObservedAt;}

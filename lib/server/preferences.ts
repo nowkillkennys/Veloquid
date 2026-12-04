@@ -35,6 +35,31 @@ export async function readPreferences(owner: string) {
     };
   });
 }
+const PAYDAY_FREQUENCIES = ["weekly", "fourweekly", "monthly", "lastworkingday"];
+function checkedPayday(value: unknown) {
+  const bad = () => new HttpError(400, "Invalid payday setting");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad();
+  const p = value as Record<string, unknown>;
+  onlyFields(p, ["mode", "next", "frequency"]);
+  if (p.mode !== "auto" && p.mode !== "manual") throw bad();
+  if (typeof p.frequency !== "string" || !PAYDAY_FREQUENCIES.includes(p.frequency)) throw new HttpError(400, "Choose a valid payday frequency");
+  if (typeof p.next !== "string") throw bad();
+  if (p.mode === "auto" ? p.next !== "" : !/^\d{4}-\d{2}-\d{2}$/.test(p.next) || Number(p.next.slice(0, 4)) < 2000 || !Number.isFinite(Date.parse(p.next + "T12:00:00Z")) || new Date(p.next + "T12:00:00Z").toISOString().slice(0, 10) !== p.next)
+    throw new HttpError(400, p.mode === "auto" ? "Automatic payday takes no date" : "Enter a valid payday date from 2000");
+  return { mode: p.mode, next: p.next, frequency: p.frequency };
+}
+export const MONEY_PROFILE_MAX = 2000;
+function checkedProfile(value: unknown) {
+  const bad = () => new HttpError(400, "Invalid money profile");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad();
+  const p = value as Record<string, unknown>;
+  onlyFields(p, ["notes", "updatedAt", "aiWritten", "previousNotes"]);
+  if (typeof p.notes !== "string" || p.notes.length > MONEY_PROFILE_MAX) throw new HttpError(400, "Use up to 2,000 characters for your money profile");
+  if (typeof p.updatedAt !== "string" || !Number.isFinite(Date.parse(p.updatedAt)) || new Date(p.updatedAt).toISOString() !== p.updatedAt) throw bad();
+  if (p.aiWritten !== undefined && typeof p.aiWritten !== "boolean") throw bad();
+  if (p.previousNotes !== undefined && (typeof p.previousNotes !== "string" || p.previousNotes.length > MONEY_PROFILE_MAX)) throw bad();
+  return { notes: p.notes, updatedAt: p.updatedAt, ...(p.aiWritten === undefined ? {} : { aiWritten: p.aiWritten }), ...(p.previousNotes === undefined ? {} : { previousNotes: p.previousNotes }) };
+}
 function checked(value: unknown): Preferences {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new HttpError(400, "Invalid preferences");
@@ -53,6 +78,10 @@ function checked(value: unknown): Preferences {
     "includeCredits",
     "institutions",
     "feedback",
+    "payday",
+    "automaticAi",
+    "moneyProfile",
+    "moneyProfileLocked",
   ]);
   if (
     typeof data.view !== "string" ||
@@ -116,6 +145,12 @@ function checked(value: unknown): Preferences {
     ids.add(id);
     return { id, name, kind: row.kind };
   });
+  if (data.payday !== undefined) data.payday = checkedPayday(data.payday);
+  if (data.automaticAi !== undefined && typeof data.automaticAi !== "boolean")
+    throw new HttpError(400, "Invalid automatic AI setting");
+  if (data.moneyProfile !== undefined) data.moneyProfile = checkedProfile(data.moneyProfile);
+  if (data.moneyProfileLocked !== undefined && typeof data.moneyProfileLocked !== "boolean")
+    throw new HttpError(400, "Invalid money profile lock setting");
   return { ...data, institutions } as unknown as Preferences;
 }
 export async function savePreferences(

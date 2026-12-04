@@ -1,6 +1,8 @@
 import {randomUUID} from 'node:crypto';
 import {forOwner} from '../db';
 import {HttpError} from '../http';
+/** Attempts per owner per UTC day, shared by the consent-gated explain flow and the automatic features (kept at 10 = migration013 CHECK; raising it needs a reviewed migration). */
+export const AI_DAILY_LIMIT=10;
 export async function reserveAiAttempt(owner:string){
  const lease=randomUUID();
  const accepted=await forOwner(owner,async c=>{
