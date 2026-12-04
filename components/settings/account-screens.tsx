@@ -1,7 +1,10 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { changePassword, signOut } from "@/lib/client/auth";
+import { loadAiStatus } from "@/lib/client/ai-api";
+import { readStatus } from "@/lib/client/monzo";
+import { securityRows } from "@/lib/settings/security-status";
 import { passwordProblem } from "@/lib/settings/model";
 import { Frame, btn, field, lbl, primaryBtn } from "./frame";
 
@@ -69,17 +72,19 @@ export function LoginScreen({ userId, onNavigate }: { userId: string; onNavigate
   );
 }
 
-const STATUS: readonly [string, string][] = [
-  ["Bank feeds", "Not configured"],
-  ["AI document processing", "Not configured; no documents sent"],
-  ["PDF processing", "Local extraction and manual review"],
-];
-export function SecurityScreen({ onNavigate }: { onNavigate: (hash: string) => void }) {
+export function SecurityScreen({ userId, onNavigate }: { userId: string; onNavigate: (hash: string) => void }) {
+  const [rows, setRows] = useState<[string, string][]>(() => securityRows(null, null));
+  useEffect(() => {
+    const ctl = new AbortController();
+    void Promise.all([loadAiStatus(userId, ctl.signal).catch(() => null), readStatus(userId, true).catch(() => null)])
+      .then(([ai, monzo]) => { if (!ctl.signal.aborted) setRows(securityRows(ai, monzo)); });
+    return () => ctl.abort();
+  }, [userId]);
   return (
     <Frame title="Connection and security status" back="#settings" backLabel="Settings" onNavigate={onNavigate}>
       <Card>
         <p className="mb-3 text-sm text-muted-foreground">Your workspace uses local sign-in, encrypted stored records and owner checks.</p>
-        <dl className="m-0 flex flex-col">{STATUS.map(([k, v]) => (
+        <dl className="m-0 flex flex-col">{rows.map(([k, v]) => (
           <div key={k} className="flex min-h-[44px] items-center justify-between gap-3 border-b border-border last:border-0"><dt className="text-sm">{k}</dt><dd className="m-0 text-right text-sm text-muted-foreground">{v}</dd></div>
         ))}</dl>
         <div className="mt-3 flex flex-wrap gap-2">
