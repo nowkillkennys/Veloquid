@@ -42,3 +42,9 @@ test('accounts.create for a credit card owing 250 matches the legacy payload (se
   assert.deepEqual(u,{action:'accounts.create',accounts:[{name:'Aqua credit card',provider:'Aqua (NewDay)',displayType:'Credit card',kind:'credit_card',balance:'250',included:true,limit:null,payment:null,due:''}]});
   assert.equal(buildAccountsCreate({name:'x',provider:'',displayType:'Other account',kind:'cash',balance:'1'}).accounts[0].provider,'Manual');
 });
+test('create carries optional limit, payment, due and included',()=>{
+  const a=buildAccountsCreate({name:'Very',provider:'Very',displayType:'Catalogue / retail credit',kind:'catalogue',balance:'120.50',included:false,limit:'500',payment:' 25.00 ',due:'2026-12-20'}).accounts[0];
+  assert.deepEqual([a.included,a.limit,a.payment,a.due],[false,'500','25.00','2026-12-20']);
+  const d=buildAccountsCreate({name:'x',provider:'',displayType:'Other account',kind:'cash',balance:'1'}).accounts[0];
+  assert.deepEqual([d.included,d.limit,d.payment,d.due],[true,null,null,'']);
+});

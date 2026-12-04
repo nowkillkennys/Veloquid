@@ -54,3 +54,21 @@ export const ADD_TYPES: { display: string; kind: "current" | "savings" | "credit
 ];
 export const kindForType = (display: string) => ADD_TYPES.find((t) => t.display === display)?.kind;
 export const isDebtType = (display: string) => ["credit_card", "catalogue", "loan", "mortgage"].includes(kindForType(display) ?? "");
+
+export const KIND_LABELS: Record<InstitutionKind, string> = { bank: "Banks", card: "Cards", catalogue: "Catalogue / retail credit", savings: "Savings", other: "Other" };
+export const KIND_ORDER: readonly InstitutionKind[] = ["bank", "card", "catalogue", "savings", "other"];
+/** Browse-all list: every institution matching the query (names, or the kind for 3+ characters) and kind filter,
+ * grouped by kind in a fixed order with each group alphabetical. Empty groups are omitted. */
+export function groupCatalogue(catalogue: Institution[], query: string, kind: InstitutionKind | "all" = "all"): { kind: InstitutionKind; label: string; items: Institution[] }[] {
+  const q = query.trim().toLowerCase();
+  const rows = catalogue.filter((b) => (kind === "all" || b.kind === kind) && (!q || b.name.toLowerCase().includes(q) || (q.length >= 3 && b.kind.includes(q))));
+  return KIND_ORDER.map((k) => ({ kind: k, label: KIND_LABELS[k], items: rows.filter((b) => b.kind === k).sort((a, b) => a.name.localeCompare(b.name)) })).filter((g) => g.items.length > 0);
+}
+/** A user message when a custom institution name is unusable (legacy: required, unique among all institutions; server: <=60 chars checked there). */
+export function institutionNameProblem(catalogue: Institution[], name: string, ownKey?: string): string | null {
+  const n = name.trim();
+  if (!n) return "Enter an institution name";
+  if (n.length > 60) return "Institution names must be at most 60 characters";
+  if (catalogue.some((c) => c.key !== ownKey && c.name.toLowerCase() === n.toLowerCase())) return "Choose a unique institution name.";
+  return null;
+}

@@ -47,3 +47,8 @@ test('every nav hash is a registered legacy route',()=>{
   for(const l of [...TABS.map(t=>({hash:t.hash})),...TABS.flatMap(t=>t.peek),...EVERYTHING_ELSE])
     if(l.hash)assert.ok(LEGACY_ROUTES.includes(l.hash.slice(1)),l.hash);
 });
+test('legacy add-account wizard and budget option pages redirect to React screens',()=>{
+  for(const h of 'addaccount bankpreview accounttype connectionmethod bankpermissions bankhandoff bankreturn bankdiscovery bankmatching bankmanual bankreview bankcomplete catalogentry'.split(' '))assert.deepEqual(redirectFor('#'+h),{hash:'#bankstart',openMenu:false},h);
+  for(const h of ['budgetoptions','presetbudgets','budgetsettings'])assert.deepEqual(redirectFor('#'+h),{hash:'#budgets',openMenu:false},h);
+  assert.equal(redirectFor('#bankstart'),null);assert.equal(redirectFor('#statementplaceholder'),null);assert.equal(redirectFor('#budgetdetail?budget=x'),null);
+});

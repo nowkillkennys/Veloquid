@@ -71,6 +71,12 @@ const REDIRECTS: Record<string, { hash: string; openMenu: boolean }> = {
   predictionoptions: { hash: "#planner", openMenu: false },
   plannersettings: { hash: "#planner", openMenu: false },
   existingprediction: { hash: "#planner", openMenu: false },
+  // The legacy add-account wizard steps are one React screen (catalogue, manual form and custom institutions).
+  ...Object.fromEntries(["addaccount", "bankpreview", "accounttype", "connectionmethod", "bankpermissions", "bankhandoff", "bankreturn", "bankdiscovery", "bankmatching", "bankmanual", "bankreview", "bankcomplete", "catalogentry"].map((h) => [h, { hash: "#bankstart", openMenu: false }])),
+  // Example budgets are a sheet on Budgets; the legacy budget option/settings pages are gone.
+  budgetoptions: { hash: "#budgets", openMenu: false },
+  presetbudgets: { hash: "#budgets", openMenu: false },
+  budgetsettings: { hash: "#budgets", openMenu: false },
 };
 
 export function normaliseHash(hash: string): string {

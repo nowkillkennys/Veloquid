@@ -44,12 +44,12 @@ export function buildAccountRemove(a: Pick<HomeAccount, "id" | "version">) {
   return { action: "account.remove" as const, id: a.id, version: a.version };
 }
 
-export interface NewAccountDetails { name: string; provider: string; displayType: string; kind: string; balance: string }
+export interface NewAccountDetails { name: string; provider: string; displayType: string; kind: string; balance: string; included?: boolean; limit?: string; payment?: string; due?: string }
 
 /** Matches the legacy accounts.create payload (ui/session-bridge.js details()): the balance is as typed;
  * for debt types that is the amount owed, which the server stores as a debt. */
 export function buildAccountsCreate(d: NewAccountDetails) {
-  return { action: "accounts.create" as const, accounts: [{ name: d.name, provider: d.provider || "Manual", displayType: d.displayType, kind: d.kind, balance: d.balance, included: true, limit: null, payment: null, due: "" }] };
+  return { action: "accounts.create" as const, accounts: [{ name: d.name, provider: d.provider || "Manual", displayType: d.displayType, kind: d.kind, balance: d.balance, included: d.included !== false, limit: d.limit?.trim() ? d.limit.trim() : null, payment: d.payment?.trim() ? d.payment.trim() : null, due: d.due ?? "" }] };
 }
 
 type AccountCommandBody = ReturnType<typeof buildAccountUpdate> | ReturnType<typeof buildAccountRemove> | ReturnType<typeof buildAccountsCreate>;

@@ -27,3 +27,20 @@ test('type to kind mapping matches the server',()=>{
   assert.equal(kindForType('Store card'),'catalogue'); assert.equal(kindForType('Other credit account'),'loan'); assert.equal(kindForType('Other account'),'cash');
   assert.equal(isDebtType('Credit card'),true); assert.equal(isDebtType('Savings account'),false); assert.equal(ADD_TYPES.length,9);
 });
+const cx=loadTs('lib/accounts/catalogue.ts');
+test('browse-all groups by kind, alphabetical, filterable',()=>{
+  const g=cx.groupCatalogue(cat,'');
+  assert.deepEqual(g.map(x=>x.kind),['bank','card','catalogue','savings','other']);
+  const banks=g[0].items.map(i=>i.name);assert.deepEqual(banks,[...banks].sort((a,b)=>a.localeCompare(b)));
+  assert.ok(g.find(x=>x.kind==='savings').items.some(i=>i.name==='Credit Union'));
+  assert.deepEqual(cx.groupCatalogue(cat,'','card').map(x=>x.kind),['card']);
+  assert.deepEqual(cx.groupCatalogue(cat,'barc').flatMap(x=>x.items.map(i=>i.name)),['Barclays']);
+  assert.deepEqual(cx.groupCatalogue(cat,'zzzz'),[]);
+});
+test('custom institution names are unique and bounded',()=>{
+  assert.equal(cx.institutionNameProblem(cat,'My Credit Union'),null);
+  assert.ok(cx.institutionNameProblem(cat,'  barclays '));
+  assert.ok(cx.institutionNameProblem(cat,''));
+  assert.ok(cx.institutionNameProblem(cat,'x'.repeat(61)));
+  const own=cat.find(c=>c.name==='Credit Union');assert.equal(cx.institutionNameProblem(cat,'credit union',own.key),null);
+});
