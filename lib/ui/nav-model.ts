@@ -46,7 +46,7 @@ const TAB_OF: Record<string, TabKey> = {
   dashboard: "home", quickview: "home", dashboardoptions: "home",
   accounts: "accounts", accountdetail: "accounts", bankstart: "accounts", addaccount: "accounts",
   bankmanual: "accounts", connectionmethod: "accounts", bankhandoff: "accounts", bankpreview: "accounts",
-  bankreview: "accounts", bankcomplete: "accounts", catalogentry: "accounts", monzodirect: "accounts",
+  bankreview: "accounts", bankcomplete: "accounts", catalogentry: "accounts", monzodirect: "accounts", bankconnections: "accounts",
   statementplaceholder: "accounts",
   transactions: "spending", transactiondetail: "spending", quicktag: "spending", budgets: "spending", budgetdetail: "spending", reports: "spending",
   merchants: "spending", tags: "spending", tagrules: "spending",

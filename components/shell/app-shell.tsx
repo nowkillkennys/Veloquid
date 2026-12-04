@@ -19,6 +19,8 @@ import { InsightsScreen } from "@/components/bills/insights-screen";
 import { installAprHook } from "@/lib/insights/apr-suggestion";
 import { installRatesProposalHook } from "@/lib/ai/rates-proposal";
 import { StatementsScreen } from "@/components/statements/statements-screen";
+import { MonzoScreen } from "@/components/monzo/monzo-screen";
+import { BankConnectionsScreen } from "@/components/monzo/bank-connections-screen";
 import { SettingsRouter } from "@/components/settings/settings-router";
 import { isSettingsRoute } from "@/lib/settings/model";
 import { HomeScreen } from "@/components/home/home-screen";
@@ -95,10 +97,12 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onSuggestions = hash !== null && normaliseHash(hash) === "#suggestions";
   const onInsights = hash !== null && normaliseHash(hash) === "#insights";
   const onStatements = hash !== null && normaliseHash(hash) === "#statementplaceholder";
+  const onMonzo = hash !== null && normaliseHash(hash) === "#monzodirect";
+  const onBankConnections = hash !== null && normaliseHash(hash) === "#bankconnections";
   const onHome = hash !== null && normaliseHash(hash) === "#dashboard";
   const onAddAccount = hash !== null && normaliseHash(hash) === "#bankstart";
   const onSettings = hash !== null && isSettingsRoute(normaliseHash(hash).slice(1));
-  const reactRoute = onSettings || onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onReports || onQuickTag || onTags || onTagRules || onMerchants || onPlanner || onSuggestions || onInsights || onStatements;
+  const reactRoute = onSettings || onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onReports || onQuickTag || onTags || onTagRules || onMerchants || onPlanner || onSuggestions || onInsights || onStatements || onMonzo || onBankConnections;
   // Legacy screens save through their own bridge, so refresh in the background when returning to a React screen.
   const wasReact = useRef<boolean | null>(null);
   useEffect(() => {
@@ -146,6 +150,8 @@ export function AppShell({ userId, children }: { userId: string; children: React
         {onSuggestions && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SuggestionsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onInsights && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><InsightsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onStatements && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><StatementsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
+        {onMonzo && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><MonzoScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
+        {onBankConnections && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BankConnectionsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onSettings && hash !== null && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SettingsRouter hash={hash} userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onTransactionDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><TransactionDetailScreen userId={userId} transactionId={new URLSearchParams(location.search).get("transaction")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {showClassicBanner && <div className="flex items-center justify-between gap-2 px-4 py-1 text-xs text-muted-foreground"><span>Classic view</span><button type="button" onClick={backToSpending} className="inline-flex min-h-[44px] items-center rounded-xl px-2 font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Back to new Spending</button></div>}
