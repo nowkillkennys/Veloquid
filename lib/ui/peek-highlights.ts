@@ -3,6 +3,7 @@ import { formatMinor } from "@/lib/home/money";
 import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
 import { detectRecurring } from "@/lib/home/recurring";
 import { daysBetween, nextPayday, upcomingBills } from "@/lib/home/bills";
+import { effectivePayday } from "@/lib/bills/payday";
 import { groupAccounts } from "@/lib/accounts/groups";
 
 export interface Highlight { label: string; value: string; tone?: "danger" }
@@ -25,7 +26,7 @@ export function peekHighlights(data: HomeData, today: string): PeekHighlights {
   const next = upcomingBills(data.events, today, 1)[0];
   if (next) bills.push({ label: `Next: ${next.name} · ${shortDate(next.date)}`, value: formatMinor(next.amountMinor), ...(next.date < today ? { tone: "danger" as const } : {}) });
   const recurring = detectRecurring(data.transactions, data.events.map((e) => e.name));
-  const pay = nextPayday({ today, events: data.events, recurring });
+  const pay = effectivePayday(nextPayday({ today, events: data.events, recurring }), data.payday ?? null, today);
   if (pay) { const n = daysBetween(today, pay.date); bills.push({ label: `Payday · ${pay.name}`, value: n === 0 ? "today" : `in ${n} day${n === 1 ? "" : "s"}` }); }
   return { accounts: accounts.slice(0, 2), spending: spending.slice(0, 2), bills: bills.slice(0, 2) };
 }

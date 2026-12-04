@@ -34,3 +34,8 @@ test('empty data gives no lines',()=>{
   const h=peekHighlights({...base,accounts:[],events:[],transactions:[]},today);
   assert.deepEqual(h.accounts,[]);assert.deepEqual(h.bills,[]);
 });
+test('manual payday setting overrides the detected payday',()=>{
+  const h=peekHighlights({...base,payday:{mode:'manual',next:'2026-12-04',frequency:'monthly'}},today);
+  const pay=h.bills.find(b=>b.label.startsWith('Payday'));
+  assert.ok(pay);assert.equal(pay.value,'in 1 day');
+});

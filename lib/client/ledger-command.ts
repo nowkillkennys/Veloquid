@@ -1,4 +1,5 @@
 import { poundsFromMinor } from "./account-update";
+import { signInChanged } from "./request";
 import type { LedgerTx } from "../home/types";
 
 export interface TransactionChanges {
@@ -91,7 +92,7 @@ export async function postLedgerCommand(userId: string, body: LedgerCommandBody,
   try {
     const r = await fetch("/api/ledger", { method: "POST", headers: { "Content-Type": "application/json", "X-Veloquid-Owner": userId, "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
     if (r.ok) return { ok: true };
-    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (await signInChanged(r)) { return { ok: false, status: 401, message: "Please sign in again" }; }
     if (r.status === 409) return { ok: false, status: 409, message: "Transactions changed elsewhere — reloaded the latest details" };
     let message = "Couldn't save changes";
     if (r.status === 400) { try { const j = await r.json(); if (typeof j.error === "string") message = j.error; } catch {} }

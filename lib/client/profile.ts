@@ -1,4 +1,5 @@
 import { profileBody, profileFromServer, type ProfileForm } from "../settings/model";
+import { isSignInChanged } from "./request";
 
 // Mirrors the legacy profile bridge: session check, one idempotency key per attempt (only that UUID is kept in
 // sessionStorage), and resolving an uncertain earlier save before another change is allowed.
@@ -24,7 +25,7 @@ async function call(userId: string, path: string, init?: RequestInit): Promise<{
   const r = await fetch(path, { cache: "no-store", ...init, headers: { "Content-Type": "application/json", ...H(userId), ...(init?.headers as Record<string, string> | undefined) } });
   let body: Record<string, unknown> = {};
   try { body = await r.json(); } catch { /* non-JSON error */ }
-  if (r.status === 401 || (r.status === 409 && String(body.error ?? "").startsWith("Sign-in changed"))) { location.replace("/login"); throw new SignedOut(); }
+  if (isSignInChanged(r.status, body)) { location.replace("/login"); throw new SignedOut(); }
   return { status: r.status, body };
 }
 

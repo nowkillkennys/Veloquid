@@ -5,6 +5,7 @@ import { themeCookie, type ThemePreference } from "@/lib/ui/theme";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { ICONS } from "./icons";
+import { signOut as signOutRequest } from "@/lib/client/auth";
 
 function applyTheme(pref: ThemePreference) {
   document.cookie = themeCookie(pref);
@@ -23,10 +24,8 @@ export function EverythingElse({ open, onOpenChange, onNavigate, userId }: { ope
     if (busy) return;
     setBusy(true);
     setError("");
-    try {
-      await fetch("/api/auth/logout", { method: "POST", body: "{}", cache: "no-store", headers: { "Content-Type": "application/json", "X-Veloquid-Owner": userId } });
-      location.replace("/login");
-    } catch { setError("Sign out failed. Check your connection and try again."); setBusy(false); }
+    const res = await signOutRequest(userId);
+    if (!res.ok) { setError(res.message); setBusy(false); }
   }
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

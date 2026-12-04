@@ -4,11 +4,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { buildBudgetCreate, buildBudgetPeriod, buildBudgetUpdate, DURATIONS, poundsText, validateBudget, type Budget, type BudgetBody, type BudgetSet } from "@/lib/budgets/model";
 import { postBudgets } from "@/lib/client/budget-command";
 import type { TagLike } from "@/lib/home/types";
+import { field, focus, lbl } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
-const field = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm disabled:opacity-60 ${focus}`;
 export interface BudgetPreset { name: string; limit: string; tagIds: string[] }
-const lbl = "mb-1 block text-xs text-muted-foreground";
 
 function useDesktop(open: boolean) {
   const [desktop, setDesktop] = useState(false);

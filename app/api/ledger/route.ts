@@ -1,9 +1,10 @@
+import { touchesSession } from "@/lib/server/session-policy";
 import { requireUser } from "@/lib/server/auth";
 import { readLedger, ledgerCommand } from "@/lib/server/ledger";
 import { readWrite, json, failure, HttpError } from "@/lib/server/http";
 export const runtime = "nodejs";
 async function owner(request: Request) {
-  const user = await requireUser(request.headers.get("x-veloquid-background") !== "true");
+  const user = await requireUser(touchesSession(request));
   if (request.headers.get("x-veloquid-owner") !== user.id)
     throw new HttpError(409, "Sign-in changed. Reload your workspace.");
   return user.id;

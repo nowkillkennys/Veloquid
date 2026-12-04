@@ -4,6 +4,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { buildAccountUpdate, poundsFromMinor, postAccountCommand, type AccountChanges } from "@/lib/client/account-update";
 import { isDebt, type AccountKind } from "@/lib/domain/accounts";
 import type { HomeAccount } from "@/lib/home/types";
+import { lbl } from "@/components/settings/frame";
 
 // Mirrors the server's allowed displayType values per kind (lib/server/account-commands.ts).
 const TYPE_OPTIONS: { kind: AccountKind; display: string }[] = [
@@ -15,7 +16,6 @@ const TYPE_OPTIONS: { kind: AccountKind; display: string }[] = [
 const optValue = (o: { kind: string; display: string }) => `${o.kind}|${o.display}`;
 const field = "min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator disabled:opacity-60";
 const check = "flex min-h-[44px] items-center gap-2 text-sm cursor-pointer";
-const lbl = "mb-1 block text-xs text-muted-foreground";
 const hint = "mt-1 text-xs text-muted-foreground";
 
 function initialType(a: HomeAccount): string {
@@ -72,7 +72,7 @@ function Form({ account, userId, linked, onClose, onSaved, onConflict }: { accou
     setError(""); setBusy(true);
     const key = attemptKey.current ?? crypto.randomUUID();
     attemptKey.current = key;
-    const res = await postAccountCommand(userId, buildAccountUpdate(account, changes), key);
+    const res = await postAccountCommand(userId, buildAccountUpdate(initial, changes), key);
     setBusy(false);
     if (res.ok) { attemptKey.current = null; onSaved(); onClose(); return; }
     if (res.status === 400 || res.status === 401 || res.status === 409) attemptKey.current = null; // keep the key for network errors and 5xx
@@ -101,7 +101,7 @@ function Form({ account, userId, linked, onClose, onSaved, onConflict }: { accou
         <div><label htmlFor="ea-due" className={lbl}>Payment due</label>
           <input id="ea-due" type="date" value={due} onChange={(e) => set(setDue)(e.target.value)} className={field} /></div></div>}
       <label className={check}><input type="checkbox" checked={included} onChange={(e) => set(setIncluded)(e.target.checked)} className="h-5 w-5" />Include in totals</label>
-      {versionChanged && <p role="alert" className="text-sm text-danger">This account was updated while you were editing — your changes will only update the fields you changed</p>}
+      {versionChanged && <p role="alert" className="text-sm text-danger">This account was updated while you were editing — saving will be refused so you can reload and re-apply your changes</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onClose} className="min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Cancel</button>

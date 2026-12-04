@@ -52,15 +52,15 @@ const cards=(extra={})=>({cards:[{title:'A',body:'one',route:'none'},{title:'B',
 const via=(out)=>(o,f,s,p,schema,opt)=>gen.generateJson(o,f,s,p,schema,opt,{reserve:async()=>async()=>{},call:async()=>out});
 test('profileUpdate from the model is handed to the save; absent means no save; cards still returned if save throws',async()=>{
   const saved=[];
-  service.clearAiCards();
+  (service.clearAiCards(),gen.clearAiFeatureUse());
   let r=await service.aiInsights(owner,{},{generate:via(cards({profileUpdate:'Paid on 28th'})),saveProfile:async(o,n,b)=>{saved.push([o,n,b]);return true;},now:()=>now});
   assert.deepEqual(saved,[[owner,'Paid on 28th','']]);assert.equal(r.cards.length,2);assert.ok(!('profileUpdate' in r));assert.equal(r.profileUpdated,true);
-  service.clearAiCards();saved.length=0;
+  (service.clearAiCards(),gen.clearAiFeatureUse());saved.length=0;
   await service.aiInsights(owner,{},{generate:via(cards()),saveProfile:async()=>{saved.push(1);},now:()=>now});assert.equal(saved.length,0);
-  service.clearAiCards();
+  (service.clearAiCards(),gen.clearAiFeatureUse());
   r=await service.aiInsights(owner,{},{generate:via(cards({profileUpdate:'x'})),saveProfile:async()=>{throw new Error('boom');},now:()=>now});assert.equal(r.cards.length,2);assert.equal(r.profileUpdated,false);
-  service.clearAiCards();r=await service.aiInsights(owner,{},{generate:via(cards({profileUpdate:'x'})),saveProfile:async()=>false,now:()=>now});assert.equal(r.profileUpdated,false);
-  service.clearAiCards();
+  (service.clearAiCards(),gen.clearAiFeatureUse());r=await service.aiInsights(owner,{},{generate:via(cards({profileUpdate:'x'})),saveProfile:async()=>false,now:()=>now});assert.equal(r.profileUpdated,false);
+  (service.clearAiCards(),gen.clearAiFeatureUse());
   // An over-long profileUpdate is trimmed (the save path cleans and caps AI text further), not a reason to drop the cards.
   const long=[];await service.aiInsights(owner,{},{generate:via(cards({profileUpdate:'x'.repeat(2001)})),saveProfile:async(_o,text)=>{long.push(text);return true;},now:()=>now});
   assert.ok(long.length===1&&long[0].length<=2000);

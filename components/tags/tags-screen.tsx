@@ -9,9 +9,8 @@ import { postTags } from "@/lib/client/tags-command";
 import { BUILTIN_TAGS, uncategorisedCount } from "@/lib/home/spending";
 import { buildDetailed, buildTagDelete, deleteWarning, MAX_TAGS, tagUsage, usageText, type Tag, type TagsBody } from "@/lib/tags/model";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { btn, focus } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
-const btn = `inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 
 function Dot({ tag }: { tag: { color?: string; icon?: string } }) {
   return tag.icon

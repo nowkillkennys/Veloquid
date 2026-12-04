@@ -1,4 +1,5 @@
 import type { TagSet, TagsBody } from "../tags/model";
+import { signInChanged } from "./request";
 
 export type TagSetResult = { ok: true; set: TagSet } | { ok: false; status: number; message: string };
 const H = (userId: string, background: boolean): Record<string, string> => background ? { "X-Veloquid-Owner": userId, "X-Veloquid-Background": "true" } : { "X-Veloquid-Owner": userId };
@@ -7,7 +8,7 @@ const H = (userId: string, background: boolean): Record<string, string> => backg
 export async function readTagSet(userId: string, background = false): Promise<TagSetResult> {
   try {
     const r = await fetch("/api/tags", { cache: "no-store", headers: H(userId, background) });
-    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (await signInChanged(r)) { return { ok: false, status: 401, message: "Please sign in again" }; }
     if (!r.ok) return { ok: false, status: r.status, message: "Couldn't load your tags. Try again" };
     const j = await r.json();
     if (!Number.isSafeInteger(j.version) || !Array.isArray(j.tags) || typeof j.detailed !== "boolean") return { ok: false, status: r.status, message: "Couldn't load your tags. Try again" };
@@ -22,7 +23,7 @@ export async function postTags(userId: string, body: TagsBody, idempotencyKey: s
   try {
     const r = await fetch("/api/tags", { method: "POST", headers: { "Content-Type": "application/json", ...H(userId, false), "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
     if (r.ok) return { ok: true };
-    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (await signInChanged(r)) { return { ok: false, status: 401, message: "Please sign in again" }; }
     let message = "Couldn't save the tag. Try again";
     if (r.status === 409) message = "Tags changed elsewhere — reloaded the latest tags";
     if (r.status === 400 || r.status === 413) { try { const j = await r.json(); if (typeof j.error === "string") message = j.error; } catch {} }

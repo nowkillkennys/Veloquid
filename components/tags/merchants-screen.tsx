@@ -6,8 +6,8 @@ import { presetSpendingSearch } from "@/components/spending/spending-screen";
 import { formatMinor } from "@/lib/home/money";
 import { merchantGroups } from "@/lib/tags/model";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { focus } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const signed = (m: bigint) => (m > 0n ? `+${formatMinor(m)}` : formatMinor(m));
 const SHOWN = 200;
 

@@ -1,3 +1,4 @@
+import { touchesSession } from "@/lib/server/session-policy";
 import { requireUser } from "@/lib/server/auth";
 import { createAccount, readAccounts, receipt } from "@/lib/server/accounts";
 import {
@@ -10,7 +11,7 @@ import {
 export const runtime = "nodejs";
 export async function GET(r: Request) {
   try {
-    const user = await requireUser();
+    const user = await requireUser(touchesSession(r));
     if (r.headers.get("x-veloquid-owner") !== user.id)
       throw new HttpError(409, "Sign-in changed. Reload your workspace.");
     const url = new URL(r.url);

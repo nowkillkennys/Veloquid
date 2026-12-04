@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { BUDGET_PRESETS } from "@/lib/budgets/model";
 import { formatMinor } from "@/lib/home/money";
+import { focus } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 
 /** Example budgets: picking one hands the preset to the budget sheet, where the user reviews it and saves. Nothing is saved here. */
 export function BudgetPresetsSheet({ open, onOpenChange, onPick }: { open: boolean; onOpenChange: (open: boolean) => void; onPick: (index: number) => void }) {

@@ -1,3 +1,4 @@
+import { isSignInChanged } from "./request";
 // Browser side of the Bank connections hub. The commands route refuses everything while the banking release latch is
 // closed, so nothing here can start a provider call by itself.
 const H = (userId: string) => ({ "Content-Type": "application/json", "X-Veloquid-Owner": userId });
@@ -6,7 +7,7 @@ async function call<T>(userId: string, path: string, init?: RequestInit, ms = 80
   const r = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(ms), ...init, headers: { ...H(userId), ...(init?.headers as Record<string, string> | undefined) } });
   let body: Record<string, unknown> = {};
   try { body = await r.json(); } catch { /* non-JSON error */ }
-  if (r.status === 401 || (r.status === 409 && String(body.error ?? "").startsWith("Sign-in changed"))) { location.replace("/login"); return new Promise(() => {}); }
+  if (isSignInChanged(r.status, body)) { location.replace("/login"); return new Promise(() => {}); }
   if (!r.ok) throw new BankingError(typeof body.error === "string" ? body.error : "Bank connection needs review.", r.status);
   return body as T;
 }

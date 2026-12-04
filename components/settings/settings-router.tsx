@@ -16,7 +16,7 @@ export function SettingsRouter({ hash, ...p }: SettingsProps & { hash: string })
     case "settings": return <SettingsHub onNavigate={p.onNavigate} />;
     case "accountsettings": case "authpreview": return <MyAccountScreen userId={p.userId} onNavigate={p.onNavigate} />;
     case "loginsettings": return <LoginScreen userId={p.userId} onNavigate={p.onNavigate} />;
-    case "securitypreview": return <SecurityScreen onNavigate={p.onNavigate} />;
+    case "securitypreview": return <SecurityScreen userId={p.userId} onNavigate={p.onNavigate} />;
     case "subscriptions": return <SubscriptionsScreen {...p} />;
     case "notifications": return <NotificationsScreen {...p} />;
     case "communications": return <CommunicationsScreen {...p} />;

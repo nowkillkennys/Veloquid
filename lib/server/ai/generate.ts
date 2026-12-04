@@ -12,6 +12,12 @@ export type AiFeature='ask'|'insights'|'statement'|'sort'|'outgoings';
 export interface AiFile{data:Buffer;mediaType:'application/pdf'}
 export interface GenerateOptions{maxOutputTokens:number;/** Simpler schema sent to Gemini when the strict one is too complex for structured output ("too many states"); the reply is still validated against the strict schema. */modelSchema?:ZodType<unknown>;/** Statement reading only; default 15000. */timeoutMs?:number;/** Prompt-text cap in bytes; default AI_PAYLOAD_CAP_BYTES. */payloadCap?:number;file?:AiFile}
 const KEEP=20;
+/** Automatic features get their own daily sub-caps (in memory, per owner and UTC day; reset on restart) inside the shared DB cap of 10, so they cannot use up Ask/Explain. */
+export const AI_FEATURE_DAILY_CAPS:Partial<Record<AiFeature,number>>={insights:3,statement:4};
+const capStore=globalThis as unknown as {__veloquidAiFeatureUse?:Map<string,number>};
+const featureUse=()=>(capStore.__veloquidAiFeatureUse??=new Map());
+export const clearAiFeatureUse=()=>featureUse().clear();
+const featureKey=(owner:string,feature:AiFeature,at:Date)=>`${owner}|${feature}|${at.toISOString().slice(0,10)}`;
 const store=globalThis as unknown as {__veloquidAiRecent?:Map<string,AiRequestMeta[]>};
 const recent=()=>(store.__veloquidAiRecent??=new Map());
 /** Metadata only (time, feature, ok): never a prompt or a response. In memory, per owner, last 20. */
@@ -42,7 +48,10 @@ async function googleCall(system:string,prompt:string,schema:ZodType<unknown>,ma
 export async function generateJson<T>(owner:string,feature:AiFeature,systemText:string,payload:unknown,schema:ZodType<T>,options:GenerateOptions,deps:GenerateDeps={}):Promise<T>{
  const prompt=JSON.stringify(payload);
  if(Buffer.byteLength(prompt,'utf8')>(options.payloadCap??AI_PAYLOAD_CAP_BYTES))throw new HttpError(413,'Your data summary is too large for AI.');
+ const cap=AI_FEATURE_DAILY_CAPS[feature],capKey=featureKey(owner,feature,deps.now?.()??new Date());
+ if(cap!==undefined&&(featureUse().get(capKey)??0)>=cap)throw new HttpError(429,`The automatic ${feature==='insights'?'insight':'statement'} allowance for today (${cap} requests) is used, so the rest of today's AI requests stay free for Ask and Explain.`);
  const release=await (deps.reserve??reserveAiAttempt)(owner);
+ if(cap!==undefined){const u=featureUse();u.set(capKey,(u.get(capKey)??0)+1);for(const k of u.keys())if(!k.endsWith(capKey.slice(-10)))u.delete(k);}
  try{
   const output=await (deps.call??googleCall)(systemText,prompt,options.modelSchema??(schema as ZodType<unknown>),options.maxOutputTokens,AbortSignal.timeout(options.timeoutMs??15000),options.file);
   const parsed=schema.safeParse(output);

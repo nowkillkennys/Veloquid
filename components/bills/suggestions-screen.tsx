@@ -12,9 +12,8 @@ import { formatMinor } from "@/lib/home/money";
 import { detectRecurring } from "@/lib/home/recurring";
 import { tagMap } from "@/lib/home/spending";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { btn, focus } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
-const btn = `inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 const today = () => new Date().toLocaleDateString("en-CA");
 const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 

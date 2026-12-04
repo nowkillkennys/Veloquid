@@ -50,7 +50,8 @@ export async function aiInsights(owner:string,options:{refresh?:boolean}={},deps
    // The one AI-initiated write: the profile note, only when automatic AI is on, the owner has not locked it and the notes are empty or AI-written and unchanged (all checked inside the save).
    if(out.profileUpdate)try{if(await (deps.saveProfile??saveAiProfile)(owner,out.profileUpdate,String((context as {userNotesUntrusted?:unknown}).userNotesUntrusted??''),now))target.profileUpdated=true;}catch{/* never blocks the cards */}
    target.generatedAt=now.toISOString();if(wantRefresh)target.refreshes++;target.failedUntil=0;
-  }catch(e){target.failedUntil=now.getTime()+FAILURE_COOLDOWN_MS;throw e;}
+  }catch(e){// Cool down only after a failed Gemini call (502/503), never for lease-busy 429s, caps or other pre-call rejections.
+   const st=(e as {status?:number})?.status;if(st===502||st===503)target.failedUntil=now.getTime()+FAILURE_COOLDOWN_MS;throw e;}
  })();
  try{await target.pending;}finally{target.pending=undefined;}
  return view(target);

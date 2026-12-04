@@ -9,8 +9,8 @@ import { tagMap } from "@/lib/home/spending";
 import { monthLabel, shiftMonth } from "@/lib/spending/list";
 import { buildReport, GROUPINGS, isGrouping, SPAN, type Grouping } from "@/lib/spending/report";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { focus } from "@/components/settings/frame";
 
-const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
 const fieldCls = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`;
 const TABS = [["inout", "In vs Out"], ["categories", "Categories"], ["merchants", "Merchant spend"], ["frequency", "Merchant frequency"]] as const;
 type Tab = (typeof TABS)[number][0];

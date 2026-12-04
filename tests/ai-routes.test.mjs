@@ -59,7 +59,7 @@ test('recent request metadata is per owner, newest first, capped at 20',()=>{
 });
 const cards={cards:[{title:'A',body:'one',route:'#budgets'},{title:'B',body:'two',route:'none'}]};
 test('insight cards: generated once per UTC day, one refresh, route none removed',async()=>{
-  service.clearAiCards();let n=0;const generate=async(...a)=>{n++;return good(cards)(...a);};
+  (service.clearAiCards(),gen.clearAiFeatureUse());let n=0;const generate=async(...a)=>{n++;return good(cards)(...a);};
   const day1=()=>new Date('2026-12-04T09:00:00Z'),day2=()=>new Date('2026-12-05T00:00:01Z');
   const a=await service.aiInsights(owner,{},{generate,now:day1});
   assert.equal(n,1);assert.deepEqual(a.cards,[{title:'A',body:'one',route:'#budgets'},{title:'B',body:'two'}]);assert.equal(a.canRefresh,true);
@@ -70,11 +70,11 @@ test('insight cards: generated once per UTC day, one refresh, route none removed
   await service.aiInsights(owner,{},{generate,now:day2});assert.equal(n,4);
 });
 test('insight cards: invalid output rejected, failure cools down, switch off drops the cache',async()=>{
-  service.clearAiCards();let n=0;const t=new Date('2026-12-04T09:00:00Z');
+  (service.clearAiCards(),gen.clearAiFeatureUse());let n=0;const t=new Date('2026-12-04T09:00:00Z');
   const bad=async(...a)=>{n++;return good({cards:[{title:'only one',body:'x',route:'none'}]})(...a);};
   await assert.rejects(service.aiInsights(owner,{},{generate:bad,now:()=>t}),{status:502});
   await assert.rejects(service.aiInsights(owner,{},{generate:bad,now:()=>t}),{status:502});assert.equal(n,1); // cooldown: no repeat spend
-  service.clearAiCards();n=0;
+  (service.clearAiCards(),gen.clearAiFeatureUse());n=0;
   const ok=async(...a)=>{n++;return good(cards)(...a);};
   await service.aiInsights(owner,{},{generate:ok,now:()=>t});
   gateError=new HttpError(403,'Automatic AI is off');
@@ -89,4 +89,23 @@ test('route whitelist is app hashes only',()=>{
 test('provider overload is reported as busy without provider text',async()=>{
   const busy=Object.assign(new Error('provider says: high demand detail'),{statusCode:503});
   await assert.rejects(gen.generateJson('00000000-0000-4000-8000-000000000001','ask','s',{},{safeParse:v=>({success:true,data:v})},{maxOutputTokens:10},{reserve:async()=>async()=>{},call:async()=>{throw busy;}}),e=>e.status===503&&/busy/.test(e.message)&&!/high demand detail/.test(e.message));
+});
+test('automatic features have daily sub-caps; Ask is not capped; lease-busy 429 does not start the insights cooldown',async()=>{
+  gen.clearAiFeatureUse();const o='22222222-2222-4222-8222-222222222222',day=()=>new Date('2026-12-04T09:00:00Z');
+  const sch=(await import('zod')).z.object({a:(await import('zod')).z.string()});
+  const go=(feature,reserve=async()=>async()=>{})=>gen.generateJson(o,feature,'s',{},sch,{maxOutputTokens:10},{reserve,call:async()=>({a:'x'}),now:day});
+  for(let i=0;i<3;i++)await go('insights');
+  await assert.rejects(go('insights'),{status:429});
+  for(let i=0;i<4;i++)await go('statement');
+  await assert.rejects(go('statement'),{status:429});
+  for(let i=0;i<5;i++)await go('ask'); // not capped here (shared DB cap applies separately)
+  // a refused reservation does not count against the sub-cap
+  gen.clearAiFeatureUse();
+  for(let i=0;i<5;i++)await assert.rejects(go('insights',async()=>{throw new HttpError(429,'busy');}),{status:429});
+  await go('insights');
+  // cooldown only for 502/503
+  service.clearAiCards();let n=0;const t=new Date('2026-12-04T09:00:00Z');
+  const busy=async()=>{n++;throw new HttpError(429,'AI request already running');};
+  await assert.rejects(service.aiInsights(owner,{},{generate:busy,now:()=>t}),{status:429});
+  await assert.rejects(service.aiInsights(owner,{},{generate:busy,now:()=>t}),{status:429});assert.equal(n,2);
 });
