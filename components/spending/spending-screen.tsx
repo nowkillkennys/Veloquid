@@ -175,7 +175,7 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
             {g.rows.map((r) => (
               <li key={r.id} className="flex items-center">
                 {selecting && <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="h-5 w-5" /></label>}
-                <button type="button" onClick={() => (selecting ? toggle(r.id) : onOpenTransaction(r.id))} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted ${focus}`}>
+                <button type="button" data-tx-id={r.id} onClick={() => (selecting ? toggle(r.id) : onOpenTransaction(r.id))} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted ${focus}`}>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{r.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{[r.category, r.accountName, ...r.tags].filter(Boolean).join(" · ")}</span>

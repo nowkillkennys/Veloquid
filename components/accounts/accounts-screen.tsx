@@ -22,7 +22,7 @@ function AccountRow({ account: a, pot = false, debt = false, onOpen, onEditRates
   const credit = debt && BigInt(a.signedMinor) > 0n;
   const rates = debt ? a.rates ?? [] : [];
   const main = (
-    <button type="button" onClick={() => onOpen(a.id)}
+    <button type="button" data-account-id={a.id} onClick={() => onOpen(a.id)}
       className={"flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator " + (pot ? "pl-6" : "")}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={logo} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain" />
