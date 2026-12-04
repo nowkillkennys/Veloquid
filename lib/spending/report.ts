@@ -9,7 +9,6 @@ export const isGrouping = (v: unknown): v is Grouping => typeof v === "string" &
 
 // Same classification as lib/home/spending.ts: money back into a spending category reduces it.
 const NOT_REFUND = new Set(["Income", "Uncategorised", "Pot transfer"]);
-const POT = "Pot transfer";
 
 export interface CategoryRow { name: string; minor: bigint; color: string; count: number; permille: number }
 export interface MerchantRow { name: string; minor: bigint; count: number }
@@ -21,8 +20,8 @@ export interface Report {
 const desc = (a: bigint, b: bigint) => (b > a ? 1 : b < a ? -1 : 0);
 
 /**
- * Report for the `span` months ending at `month`. Transfers and report-excluded entries are left out, as are
- * pot movements (own money moving between pots). Out = outgoing minus refunds into spending categories (the
+ * Report for the `span` months ending at `month`. Transfers and report-excluded entries are left out, (pot movements follow
+ * their own excludeFromReports decision). Out = outgoing minus refunds into spending categories (the
  * Home rule); In = other money received. Merchants are gross outgoing by exact description (legacy).
  */
 export function buildReport(input: { transactions: LedgerTx[]; tags: Map<string, TagLike>; month: string; span: number }): Report {
@@ -35,7 +34,6 @@ export function buildReport(input: { transactions: LedgerTx[]; tags: Map<string,
     const m = t.date.slice(0, 7);
     if (m < startMonth || m > endMonth || t.transferId || t.excludeFromReports) continue;
     const category = categoryOf(t, input.tags);
-    if (category === POT) continue;
     rowCount++;
     const amount = BigInt(t.amountMinor);
     if (amount < 0n) {

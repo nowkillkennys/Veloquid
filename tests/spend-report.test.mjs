@@ -13,22 +13,23 @@ const rows=[
   tx({name:'Wages',amountMinor:250000,tagId:'tag-0'}),            // income
   tx({name:'Skip',amountMinor:-900,tagId:'tag-3',excludeFromReports:true}),
   tx({name:'Move',amountMinor:-900,tagId:'tag-3',transferId:'t'}),
-  tx({name:'Pot',amountMinor:-400,bankMovement:{kind:'pot_transfer',potName:'Rent'}}),
+  tx({name:'Pot',amountMinor:-400,excludeFromReports:true,bankMovement:{kind:'pot_transfer',potName:'Rent'}}),
+  tx({name:'Pot2',amountMinor:-600,excludeFromReports:false,bankMovement:{kind:'pot_transfer',potName:'Bills'}}),
   tx({name:'Old',amountMinor:-300,tagId:'tag-1',date:'2026-11-30'}),
 ];
 test('month report follows Home spend rules',()=>{
   const r=buildReport({transactions:rows,tags,month:'2026-12',span:1});
-  assert.equal(r.outMinor,3200n); // 2000+1000+700-500
+  assert.equal(r.outMinor,3800n); // 2000+1000+700-500
   assert.equal(r.inMinor,250000n);
   assert.equal(r.refundsMinor,500n);
-  assert.equal(r.netMinor,250000n-3200n);
-  assert.deepEqual(r.categories.map(c=>[c.name,c.minor]),[['Groceries',2500n],['Eating out',700n]]);
-  assert.equal(r.categories[0].permille,Number(2500n*1000n/3200n));
-  assert.equal(r.rowCount,5);
+  assert.equal(r.netMinor,250000n-3800n);
+  assert.deepEqual(r.categories.map(c=>[c.name,c.minor]),[['Groceries',2500n],['Eating out',700n],['Pot transfer',600n]]);
+  assert.equal(r.categories[0].permille,Number(2500n*1000n/3800n));
+  assert.equal(r.rowCount,6);
 });
 test('merchants are gross outgoing by name; frequency orders by count',()=>{
   const r=buildReport({transactions:rows,tags,month:'2026-12',span:1});
-  assert.deepEqual(r.merchants.map(m=>[m.name,m.minor,m.count]),[['Tesco',3000n,2],['Cafe',700n,1]]);
+  assert.deepEqual(r.merchants.map(m=>[m.name,m.minor,m.count]),[['Tesco',3000n,2],['Cafe',700n,1],['Pot2',600n,1]]);
   assert.equal(r.frequency[0].name,'Tesco');
 });
 test('multi-month window and grouping helpers',()=>{

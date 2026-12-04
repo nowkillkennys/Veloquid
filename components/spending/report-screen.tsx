@@ -47,7 +47,8 @@ export function ReportScreen({ data, state, error, stale = false, userId, reload
   const changePeriod = async (g: Grouping) => {
     setPicked(g); setNote("");
     const res = await saveReportGrouping(userId, g);
-    if (res.ok) reload(); else setNote(`${res.message}. Showing it for now only.`);
+    if (res.ok || res.status === 409) reload();
+    if (!res.ok) setNote(`${res.message}. Showing it for now only.`);
   };
   const openCategory = (name: string) => { presetSpendingCategory(name, span === 1 ? month : undefined); onNavigate("#transactions"); };
   const openMerchant = (name: string) => { presetSpendingSearch(name, span === 1 ? month : undefined); onNavigate("#transactions"); };
@@ -123,7 +124,7 @@ export function ReportScreen({ data, state, error, stale = false, userId, reload
           )}
         </Card>
       )}
-      <p className="text-xs text-muted-foreground">{plural(report.rowCount, "saved record", "saved records")} in {range}. Transfers, pot movements and entries marked &ldquo;not in reports&rdquo; are left out.</p>
+      <p className="text-xs text-muted-foreground">{plural(report.rowCount, "saved record", "saved records")} in {range}. Transfers and entries marked &lsquo;not in reports&rsquo; are left out.</p>
     </div>
   );
 }

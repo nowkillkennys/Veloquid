@@ -23,3 +23,7 @@ test('groups by merchant, biggest first, absolute totals',()=>{
 test('choosable tags never include Uncategorised',()=>{
   assert.ok(!choosableTags(tagMap([{id:'c',name:'Gambling'}])).some(t=>t.id==='uncategorised'));
 });
+test('fresh-ledger recheck uses eligibility (manual tag or exclusion drops a row)',()=>{
+  const fresh=[tx({id:'a',amountMinor:-1}),tx({id:'b',amountMinor:-1,manualTag:true}),tx({id:'c',amountMinor:-1,excludeFromReports:true})];
+  assert.deepEqual(fresh.filter(t=>['a','b','c'].includes(t.id)&&eligible(t)).map(t=>t.id),['a']);
+});

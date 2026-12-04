@@ -1,4 +1,5 @@
-import { normaliseMerchant } from "../spending/quick-tag";
+import type { LedgerTx } from "../home/types";
+import { eligible, normaliseMerchant } from "../spending/quick-tag";
 
 export type RuleResult = { ok: true } | { ok: false; status: number; message: string };
 export interface RuleInput { merchant: string; tagId: string; displayName: string }
@@ -38,7 +39,7 @@ export async function stillUncategorised(userId: string, ids: string[]): Promise
     if (!r.ok) return { ok: false, message: "Couldn't refresh your transactions" };
     const j = await r.json();
     const set = new Set(ids);
-    const left = (j.transactions as { id: string; tagId: string }[]).filter((t) => set.has(t.id) && t.tagId === "uncategorised").map((t) => t.id);
+    const left = (j.transactions as LedgerTx[]).filter((t) => set.has(t.id) && eligible(t)).map((t) => t.id);
     return Number.isSafeInteger(j.version) ? { ok: true, version: j.version, ids: left } : { ok: false, message: "Couldn't refresh your transactions" };
   } catch {
     return { ok: false, message: "Couldn't reach the server. Try again" };
@@ -55,6 +56,7 @@ export async function saveReportGrouping(userId: string, reportGrouping: string)
     const r = await fetch("/api/preferences", { method: "POST", headers: { "Content-Type": "application/json", ...H(userId), "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ version: cur.version, data: { ...cur.data, reportGrouping } }) });
     if (r.ok) return { ok: true };
     if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (r.status === 409) return { ok: false, status: 409, message: "Your settings changed elsewhere — reloaded, try again" };
     return { ok: false, status: r.status, message: "Couldn't save the period" };
   } catch {
     return { ok: false, status: 0, message: "Couldn't reach the server" };
