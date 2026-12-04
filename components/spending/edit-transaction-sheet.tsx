@@ -55,7 +55,7 @@ function Form({ tx, ledgerVersion, userId, accounts, tags, onClose, onSaved, onC
     setError(""); setBusy(true);
     const key = attemptKey.current ?? crypto.randomUUID();
     attemptKey.current = key;
-    const res = await postLedgerCommand(userId, buildTransactionUpdate(tx, ledgerVersion, changes), key);
+    const res = await postLedgerCommand(userId, buildTransactionUpdate(initial.tx, initial.ledgerVersion, changes), key);
     setBusy(false);
     if (res.ok) { attemptKey.current = null; onSaved(); onClose(); return; }
     if (res.status === 400 || res.status === 401 || res.status === 409) attemptKey.current = null; // keep the key for network errors and 5xx
@@ -87,7 +87,7 @@ function Form({ tx, ledgerVersion, userId, accounts, tags, onClose, onSaved, onC
       <label className={check}><input type="checkbox" checked={account ? affects : false} disabled={!account} onChange={(e) => set(setAffects)(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" /><span>Update the recorded account balance when not already included in a balance anchor</span></label>
       <label className={check}><input type="checkbox" checked={exclude} onChange={(e) => set(setExclude)(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" /><span>Exclude from spending and income reports (for example, an internal transfer)</span></label>
       <p className="text-xs text-muted-foreground">Leave the balance option off for historical statement entries already reflected in your recorded balance. Edits reverse the old posted effect before applying the new details; entries already in a reviewed statement or balance anchor are not counted twice.</p>
-      {changed && <p role="alert" className="text-sm text-danger">Transactions were updated while you were editing — your changes will only update the fields you changed</p>}
+      {changed && <p role="alert" className="text-sm text-danger">Transactions were updated while you were editing — saving will be refused so you can reload and re-apply your changes</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onClose} className="min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Cancel</button>

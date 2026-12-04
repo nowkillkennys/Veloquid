@@ -72,7 +72,7 @@ function Form({ account, userId, linked, onClose, onSaved, onConflict }: { accou
     setError(""); setBusy(true);
     const key = attemptKey.current ?? crypto.randomUUID();
     attemptKey.current = key;
-    const res = await postAccountCommand(userId, buildAccountUpdate(account, changes), key);
+    const res = await postAccountCommand(userId, buildAccountUpdate(initial, changes), key);
     setBusy(false);
     if (res.ok) { attemptKey.current = null; onSaved(); onClose(); return; }
     if (res.status === 400 || res.status === 401 || res.status === 409) attemptKey.current = null; // keep the key for network errors and 5xx
@@ -101,7 +101,7 @@ function Form({ account, userId, linked, onClose, onSaved, onConflict }: { accou
         <div><label htmlFor="ea-due" className={lbl}>Payment due</label>
           <input id="ea-due" type="date" value={due} onChange={(e) => set(setDue)(e.target.value)} className={field} /></div></div>}
       <label className={check}><input type="checkbox" checked={included} onChange={(e) => set(setIncluded)(e.target.checked)} className="h-5 w-5" />Include in totals</label>
-      {versionChanged && <p role="alert" className="text-sm text-danger">This account was updated while you were editing — your changes will only update the fields you changed</p>}
+      {versionChanged && <p role="alert" className="text-sm text-danger">This account was updated while you were editing — saving will be refused so you can reload and re-apply your changes</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onClose} className="min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Cancel</button>

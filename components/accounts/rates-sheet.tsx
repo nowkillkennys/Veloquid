@@ -39,6 +39,7 @@ const check = "flex min-h-[44px] items-center gap-2 text-sm cursor-pointer";
 const lbl = "mb-1 block text-xs text-muted-foreground";
 
 function Form({ account, userId, proposal, onClose, onSaved, onConflict }: { account: HomeAccount; proposal?: { rates: AccountRate[]; source: string }; userId: string; onClose: () => void; onSaved: () => void; onConflict?: () => void }) {
+  const initial = useRef(account).current;
   const [rows, setRows] = useState<Row[]>(() => (proposal?.rates ?? account.rates ?? []).map(toRow));
   const [source, setSource] = useState(proposal?.source ?? account.ratesSource ?? "");
   const [error, setError] = useState("");
@@ -57,7 +58,7 @@ function Form({ account, userId, proposal, onClose, onSaved, onConflict }: { acc
     setError(""); setBusy(true);
     const key = attemptKey.current ?? crypto.randomUUID();
     attemptKey.current = key;
-    const res = await postAccountCommand(userId, buildAccountUpdate(account, { rates, ...(src ? { ratesSource: src } : {}) }), key);
+    const res = await postAccountCommand(userId, buildAccountUpdate(initial, { rates, ...(src ? { ratesSource: src } : {}) }), key);
     setBusy(false);
     if (res.ok) { attemptKey.current = null; onSaved(); onClose(); return; }
     if (res.status === 400 || res.status === 401 || res.status === 409) attemptKey.current = null; // keep the key for network errors and 5xx (the write may have committed)
