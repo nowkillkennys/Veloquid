@@ -27,3 +27,13 @@ export async function confirmSession(owner: string): Promise<void> {
   const data = await request<{ user?: { id?: string } | null }>(owner, "/api/auth/session");
   if (data.user?.id !== owner) { location.replace("/login"); throw new SignedOutError(); }
 }
+
+/** For command modules that keep their own fetch and result shapes: true (after leaving for /login) when the response is a 401 or a
+ * "Sign-in changed" 409. Other 409s (version conflicts) are left for the caller. Reads a clone, so the body stays readable. */
+export async function signInChanged(response: Response): Promise<boolean> {
+  let body: { error?: unknown } | null = null;
+  if (response.status === 409) { try { body = await response.clone().json(); } catch { /* non-JSON */ } }
+  if (!isSignInChanged(response.status, body)) return false;
+  location.replace("/login");
+  return true;
+}

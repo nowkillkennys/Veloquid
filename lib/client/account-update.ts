@@ -1,4 +1,5 @@
 import type { AccountRate } from "../domain/account-rates";
+import { signInChanged } from "./request";
 import type { HomeAccount } from "../home/types";
 
 export function poundsFromMinor(minor: string | null | undefined): string | null {
@@ -61,7 +62,7 @@ export async function postAccountCommand(userId: string, body: AccountCommandBod
       try { const j = await r.json(); if (Array.isArray(j?.ids)) ids = j.ids.filter((x: unknown): x is string => typeof x === "string"); } catch {}
       return { ok: true, ids };
     }
-    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (await signInChanged(r)) { return { ok: false, status: 401, message: "Please sign in again" }; }
     if (r.status === 409) return { ok: false, status: 409, message: "This changed elsewhere or conflicted with another request — reloaded the latest details" };
     let message = "Couldn't save changes";
     if (r.status === 400) { try { const j = await r.json(); if (typeof j.error === "string") message = j.error; } catch {} }

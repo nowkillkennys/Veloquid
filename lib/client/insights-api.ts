@@ -1,3 +1,4 @@
+import { isSignInChanged } from "./request";
 // Fetch wrapper for the existing /api/insights routes (no server change). Owner header + session cookie authenticate.
 export class InsightsApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -12,7 +13,7 @@ export async function insightsRequest<T>(userId: string, path: string, init: { m
   let data: unknown = null;
   try { data = await r.json(); } catch { /* non-JSON error body */ }
   const message = typeof (data as { error?: unknown } | null)?.error === "string" ? (data as { error: string }).error : "";
-  if (r.status === 401 || (r.status === 409 && message.startsWith("Sign-in changed"))) { location.replace("/login"); return new Promise<T>(() => {}); }
+  if (isSignInChanged(r.status, { error: message })) { location.replace("/login"); return new Promise<T>(() => {}); }
   if (!r.ok) throw new InsightsApiError(message || "Unable to complete insights.", r.status);
   return data as T;
 }

@@ -1,4 +1,5 @@
 import { EXTRACT_TIMEOUT_MS, MAX_FILE_BYTES, type Extracted } from "../statements/review";
+import { isSignInChanged } from "./request";
 
 // Browser side of the Statements screen. The PDF password is a plain argument used for one multipart body and never kept.
 export interface SavedStatement { id: string; account: string | null; accountName: string; asOf: string; balanceMinor: string; kind: string; source: string; applied: boolean }
@@ -9,7 +10,7 @@ async function call(userId: string, path: string, init?: RequestInit): Promise<{
   const r = await fetch(path, { cache: "no-store", ...init, headers: { ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...H(userId), ...(init?.headers as Record<string, string> | undefined) } });
   let body: Record<string, unknown> = {};
   try { body = await r.json(); } catch { /* non-JSON error */ }
-  if (r.status === 401 || (r.status === 409 && String(body.error ?? "").startsWith("Sign-in changed"))) { location.replace("/login"); throw new SignedOut(); }
+  if (isSignInChanged(r.status, body)) { location.replace("/login"); throw new SignedOut(); }
   return { status: r.status, body };
 }
 async function sessionOk(userId: string): Promise<boolean> {

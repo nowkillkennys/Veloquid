@@ -16,3 +16,13 @@ test('other errors carry the server message and status; confirmSession checks th
  let s=stub(200,{user:{id:'o'}});await m.confirmSession('o');assert.deepEqual(s.redirects,[]);
  s=stub(200,{user:{id:'someone-else'}});await assert.rejects(m.confirmSession('o'),m.SignedOutError);assert.deepEqual(s.redirects,['/login']);
 });
+test('command modules leave for /login on Sign-in changed 409 but keep version conflicts',async()=>{
+ const led=loadTs('lib/client/ledger-command.ts'),bud=loadTs('lib/client/budget-command.ts'),redirects=[];
+ globalThis.location={replace:(u)=>redirects.push(u)};
+ const resp=(status,body)=>{const r={status,ok:status<400,json:async()=>body,clone:()=>r};return r;};
+ globalThis.fetch=async()=>resp(409,{error:'Sign-in changed. Reload your workspace.'});
+ let r=await led.postLedgerCommand('o',{action:'transaction.remove',id:'x',version:1});assert.equal(r.ok,false);assert.deepEqual(redirects,['/login']);
+ redirects.length=0;globalThis.fetch=async()=>resp(409,{error:'Version conflict'});
+ r=await bud.postBudgets('o',{},'k');assert.equal(r.status,409);assert.deepEqual(redirects,[]);
+ globalThis.fetch=async()=>resp(401,{error:'x'});r=await bud.postBudgets('o',{},'k');assert.deepEqual(redirects,['/login']);
+});

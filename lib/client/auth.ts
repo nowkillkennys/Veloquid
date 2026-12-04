@@ -1,3 +1,4 @@
+import { isSignInChanged } from "./request";
 // Password change and sign-out use the existing endpoints only. Passwords are passed straight through from the
 // form and are never stored, logged or kept in storage.
 export type AuthResult = { ok: true } | { ok: false; message: string };
@@ -9,7 +10,7 @@ export async function changePassword(userId: string, current: string, next: stri
     let body: { error?: string } = {};
     try { body = await r.json(); } catch { /* non-JSON */ }
     if (r.ok) return { ok: true };
-    if (r.status === 401 || (r.status === 409 && body.error?.startsWith("Sign-in changed"))) { location.replace("/login"); return { ok: false, message: "Sign in again to continue." }; }
+    if (isSignInChanged(r.status, body)) { location.replace("/login"); return { ok: false, message: "Sign in again to continue." }; }
     return { ok: false, message: (body.error || "Unable to complete this change.") + SUFFIX };
   } catch {
     return { ok: false, message: "Couldn't reach the server." + SUFFIX };

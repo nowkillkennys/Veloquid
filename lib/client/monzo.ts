@@ -1,4 +1,5 @@
 import type { MonzoStatusFull } from "../monzo/model";
+import { isSignInChanged } from "./request";
 
 // Browser side of the Monzo screen. Same endpoints, bodies and idempotency as the legacy screen; nothing here stores
 // anything but the pending command's UUID.
@@ -10,7 +11,7 @@ async function call<T>(userId: string, path: string, init?: RequestInit): Promis
   const r = await fetch(path, { cache: "no-store", ...init, headers: { ...headers(userId), ...(init?.headers as Record<string, string> | undefined) } });
   let body: Record<string, unknown> = {};
   try { body = await r.json(); } catch { /* non-JSON error */ }
-  if (r.status === 401 || (r.status === 409 && String(body.error ?? "").startsWith("Sign-in changed"))) { location.replace("/login"); throw new SignedOut(); }
+  if (isSignInChanged(r.status, body)) { location.replace("/login"); throw new SignedOut(); }
   if (!r.ok) throw new MonzoHttpError(typeof body.error === "string" ? body.error : "Monzo request failed. Reload and try again.", r.status);
   return body as T;
 }

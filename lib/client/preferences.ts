@@ -1,3 +1,4 @@
+import { signInChanged } from "./request";
 // Shared client for the preferences endpoint. Every write is a read-modify-write of the stored preferences so no
 // other field (payday, institutions, feedback draft, switches…) is ever dropped by a partial change.
 export type PrefsResult = { ok: true } | { ok: false; status: number; message: string };
@@ -29,7 +30,7 @@ export function attemptKey(attempt: Attempt | undefined, body: string): string {
 export async function readPrefs(userId: string, background = false): Promise<({ ok: true } & Prefs) | { ok: false; status: number; message: string }> {
   try {
     const r = await fetch("/api/preferences", { cache: "no-store", headers: background ? { ...H(userId), "X-Veloquid-Background": "true" } : H(userId) });
-    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (await signInChanged(r)) { return { ok: false, status: 401, message: "Please sign in again" }; }
     if (!r.ok) return { ok: false, status: r.status, message: "Couldn't load your settings. Try again" };
     const j = await r.json();
     if (!Number.isSafeInteger(j.version) || !j.data || typeof j.data !== "object" || Array.isArray(j.data)) return { ok: false, status: r.status, message: "Couldn't load your settings. Try again" };
@@ -43,7 +44,7 @@ export async function updatePrefs(userId: string, patchOrFn: PrefsData | ((curre
   const failed = options.failed ?? "Couldn't save your settings. Try again";
   try {
     const g = await fetch("/api/preferences", { cache: "no-store", headers: H(userId) });
-    if (g.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (await signInChanged(g)) { return { ok: false, status: 401, message: "Please sign in again" }; }
     if (!g.ok) return { ok: false, status: g.status, message: failed };
     const cur = await g.json();
     // A function patch is built from the very read whose version the write carries, so a concurrent change conflicts (409) instead of being overwritten.
@@ -52,7 +53,7 @@ export async function updatePrefs(userId: string, patchOrFn: PrefsData | ((curre
     const key = attemptKey(attempt, body);
     const r = await fetch("/api/preferences", { method: "POST", headers: { "Content-Type": "application/json", ...H(userId), "Idempotency-Key": key }, body });
     if (r.ok) { if (attempt) attempt.current = null; return { ok: true }; }
-    if (r.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
+    if (await signInChanged(r)) { return { ok: false, status: 401, message: "Please sign in again" }; }
     if (attempt && (r.status === 400 || r.status === 409)) attempt.current = null;
     if (r.status === 409) return { ok: false, status: 409, message: options.conflict ?? CONFLICT };
     let message = failed;
