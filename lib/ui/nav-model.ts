@@ -29,7 +29,6 @@ export const TABS: readonly Tab[] = [
 ];
 
 export const EVERYTHING_ELSE: readonly NavLink[] = [
-  { label: "Quick View", hash: "#quickview", icon: "home" },
   { label: "Search transactions", hash: "#transactions", icon: "search" },
   { label: "Bank connections & Monzo", hash: "#bankconnections", icon: "connections" },
   { label: "Statements", hash: "#statementplaceholder", icon: "statements" },
@@ -61,6 +60,8 @@ export const APPROVED_REMOVALS: readonly string[] = ["onboarding", "feedbackprev
 
 const REDIRECTS: Record<string, { hash: string; openMenu: boolean }> = {
   more: { hash: "#dashboard", openMenu: true },
+  // Quick View's figures now live on Home (six-month average and budgets).
+  quickview: { hash: "#dashboard", openMenu: false },
   onboarding: { hash: "#dashboard", openMenu: false },
   feedbackpreview: { hash: "#dashboard", openMenu: false },
   reportwelcome: { hash: "#reports", openMenu: false },

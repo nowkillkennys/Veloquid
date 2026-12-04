@@ -8,6 +8,9 @@ import { detectRecurring } from "@/lib/home/recurring";
 import { effectivePayday } from "@/lib/bills/payday";
 import { addDays, balanceAfterBills, daysBetween, nextPayday, upcomingBills } from "@/lib/home/bills";
 import type { HomeData } from "@/lib/home/types";
+import { sixMonthSpend } from "@/lib/home/average";
+import { budgetProgress, budgetTotals, budgetWindow } from "@/lib/budgets/model";
+import type { BudgetSet } from "@/lib/budgets/model";
 import { AiCards } from "./ai-cards";
 
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
@@ -20,7 +23,7 @@ function Link({ label, onClick }: { label: string; onClick: () => void }) {
   return <button onClick={onClick} className="mt-2 flex w-full items-center justify-between rounded-xl py-1 text-sm font-semibold text-primary cursor-pointer">{label}<ChevronRight className="h-4 w-4" aria-hidden /></button>;
 }
 
-export function HomeScreen({ userId, data, state, error, stale = false, reload, onNavigate }: { userId: string; data?: HomeData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
+export function HomeScreen({ userId, data, state, error, stale = false, reload, onNavigate }: { userId: string; data?: HomeData & { budgets?: BudgetSet | null }; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
   const view = useMemo(() => {
     if (!data) return null;
     const t = today(), tags = tagMap(data.customTags);
@@ -30,7 +33,11 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
     const payday = effectivePayday(nextPayday({ today: t, events: data.events, recurring }), data.payday ?? null, t);
     const windowPayday = effectivePayday(nextPayday({ today: t, events: data.events, recurring, after: "tomorrow" }), data.payday ?? null, t, "tomorrow");
     const until = windowPayday?.date ?? addDays(t, 30);
+    const six = sixMonthSpend(data.transactions, tags, monthOf(t));
+    const set = data.budgets ?? null;
+    const budgets = set && set.budgets.length > 0 ? budgetTotals(set.budgets, set.budgets.map((b) => budgetProgress(b, data.transactions, tags, budgetWindow(set.duration, set.start, t)))) : null;
     return {
+      six, budgets,
       t, month, last, payday, windowPayday, until,
       balance: balanceAfterBills({ accounts: data.accounts, events: data.events, today: t, until }),
       bills: upcomingBills(data.events, t, 3),
@@ -97,6 +104,18 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
           {view.bills.length === 0 && <li className="py-1 text-muted-foreground">No unpaid bills in your planner.</li>}
         </ul>
         <Link label="All bills & budgets" onClick={() => onNavigate("#planner")} />
+      </Card>
+
+      <Card aria-label="Last six months">
+        <CardTitle>Last six months</CardTitle>
+        <p className="tabular text-2xl font-semibold">{formatMinor(view.six.meanMinor)}<span className="ml-1 text-sm font-normal text-muted-foreground">average a month</span></p>
+        <div className="my-3 flex h-[72px] items-end gap-1.5" role="img" aria-label={`Spending by month, ${view.six.months.map((m) => `${m.month} ${formatMinor(m.minor)}`).join(", ")}`}>
+          {view.six.months.map((m) => { const top = view.six.months.reduce((a, b) => (b.minor > a ? b.minor : a), 1n); return <i key={m.month} title={m.month} className="flex-1 rounded-t bg-primary" style={{ height: `${Math.max(2, Number((m.minor > 0n ? m.minor : 0n) * 72n / top))}px` }} />; })}
+        </div>
+        <p className="text-xs text-muted-foreground">Recorded months only ({view.six.months[0].month} to {view.six.months[5].month}); missing transactions are not estimated.</p>
+        <Link label="Spend report" onClick={() => onNavigate("#reports")} />
+        {view.budgets && <p className="mt-2 text-sm">Budgets: <span className="tabular">{formatMinor(view.budgets.spentMinor)}</span> spent of <span className="tabular">{formatMinor(view.budgets.limitMinor)}</span> in targets. Budgets may overlap.</p>}
+        {view.budgets && <Link label="Budgets" onClick={() => onNavigate("#budgets")} />}
       </Card>
 
       {(view.toSort > 0 || view.toPlan > 0) && (

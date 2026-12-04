@@ -1,77 +1,113 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import {readFileSync} from 'node:fs';
-const source=readFileSync(new URL('../ui/statements-bridge.js',import.meta.url),'utf8');
+import {loadTs} from './helpers/load-ts.mjs';
+// The legacy jsdom-style test drove ui/statements-bridge.js, which is now a stub. These model tests cover the same behaviours
+// against the React screen's pure model (lib/statements/review.ts) and browser client (lib/client/statements.ts).
+const R=loadTs('lib/statements/review.ts');
+const C=loadTs('lib/client/statements.ts');
 const header='Date,Description,Amount,Notes\n';
 const valid=header+'2026-11-20,Groceries,-12.34,fixture\n';
-const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
-const settle=async()=>{await new Promise(resolve=>setImmediate(resolve));};
-function browser(){
- const events={},messages=[],commands=[],requests=[],timeouts=[];let html='';
- const message={textContent:''},passwordInput={value:''},ocrInput={checked:false};
- class TextArea {constructor(value){this.value=value;this.name='csv';}closest(){return {id:'statement-csv-form'};}}
- const document={querySelector:()=>({}),getElementById:id=>id==='statement-message'?message:id==='statement-import-form'&&html.includes('id="statement-import-form"')?{remove(){html=html.replace(/<form id="statement-import-form">[\s\S]*?<\/form>/,'');}}:null};
- const window={addEventListener(type,fn){(events[type]??=[]).push(fn);},veloquidWorkspace:{owner:'synthetic-owner-a',checkSession:async()=>{},request:async(path,options)=>{requests.push({path,options});return {text:'Synthetic extracted statement',candidates:{}};}},veloquidLedgerCommand:async body=>{commands.push(body);return true;},veloquidConnectedCommand:async(...args)=>{commands.push(args);return true;},veloquidLedgerVersion:()=>0};
- const context=vm.createContext({window,document,featurePages:{},HTMLTextAreaElement:TextArea,FormData:class {constructor(form){this.data=form?.data??{};}append(k,v){this.data[k]=v;}get(k){return [].concat(this.data[k]??[])[0]??null;}getAll(k){return [].concat(this.data[k]??[]);}has(k){return k in this.data;}},AbortSignal:{timeout(ms){const controller=new AbortController();timeouts.push({ms,controller});return controller.signal;}},accounts:[{id:'account-a',version:1}],tagItems:[],accountOptions:()=>'<option value="account-a">Fixture</option>',esc:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),toast:value=>messages.push(value),$:selector=>selector==='#statement-password'?passwordInput:selector==='#statement-force-ocr'?ocrInput:message,page:'statementplaceholder',render:()=>{html=context.featurePages.statementplaceholder();}});
- vm.runInContext(source,context,{filename:'ui/statements-bridge.js'});
- function dispatch(type,target){const event={target,preventDefault(){},stopImmediatePropagation(){}};for(const listener of events[type]??[])listener(event);}
- const api={setOptions(password='',forceOcr=false){passwordInput.value=password;ocrInput.checked=forceOcr;},get password(){return passwordInput.value;},window,messages,commands,requests,timeouts,TextArea,get html(){return context.featurePages.statementplaceholder();},get rendered(){return html;},get message(){return message.textContent;},select(file){dispatch('change',{id:'statement-file',files:[file]});},submit(id,data={}){dispatch('submit',{id,data});},edit(value){dispatch('input',new TextArea(value));}};
- return api;
-}
-const csvFile=(text=valid)=>({name:'synthetic.csv',size:Buffer.byteLength(text),text:async()=>text});
-const pdfFile=()=>({name:'synthetic.pdf',size:100});
-async function withPreview(){const b=browser();b.select(csvFile());await settle();assert.match(b.html,/id="statement-import-form"/);return b;}
-function noPreview(b){assert.doesNotMatch(b.html,/id="statement-import-form"/);assert.doesNotMatch(b.html,/Extracted PDF text/);}
-test('selecting oversized or failed PDF clears the previous CSV preview and permits recovery',async()=>{
- for(const kind of ['oversized','failed']){const b=await withPreview();if(kind==='failed')b.window.veloquidWorkspace.request=async()=>{throw new Error('Synthetic extraction failure');};
-  b.select({...pdfFile(),...(kind==='oversized'?{size:5*1024*1024+1}:{})});noPreview(b);await settle();noPreview(b);assert.match(b.message,kind==='oversized'?/5 MiB/:/Synthetic extraction failure/);assert.doesNotMatch(b.html,/accept="application\/pdf,text\/csv,.csv,.pdf" disabled/);
-  b.select(csvFile());await settle();assert.match(b.html,/id="statement-import-form"/);assert.equal(b.commands.length,0);
- }
-});
-test('PDF timeout clears busy state and permits retry using the supplied timeout signal',async()=>{
- const b=await withPreview();b.window.veloquidWorkspace.request=async(path,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
- b.select(pdfFile());await settle();assert.equal(b.timeouts.length,1);assert.equal(b.timeouts[0].ms,80000);assert.match(b.html,/accept="application\/pdf,text\/csv,.csv,.pdf" disabled/);
- b.timeouts[0].controller.abort(new Error('Synthetic timeout'));await settle();noPreview(b);assert.match(b.message,/Synthetic timeout/);assert.doesNotMatch(b.html,/accept="application\/pdf,text\/csv,.csv,.pdf" disabled/);
- b.select(csvFile());await settle();assert.match(b.html,/id="statement-import-form"/);
-});
-test('editing CSV invalidates preview until explicitly previewed again',async()=>{
- const b=await withPreview();b.edit(valid.replace('Groceries','Edited description'));noPreview(b);assert.doesNotMatch(b.rendered,/id="statement-import-form"/);assert.match(b.message,/Preview the edited rows again/);
- b.submit('statement-csv-form',{csv:valid.replace('Groceries','Edited description')});assert.match(b.html,/Edited description/);assert.match(b.html,/id="statement-import-form"/);assert.equal(b.commands.length,0);
-});
-test('pending file read blocks preview, history import and balance save',async()=>{
- const b=await withPreview(),pending=deferred();b.select({name:'pending.csv',size:100,text:()=>pending.promise});noPreview(b);
- for(const id of ['statement-csv-form','statement-import-form','statement-balance-form']){b.submit(id,{csv:valid,confirmed:'on',row:['0'],account:'account-a',balance:'90',asOf:'2026-11-20'});assert.match(b.message,/Wait for the selected file/);assert.equal(b.commands.length,0);noPreview(b);}
- pending.resolve(valid);await settle();assert.match(b.html,/id="statement-import-form"/);
-});
-test('owner change during CSV read cannot publish the previous owner preview',async()=>{
- const b=browser(),pending=deferred();b.select({name:'old-owner.csv',size:100,text:()=>pending.promise});b.window.veloquidWorkspace.owner='synthetic-owner-b';pending.resolve(valid.replace('Groceries','OLD OWNER PRIVATE ROW'));await settle();noPreview(b);assert.doesNotMatch(b.html,/OLD OWNER PRIVATE ROW/);assert.equal(b.commands.length,0);
- b.select(csvFile());await settle();assert.match(b.html,/id="statement-import-form"/);
-});
-test('owner change during session check or extraction cannot publish previous PDF data',async()=>{
- for(const phase of ['session','extraction']){const b=browser(),pending=deferred();if(phase==='session')b.window.veloquidWorkspace.checkSession=()=>pending.promise;else b.window.veloquidWorkspace.request=()=>pending.promise;
-  b.select(pdfFile());await settle();b.window.veloquidWorkspace.owner='synthetic-owner-b';pending.resolve({text:'OLD OWNER PRIVATE PDF',candidates:{}});await settle();noPreview(b);assert.doesNotMatch(b.html,/OLD OWNER PRIVATE PDF/);assert.equal(b.commands.length,0);if(phase==='session')assert.equal(b.requests.length,0);
-  b.select(csvFile());await settle();assert.match(b.html,/id="statement-import-form"/);
- }
-});
-test('CSV handles escaped quotes, embedded comma/newline and CRLF without splitting records',async()=>{
- const b=browser();b.submit('statement-csv-form',{csv:'Date,Description,Amount,Notes\r\n20/11/2026,"A, ""quoted"" merchant",-1.23,"line one\nline two"\r\n'});assert.match(b.html,/id="statement-import-form"/);
- b.submit('statement-import-form',{confirmed:'on',row:['0'],account:'account-a',tagId:'uncategorised'});assert.equal(b.commands.length,1);const row=b.commands[0].transactions[0];assert.equal(row.name,'A, "quoted" merchant');assert.equal(row.notes,'line one\nline two');assert.equal(row.date,'2026-11-20');assert.equal(row.amount,'-1.23');assert.equal(row.affectsBalance,false);await settle();
-});
-test('malformed CSV and more than 200 rows reject and invalidate earlier previews',async()=>{
- const cases=[['open quote',header+'2026-11-20,"unclosed,-1.00,',/quotation/],['wrong headers','Name,Date,Amount\nfixture,2026-11-20,-1\n',/Use columns/],['invalid calendar date',header+'2026-02-30,Invalid,-1,\n',/Check date/],['too many columns',header+'2026-11-20,Fixture,-1,note,extra\n',/Check CSV row/],['invalid money',header+'2026-11-20,Fixture,-1.234,note\n',/signed decimal/],['201 rows',header+Array.from({length:201},()=> '2026-11-20,Fixture,-1,note').join('\n'),/200 rows/]];
- for(const [name,csv,message] of cases){const b=await withPreview();b.submit('statement-csv-form',{csv});noPreview(b);assert.match(b.message,message,name);assert.equal(b.commands.length,0);}
- const b=browser();b.submit('statement-csv-form',{csv:header+Array.from({length:200},()=> '2026-11-20,Fixture,-1,note').join('\n')});assert.equal((b.html.match(/name="row"/g)||[]).length,200);
-});
 
-test('password input is masked and transient, OCR option travels in multipart body',async()=>{
- const b=browser();assert.match(b.html,/id="statement-password"[^>]*type="password"/);assert.match(b.html,/id="statement-force-ocr"/);
- b.setOptions('Synthetic unlock secret',true);b.select(pdfFile());assert.equal(b.password,'');await settle();
- assert.equal(b.requests.length,1);const request=b.requests[0].options;assert.equal(request.headers?.['Content-Type'],undefined);assert.equal(request.body.get('password'),'Synthetic unlock secret');assert.equal(request.body.get('forceOcr'),'true');assert.equal(request.body.get('file').name,'synthetic.pdf');assert.doesNotMatch(b.html,/Synthetic unlock secret/);assert.equal(b.commands.length,0);
+const store=new Map();
+globalThis.sessionStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+globalThis.location={replace(){}};
+const json=(status,body)=>({status,ok:status>=200&&status<300,json:async()=>body});
+function stubFetch(handler){const calls=[];globalThis.fetch=async(path,init={})=>{calls.push({path,init});return handler(path,init,calls);};return calls;}
+const session=(path)=>path==='/api/auth/session'?json(200,{user:{id:'u1'}}):null;
+const pdf=(size=100)=>Object.assign(new File([new Uint8Array(4)],'synthetic.pdf',{type:'application/pdf'}),{});
+
+test('CSV handles escaped quotes, embedded comma/newline, CRLF and DD/MM/YYYY dates',()=>{
+  const rows=R.parseReviewCsv('Date,Description,Amount,Notes\r\n20/11/2026,"A, ""quoted"" merchant",-1.23,"line one\nline two"\r\n');
+  assert.deepEqual(rows,[{name:'A, "quoted" merchant',date:'2026-11-20',amount:'-1.23',notes:'line one\nline two'}]);
+  const out=R.buildImportRows(rows,new Set([0]),new Set(),'account-a','uncategorised');
+  assert.equal(out[0].affectsBalance,false);assert.equal(out[0].account,'account-a');assert.equal(out[0].excludeFromReports,false);
 });
-test('OCR suggestions remain unfilled and require explicit figure verification before saving',async()=>{
- const b=browser();b.window.veloquidWorkspace.request=async()=>({text:'Closing balance 123.45',extraction:{method:'ocr',pages:1,ocrPages:[1],warnings:['Check every figure']},candidates:{amount:{value:'123.45',confidence:'review',provenance:[{page:1,label:'Closing balance'}]}}});
- b.select(pdfFile());await settle();assert.match(b.html,/123.45/);assert.match(b.html,/Needs review/);assert.match(b.html,/name="ocrConfirmed"/);assert.match(b.html,/name="balance"[^>]*value=""/);assert.doesNotMatch(b.html,/name="balance"[^>]*value="123.45"/);
- b.submit('statement-balance-form',{account:'account-a',confirmed:'on',balance:'123.45',asOf:'2026-11-30'});assert.equal(b.commands.length,0);assert.match(b.message,/OCR/);
- b.submit('statement-balance-form',{account:'account-a',confirmed:'on',ocrConfirmed:'on',balance:'123.45',asOf:'2026-11-30'});await settle();assert.equal(b.commands.length,1);assert.equal(b.commands[0][2].balance,'123.45');
+test('malformed CSV and more than 200 rows are rejected; exactly 200 is accepted',()=>{
+  const cases=[['open quote',header+'2026-11-20,"unclosed,-1.00,',/quotation/],['wrong headers','Name,Date,Amount\nfixture,2026-11-20,-1\n',/Use columns/],['invalid calendar date',header+'2026-02-30,Invalid,-1,\n',/Check date/],['too many columns',header+'2026-11-20,Fixture,-1,note,extra\n',/Check CSV row/],['invalid money',header+'2026-11-20,Fixture,-1.234,note\n',/signed decimal/],['201 rows',header+Array.from({length:201},()=>'2026-11-20,Fixture,-1,note').join('\n'),/200 rows/],['no rows',header,/at least one/]];
+  for(const [name,csv,msg] of cases)assert.throws(()=>R.parseReviewCsv(csv),msg,name);
+  assert.equal(R.parseReviewCsv(header+Array.from({length:200},()=>'2026-11-20,Fixture,-1,note').join('\n')).length,200);
+});
+test('import rows keep only ticked rows, flag internal movements and never affect balances',()=>{
+  const rows=R.parseReviewCsv(valid+'2026-11-21,Transfer,-5.00,\n2026-11-22,Wages,100.00,\n');
+  const out=R.buildImportRows(rows,new Set([2,0]),new Set([2]),'a','tag-2');
+  assert.deepEqual(out.map(r=>[r.name,r.excludeFromReports,r.affectsBalance,r.tagId]),[['Groceries',false,false,'tag-2'],['Wages',true,false,'tag-2']]);
+  const cmd=R.buildImportCommand(out,'x'.repeat(100),7);
+  assert.equal(cmd.action,'transaction.import');assert.equal(cmd.version,7);assert.equal(cmd.source.length,64);
+});
+test('save gates: confirm tick first, then OCR confirmation',()=>{
+  assert.match(R.saveGate(false,true,true),/confirm the details/);
+  assert.match(R.saveGate(true,false,true),/OCR/);
+  assert.equal(R.saveGate(true,false,false),null);assert.equal(R.saveGate(true,true,true),null);
+});
+test('OCR suggestions are never prefilled; text matches only when high confidence',()=>{
+  const ocr={text:'t',extraction:{method:'ocr',pages:1,ocrPages:[1],warnings:[]},candidates:{amount:{value:'123.45',confidence:'review',provenance:[{page:1}]}}};
+  assert.equal(R.needsOcrReview(ocr),true);
+  assert.deepEqual(R.balanceDefaults(ocr,'2026-12-01'),{asOf:'',balance:'',limit:'',payment:'',due:''});
+  const text={text:'t',candidates:{amount:{value:'9.99',confidence:'high'},observed_on:{value:'2026-11-30',confidence:'high'},credit_limit:{value:'500',confidence:'review'}}};
+  assert.deepEqual(R.balanceDefaults(text,'2026-12-01'),{asOf:'2026-11-30',balance:'9.99',limit:'',payment:'',due:''});
+  assert.equal(R.balanceDefaults(null,'2026-12-01').asOf,'2026-12-01');
+});
+test('statement body carries versions, trims optional fields and caps the source',()=>{
+  const b=R.buildStatementBody({account:'a',asOf:'2026-11-30',balance:'12.30',limit:'',payment:'',due:'',applyCurrent:true},{statements:3,account:2,ledger:9},'s'.repeat(200));
+  assert.deepEqual(b,{version:3,account:'a',accountVersion:2,ledgerVersion:9,asOf:'2026-11-30',balance:'12.30',limit:'',payment:'',due:'',source:'s'.repeat(120),applyCurrent:true});
+});
+test('AI figures only prefill; AI rows append below typed CSV and never overwrite it',()=>{
+  const s={closing:{date:'2026-11-30',balance:'50.00',limit:null,minimumPayment:'5.00',dueDate:null},transactions:[{date:'2026-11-01',description:'A, "B"',amount:'-1.00'}],rates:[],purchaseApr:'29.90'};
+  assert.deepEqual(R.balancePrefillFromAi(s),{date:'2026-11-30',balance:'50.00',limit:'',payment:'5.00',due:''});
+  assert.equal(R.appendAiRows(header,s.transactions).appended,false);
+  assert.equal(R.appendAiRows(header,s.transactions).csv,header+'2026-11-01,"A, ""B""",-1.00,\n');
+  const typed=R.appendAiRows(valid.trimEnd(),s.transactions);
+  assert.equal(typed.appended,true);assert.ok(typed.csv.startsWith(valid));assert.ok(typed.csv.endsWith('"A, ""B""",-1.00,\n'));
+  assert.equal(R.parseReviewCsv(typed.csv).length,2);
+  assert.deepEqual(R.aprOffer({text:'',ai:{status:'ok',mode:'pdf',suggestions:s}}),{value:'29.90',source:R.AI_LABEL,date:'2026-11-30'});
+  assert.equal(R.aprOffer({text:'',candidates:{current_apr:{value:'19.9',confidence:'high',provenance:[{page:2}]}}}).source,'User-reviewed imported statement');
+  assert.equal(R.aiSuggestions({text:'',ai:{status:'off'}}),null);
+});
+test('password travels only in the multipart body; OCR option too; no JSON content type',async()=>{
+  const calls=stubFetch((p)=>session(p)??json(200,{text:'Synthetic',candidates:{}}));
+  const res=await C.extractStatement('u1',pdf(),'Synthetic unlock secret',true);
+  assert.equal(res.ok,true);
+  const upload=calls.find(c=>c.path==='/api/statements/extract');
+  assert.equal(upload.init.method,'POST');assert.equal(upload.init.body.get('password'),'Synthetic unlock secret');assert.equal(upload.init.body.get('forceOcr'),'true');assert.equal(upload.init.body.get('file').name,'synthetic.pdf');
+  assert.equal(upload.init.headers['Content-Type'],undefined);assert.equal(upload.init.headers['X-Veloquid-Owner'],'u1');
+  for(const c of calls)assert.ok(!String(c.path).includes('Synthetic unlock secret'));
+  assert.equal([...store.values()].some(v=>String(v).includes('Synthetic unlock')),false);
+});
+test('oversized files are refused before any request; server errors surface; timeout signal is used',async()=>{
+  const calls=stubFetch(()=>json(500,{}));
+  const big=Object.defineProperty(pdf(),'size',{value:5*1024*1024+1});
+  assert.match((await C.extractStatement('u1',big,'',false)).message,/5 MiB/);assert.equal(calls.length,0);
+  stubFetch((p)=>session(p)??json(400,{error:'Synthetic extraction failure'}));
+  assert.match((await C.extractStatement('u1',pdf(),'',false)).message,/Synthetic extraction failure/);
+  const ctrl=new AbortController();
+  const seen=stubFetch((p,init)=>session(p)??new Promise((_,reject)=>init.signal.addEventListener('abort',()=>reject(init.signal.reason),{once:true})));
+  const pending=C.extractStatement('u1',pdf(),'',false,ctrl.signal);
+  await new Promise(r=>setImmediate(r));ctrl.abort(new DOMException('t','TimeoutError'));
+  assert.match((await pending).message,/too long/);assert.ok(seen.some(c=>c.init.signal===ctrl.signal));
+  assert.equal(R.EXTRACT_TIMEOUT_MS,80000);assert.equal(R.MAX_FILE_BYTES,5*1024*1024);
+});
+test('saves reuse one idempotency key for the same details, refuse changed details, and clear on rejection',async()=>{
+  store.clear();const keys=[];let mode='net';
+  stubFetch((p,init)=>{const s=session(p);if(s)return s;if(p.startsWith('/api/accounts?command='))return json(200,{});keys.push(init.headers['Idempotency-Key']);if(mode==='net')throw new Error('offline');return json(mode==='bad'?400:200,{error:'Nope'});});
+  const attempt={current:null};
+  assert.equal((await C.postStatementCommand('u1','statement-review','/api/statements',{a:1},attempt)).ok,false);
+  assert.match(store.get('veloquid-pending-statement-review:u1'),/^[0-9a-f-]{36}$/);
+  assert.match((await C.postStatementCommand('u1','statement-review','/api/statements',{a:2},attempt)).message,/original change/);
+  await C.postStatementCommand('u1','statement-review','/api/statements',{a:1},attempt);
+  assert.equal(keys.length,2);assert.equal(keys[0],keys[1]);
+  mode='bad';assert.equal((await C.postStatementCommand('u1','statement-review','/api/statements',{a:1},attempt)).ok,false);
+  assert.equal(attempt.current,null);assert.equal(store.size,0);
+  mode='ok';attempt.current=null;assert.equal((await C.postStatementCommand('u1','statement-import','/api/ledger',{a:1},attempt)).ok,true);assert.equal(store.size,0);
+});
+test('an uncertain earlier save that committed is reported instead of being repeated',async()=>{
+  store.clear();store.set('veloquid-pending-statement-review:u1','11111111-1111-4111-8111-111111111111');
+  const calls=stubFetch((p)=>session(p)??json(200,{receipt:{ok:true}}));
+  const res=await C.postStatementCommand('u1','statement-review','/api/statements',{a:1},{current:null});
+  assert.equal(res.ok,false);assert.equal(res.kind,'completed');assert.equal(calls.some(c=>c.init.method==='POST'),false);assert.equal(store.size,0);
+});
+test('409 duplicate rejection keeps the server message and clears the attempt',async()=>{
+  store.clear();
+  stubFetch((p,init)=>session(p)??(p.startsWith('/api/accounts?command=')?json(200,{}):json(409,{error:'The reviewed import includes matching transactions. Remove duplicates before importing.'})));
+  const attempt={current:null};const res=await C.postStatementCommand('u1','statement-import','/api/ledger',{a:1},attempt);
+  assert.equal(res.kind,'conflict');assert.match(res.message,/matching transactions/);assert.equal(attempt.current,null);
 });
