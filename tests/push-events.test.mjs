@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTs} from './helpers/load-ts.mjs';
-process.env.VELOQUID_PUSH_ENABLED='true';process.env.VELOQUID_VAPID_PUBLIC_KEY='P'.repeat(87);
+process.env.VELOQUID_PUSH_ENABLED='true';process.env.VELOQUID_VAPID_PUBLIC_KEY='P'.repeat(87);process.env.VELOQUID_VAPID_SUBJECT='https://veloquid.example';
 const owner='11111111-1111-4111-8111-111111111111',acct='99999999-9999-4999-8999-999999999999';
 const claims=new Set(),notes=[];let world,deliver=true;
 const london=(d=new Date())=>d.toLocaleDateString('en-CA',{timeZone:'Europe/London'});
@@ -54,7 +54,7 @@ test('bill due tomorrow: sent once per item per day, honouring billReminders and
  await events.dailyChecks(owner,noon);assert.equal(notes.filter(n=>n.type==='bills').length,1);
  fresh({events:[bill({paid:true}),bill({id:'b2',date:today})]});await events.dailyChecks(owner,noon);assert.equal(notes.length,0);
  fresh({events:[bill()],prefs:{notifications:true,billReminders:false}});await events.dailyChecks(owner,noon);assert.equal(notes.length,0);
- fresh({events:[bill()],prefs:{notifications:true,billReminders:true,pushHideAmounts:true}});await events.dailyChecks(owner,noon);assert.equal(notes[0].message.body,'Rent');
+ fresh({events:[bill()],prefs:{notifications:true,billReminders:true,pushHideAmounts:true}});await events.dailyChecks(owner,noon);assert.equal(notes[0].message.title,'A bill is due tomorrow');assert.ok(!JSON.stringify(notes).includes('Rent')&&!JSON.stringify(notes).includes('500'));
  fresh({events:[bill(),bill({id:'b2',name:'Gas'})]});await events.dailyChecks(owner,noon);assert.equal(notes[0].message.title,'2 bills due tomorrow');
 });
 test('payday tomorrow notifies once; other days do not',async()=>{
@@ -94,4 +94,27 @@ test('budget over its limit notifies once per period and is silent on the first 
  assert.equal(over.length,1);assert.equal(over[0].message.route,'#budgets');assert.match(over[0].message.body,/Food/);
  await events.notifyAfterRefresh(owner);assert.equal(notes.filter(n=>n.type==='budgets').length,1);
  for(const n of notes)assert.ok(['#dashboard','#transactions','#budgets','#planner','#accounts'].includes(n.message.route));
+});
+
+test('hide setting removes bill, payday, budget and merchant names from titles and bodies',async()=>{
+ const hide={notifications:true,billReminders:true,pushHideAmounts:true,payday:{mode:'manual',next:tomorrow,frequency:'monthly'}};
+ fresh({events:[bill({name:'SecretLandlord'}),bill({id:'b2',name:'SecretGas'})],prefs:hide});
+ await events.dailyChecks(owner,noon);
+ assert.deepEqual(notes.map(n=>n.message.title).sort(),['2 bills are due tomorrow','Reminder for tomorrow']);
+ fresh({events:[bill({name:'SecretLandlord'})],prefs:hide});await events.dailyChecks(owner,noon);
+ assert.ok(notes.some(n=>n.message.title==='A bill is due tomorrow'));
+ assert.ok(!JSON.stringify(notes).includes('Secret')&&!/£|Payday/.test(JSON.stringify(notes)));
+ const budgets=(n)=>({version:1,duration:'Monthly',start:today.slice(0,7)+'-01',budgets:Array.from({length:n},(_,i)=>({id:'bg'+i,name:'SecretBudget'+i,limitMinor:'10000',tagIds:['tag-2'],color:'#fff'}))});
+ for(const [n,title] of [[1,'A budget is over its limit'],[2,'2 budgets are over their limits']]){
+  fresh({transactions:[tx('s1','SecretShop','-100')],budgets:budgets(n),prefs:hide});await events.notifyAfterRefresh(owner);
+  world.transactions.push(tx('s2','SecretShop','-20000'));await events.notifyAfterRefresh(owner);
+  const msgs=notes.filter(x=>x.type==='budgets');assert.equal(msgs.length,1);assert.equal(msgs[0].message.title,title);
+  assert.ok(!JSON.stringify(notes).includes('Secret')&&!/£/.test(JSON.stringify(notes)));
+ }
+ fresh();await events.notifyAfterRefresh(owner);world.prefs=hide;world.transactions.push(tx('m','SecretMerchant','-1230'));await events.notifyAfterRefresh(owner);
+ assert.equal(notes[0].message.body,'New transaction');assert.ok(!JSON.stringify(notes).includes('Secret'));
+});
+test('dailyChecks does not run the budget check (the scheduler does, once per tick)',async()=>{
+ fresh({transactions:[]});let loads=0;const orig=world.budgets;Object.defineProperty(world,'budgets',{get(){loads++;return orig;},configurable:true});
+ await events.dailyChecks(owner,noon);assert.equal(loads,0);
 });

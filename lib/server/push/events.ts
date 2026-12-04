@@ -81,9 +81,11 @@ async function budgetsOver(owner: string) {
     return { over: baseline ? [] : over, prefs: prefs?.data };
   });
   if (!found.over.length) return;
-  const hide = found.prefs?.pushHideAmounts === true;
-  const body = found.over.length > 1 ? `${found.over.length} budgets are over their limit` : hide ? `${trim(found.over[0].name)} is over budget` : `${trim(found.over[0].name)}: ${money(found.over[0].spent)} spent of ${money(found.over[0].limit)}`;
-  await notify(owner, "budgets", { title: "Budget over limit", body, route: "#budgets", tag: "budgets" }, found.prefs);
+  const hide = found.prefs?.pushHideAmounts === true, many = found.over.length > 1;
+  // Hidden: no budget names or amounts, on the lock screen or in the payload.
+  const title = hide ? (many ? `${found.over.length} budgets are over their limits` : "A budget is over its limit") : "Budget over limit";
+  const body = hide ? "Open Veloquid to see which." : many ? `${found.over.length} budgets are over their limit` : `${trim(found.over[0].name)}: ${money(found.over[0].spent)} spent of ${money(found.over[0].limit)}`;
+  await notify(owner, "budgets", { title, body, route: "#budgets", tag: "budgets" }, found.prefs);
 }
 
 /** Bill-due-tomorrow and payday-tomorrow reminders. Runs from the hourly scheduler; sends once per item per day, in
@@ -99,13 +101,14 @@ export function dailyChecks(owner: string, now = new Date()) {
     const prefs = data.prefs, hide = prefs?.pushHideAmounts === true;
     const due = data.planner.events.filter((e) => !e.paid && BigInt(e.amountMinor) < 0n && e.date === tomorrow);
     const messages: { type: "bills" | "payday"; key: string; message: PushMessage }[] = [];
-    if (due.length) messages.push({ type: "bills", key: `bills:${tomorrow}:${due.map((e) => e.id).sort().join(",")}`.slice(0, 190), message: {
+    if (due.length) messages.push({ type: "bills", key: `bills:${tomorrow}:${due.map((e) => e.id).sort().join(",")}`.slice(0, 190), message: hide ? {
+      title: due.length > 1 ? `${due.length} bills are due tomorrow` : "A bill is due tomorrow", body: "Open Veloquid to see which.", route: "#planner", tag: "bills" } : {
       title: due.length > 1 ? `${due.length} bills due tomorrow` : "Bill due tomorrow",
-      body: due.length > 1 ? due.slice(0, 3).map((e) => trim(e.name, 24)).join(", ") : hide ? trim(due[0].name) : `${trim(due[0].name)} · ${money(due[0].amountMinor)}`,
+      body: due.length > 1 ? due.slice(0, 3).map((e) => trim(e.name, 24)).join(", ") : `${trim(due[0].name)} · ${money(due[0].amountMinor)}`,
       route: "#planner", tag: "bills" } });
     const recurring = detectRecurring(data.ledger.transactions, data.planner.events.map((e) => e.name));
     const payday = effectivePayday(nextPayday({ today, events: data.planner.events, recurring, after: "tomorrow" }), prefs?.payday ?? null, today, "tomorrow");
-    if (payday && payday.date === tomorrow) messages.push({ type: "payday", key: `payday:${tomorrow}`, message: { title: "Payday tomorrow", body: "Your payday is expected tomorrow.", route: "#dashboard", tag: "payday" } });
+    if (payday && payday.date === tomorrow) messages.push({ type: "payday", key: `payday:${tomorrow}`, message: hide ? { title: "Reminder for tomorrow", body: "Open Veloquid for details.", route: "#dashboard", tag: "payday" } : { title: "Payday tomorrow", body: "Your payday is expected tomorrow.", route: "#dashboard", tag: "payday" } });
     for (const m of messages) {
       // Claim only when allowed, so turning a type on later still sends today's reminder once.
       if (!typeAllowed(prefs, m.type)) continue;
@@ -113,6 +116,5 @@ export function dailyChecks(owner: string, now = new Date()) {
       // No device reached (none registered, or the push service failed): release the claim so the next hourly check retries today.
       if (claimed && !(await notify(owner, m.type, m.message, prefs))) await forOwner(owner, (c) => releaseSent(c, owner, m.key));
     }
-    await budgetsOver(owner);
   });
 }

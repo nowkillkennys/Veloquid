@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { verify } from "@node-rs/argon2";
 import { cookies } from "next/headers";
 import { authDb } from "./db";
+import { removeAllPushSubscriptions } from "./push/storage";
 import { HttpError, cookieName } from "./http";
 import { absoluteLimitMs, IDLE_MINUTES, REMEMBER_IDLE_DAYS } from "./session-policy";
 export const tokenHash = (token: string) =>
@@ -95,13 +96,19 @@ export async function requireUser(touch = true) {
 }
 export async function logout(all = false) {
   const token = (await cookies()).get(cookieName())?.value;
-  if (token && /^[A-Za-z0-9_-]{43}$/.test(token))
+  if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) {
+    if (all) {
+      // Signing out everywhere also stops pushes: delete the owner's device subscriptions first, so a failure leaves the user signed in to retry.
+      const row = (await authDb().query("SELECT user_id FROM app_sessions WHERE token_hash=$1", [tokenHash(token)])).rows[0];
+      if (row) await removeAllPushSubscriptions(String(row.user_id));
+    }
     await authDb().query(
       all
         ? "DELETE FROM app_sessions WHERE user_id=(SELECT user_id FROM app_sessions WHERE token_hash=$1)"
         : "DELETE FROM app_sessions WHERE token_hash=$1",
       [tokenHash(token)],
     );
+  }
 }
 
 // Same local Argon2id policy as provisioning; no password is logged or retained.
@@ -167,6 +174,8 @@ export async function changePassword(
       newHash,
     ]);
     await c.query("DELETE FROM app_sessions WHERE user_id=$1", [owner]);
+    // Separate database role/pool, so not the same transaction: done before COMMIT so a failure cancels the change.
+    await removeAllPushSubscriptions(owner);
     await c.query("COMMIT");
   } catch (e) {
     await c.query("ROLLBACK");

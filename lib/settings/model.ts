@@ -108,4 +108,4 @@ export const profileBody = (p: ProfileForm) => ({ firstName: p.firstName.trim(),
 
 /** Notifications screen copy: push delivery is optional per server (see the device card), email is never sent. */
 export const NOTIFY_SWITCH_HINT = "Saved preference. Alerts reach a device only after you enable it below";
-export const NOTIFY_NOTE = "Preferences are saved in this workspace. Veloquid sends no emails; push alerts go only to devices you enable below, when this server has push set up.";
+export const NOTIFY_NOTE = "Preferences are saved in this workspace. Veloquid sends no emails; push alerts go only to devices you enable below, when this server has push set up. Signing out of all devices or changing your password turns them off on every device.";

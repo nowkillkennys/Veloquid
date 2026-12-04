@@ -89,7 +89,7 @@ export function PushControls({ userId, data, busy, set }: { userId: string; data
           </ul>
         )}
       </Card>
-      <p className="text-xs text-muted-foreground">Alerts travel through your device maker's push service (Apple, Google or Mozilla). The message is encrypted to your device with Web Push, so the push service can't read it, though it can see that a message was sent and when. Choosing “Hide amounts and names” keeps even the amount off your lock screen.</p>
+      <p className="text-xs text-muted-foreground">Alerts travel through your device maker's push service (Apple, Google or Mozilla). The message is encrypted to your device with Web Push, so the push service can't read it, though it can see that a message was sent and when. Signing out of all devices or changing your password removes every device here. Choosing “Hide amounts and names” keeps even the amount off your lock screen.</p>
     </>
   );
 }

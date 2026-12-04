@@ -24,7 +24,7 @@ export async function deliver(owner: string, message: PushMessage, only?: string
   if (!pushConfigured()) return result;
   const subs = await forOwner(owner, async (c) => ((await pushSchemaReady(c)) ? loadSubscriptions(c, owner, only) : []));
   if (!subs.length) return result;
-  const options = { vapidDetails: { subject: vapidSubject(), publicKey: vapidPublicKey() as string, privateKey: await readVapidPrivateKey() }, TTL: 3600, urgency: "normal" as const, timeout: 10000 };
+  const options = { vapidDetails: { subject: vapidSubject() as string, publicKey: vapidPublicKey() as string, privateKey: await readVapidPrivateKey() }, TTL: 3600, urgency: "normal" as const, timeout: 10000 };
   const payload = JSON.stringify(message);
   const outcomes: { id: string; outcome: "ok" | "gone" | "failed" }[] = [];
   await Promise.all(subs.map(async (s) => {

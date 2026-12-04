@@ -18,7 +18,7 @@ export function MyAccountScreen({ userId, onNavigate }: { userId: string; onNavi
   }, []);
   async function out(all = false) {
     if (busy) return;
-    if (all && !confirm("Sign out of Veloquid on every device, including this one?")) return;
+    if (all && !confirm("Sign out of Veloquid on every device, including this one? This also turns off push notifications on every device.")) return;
     setBusy(true); setError("");
     const res = await signOut(userId, all);
     if (!res.ok) { setError(res.message); setBusy(false); }
@@ -71,7 +71,7 @@ export function LoginScreen({ userId, onNavigate }: { userId: string; onNavigate
             <input id="pw-next" name="next" type="password" autoComplete="new-password" minLength={12} maxLength={128} required className={field} /></div>
           <div><label htmlFor="pw-confirm" className={lbl}>Confirm new password</label>
             <input id="pw-confirm" name="confirm" type="password" autoComplete="new-password" minLength={12} maxLength={128} required className={field} /></div>
-          <p className="text-xs text-muted-foreground">Use 12–128 characters. Changing the password signs out every session, including this one. Recovery by email is not configured.</p>
+          <p className="text-xs text-muted-foreground">Use 12–128 characters. Changing the password signs out every session, including this one, and turns off push notifications on every device. Recovery by email is not configured.</p>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Changing…" : "Change password and sign out"}</button>
         </form>

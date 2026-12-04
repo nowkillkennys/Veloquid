@@ -16,6 +16,8 @@ Payload = title, body, route, tag. No account numbers. Several new transactions 
 2. Bill due tomorrow and 3. payday tomorrow: an in-process check at most hourly (`instrumentation.ts`, first run 2 minutes after start), sent in UK daytime (09:00 to 20:59), once per item per day via `push_sent`.
 4. Budget over its limit: once per budget per period, after a refresh or the hourly check.
 Background checks never touch or extend sessions.
+Transaction alerts show the merchant or payee name and amount, bill alerts the bill name, and budget alerts the budget name, unless "Hide amounts and names" is on, in which case alerts are generic ("New transaction", "A bill is due tomorrow", "A budget is over its limit") and carry no names or amounts in the payload either.
+"Sign out all devices" and password change delete every push subscription for the owner (single-device sign-out does not); devices must be re-enabled afterwards. The VAPID subject must be an https:// URL or mailto: address, otherwise push reports not configured (the loopback http demo origin therefore needs `VELOQUID_VAPID_SUBJECT`).
 
 ## Deploy order (gizmo; each step needs your approval)
 1. `node scripts/backup.mjs`.
