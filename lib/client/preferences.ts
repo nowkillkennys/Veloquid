@@ -39,13 +39,15 @@ export async function readPrefs(userId: string, background = false): Promise<({ 
   }
 }
 
-export async function updatePrefs(userId: string, patch: PrefsData, attempt?: Attempt, options: UpdateOptions = {}): Promise<PrefsResult> {
+export async function updatePrefs(userId: string, patchOrFn: PrefsData | ((current: PrefsData) => PrefsData), attempt?: Attempt, options: UpdateOptions = {}): Promise<PrefsResult> {
   const failed = options.failed ?? "Couldn't save your settings. Try again";
   try {
     const g = await fetch("/api/preferences", { cache: "no-store", headers: H(userId) });
     if (g.status === 401) { location.replace("/login"); return { ok: false, status: 401, message: "Please sign in again" }; }
     if (!g.ok) return { ok: false, status: g.status, message: failed };
     const cur = await g.json();
+    // A function patch is built from the very read whose version the write carries, so a concurrent change conflicts (409) instead of being overwritten.
+    const patch = typeof patchOrFn === "function" ? patchOrFn(cur.data) : patchOrFn;
     const body = prefsBody({ version: cur.version, data: cur.data }, patch);
     const key = attemptKey(attempt, body);
     const r = await fetch("/api/preferences", { method: "POST", headers: { "Content-Type": "application/json", ...H(userId), "Idempotency-Key": key }, body });

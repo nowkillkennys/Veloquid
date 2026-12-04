@@ -2,9 +2,10 @@
 import { useMemo, useRef, useState } from "react";
 import { ChevronRight, FileText } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildAccountsCreate, postAccountCommand } from "@/lib/client/account-update";
 import { ADD_TYPES, buildCatalogue, defaultNameFor, defaultTypeFor, groupCatalogue, institutionNameProblem, isDebtType, isLive, KIND_LABELS, KIND_ORDER, kindForType, search, type Institution, type InstitutionKind } from "@/lib/accounts/catalogue";
-import { readPrefs, updatePrefs, type Attempt } from "@/lib/client/preferences";
+import { updatePrefs, type Attempt } from "@/lib/client/preferences";
 import { relativeTime } from "@/lib/home/money";
 import { institutionLogo } from "@/lib/ui/institution-logos";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
@@ -41,6 +42,7 @@ export function AddAccountScreen({ userId, data, state, error, reload, onNavigat
   const [instError, setInstError] = useState("");
   const [instBusy, setInstBusy] = useState(false);
   const [instNote, setInstNote] = useState("");
+  const [removingInst, setRemovingInst] = useState<Institution | null>(null);
   const instAttempt = useRef<Attempt["current"]>(null);
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,27 +97,23 @@ export function AddAccountScreen({ userId, data, state, error, reload, onNavigat
     const problem = institutionNameProblem(catalogue, instName, instForm.key ?? undefined);
     if (problem) return setInstError(problem);
     setInstError(""); setInstBusy(true);
-    const cur = await readPrefs(userId);
-    if (!cur.ok) { setInstBusy(false); return setInstError(cur.message); }
-    const list = Array.isArray(cur.data.institutions) ? (cur.data.institutions as { id: string; name: string; kind: string }[]) : [];
     const id = instForm.key ?? crypto.randomUUID(), row = { id, name: instName.trim(), kind: instKind };
-    const institutions = list.some((x) => x.id === id) ? list.map((x) => (x.id === id ? row : x)) : [...list, row];
     const attempt: Attempt = { current: instAttempt.current };
-    const res = await updatePrefs(userId, { institutions }, attempt, { serverErrors: true });
+    const res = await updatePrefs(userId, (cur) => { const list = Array.isArray(cur.institutions) ? (cur.institutions as { id: string; name: string; kind: string }[]) : []; return { institutions: list.some((x) => x.id === id) ? list.map((x) => (x.id === id ? row : x)) : [...list, row] }; }, attempt, { serverErrors: true });
     instAttempt.current = attempt.current;
     setInstBusy(false);
     if (!res.ok) return setInstError(res.message);
     setInstForm(null); setInstNote(`Saved ${row.name}. It now appears in the institution list.`); reload();
   }
-  async function removeInst(i: Institution) {
-    if (instBusy) return;
+  async function removeInst() {
+    if (instBusy || !removingInst) return;
+    const i = removingInst;
     setInstBusy(true); setInstError("");
-    const cur = await readPrefs(userId);
-    if (!cur.ok) { setInstBusy(false); return setInstError(cur.message); }
-    const list = Array.isArray(cur.data.institutions) ? (cur.data.institutions as { id: string }[]) : [];
-    const res = await updatePrefs(userId, { institutions: list.filter((x) => x.id !== i.key) }, undefined, { serverErrors: true });
+    const res = await updatePrefs(userId, (cur) => ({ institutions: (Array.isArray(cur.institutions) ? (cur.institutions as { id: string }[]) : []).filter((x) => x.id !== i.key) }), undefined, { serverErrors: true });
     setInstBusy(false);
+    setRemovingInst(null);
     if (!res.ok) return setInstError(res.message);
+    if (instForm?.key === i.key) setInstForm(null);
     setInstNote(`Removed ${i.name} from the list. Saved accounts were kept.`); reload();
   }
 
@@ -225,7 +223,7 @@ export function AddAccountScreen({ userId, data, state, error, reload, onNavigat
                     </button>
                     {i.custom && <>
                       <button type="button" aria-label={`Edit ${i.name}`} onClick={() => openInst(i)} className={`min-h-[44px] rounded-xl px-2 text-xs font-semibold text-primary cursor-pointer ${focus}`}>Edit</button>
-                      <button type="button" aria-label={`Remove ${i.name}`} disabled={instBusy} onClick={() => removeInst(i)} className={`min-h-[44px] rounded-xl px-2 text-xs font-semibold text-danger cursor-pointer disabled:opacity-60 ${focus}`}>Remove</button>
+                      <button type="button" aria-label={`Remove ${i.name}`} disabled={instBusy} onClick={() => setRemovingInst(i)} className={`min-h-[44px] rounded-xl px-2 text-xs font-semibold text-danger cursor-pointer disabled:opacity-60 ${focus}`}>Remove</button>
                     </>}
                   </li>))}</ul>
               </section>
@@ -251,6 +249,15 @@ export function AddAccountScreen({ userId, data, state, error, reload, onNavigat
           </div>
         )}
       </Card>
+      <Dialog open={removingInst !== null} onOpenChange={(o) => { if (!o && !instBusy) setRemovingInst(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Remove {removingInst?.name}?</DialogTitle><DialogDescription>Remove this directory entry? Saved accounts will be kept.</DialogDescription></DialogHeader>
+          <DialogFooter>
+            <button type="button" onClick={() => setRemovingInst(null)} disabled={instBusy} className={`min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer disabled:opacity-60 ${focus}`}>Cancel</button>
+            <button type="button" onClick={removeInst} disabled={instBusy} className={`min-h-[44px] flex-1 rounded-xl bg-danger text-sm font-semibold text-white cursor-pointer disabled:opacity-60 ${focus}`}>{instBusy ? "Removing…" : "Remove entry"}</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

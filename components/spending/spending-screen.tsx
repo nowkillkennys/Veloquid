@@ -1,7 +1,9 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { buildTransactionTags, bulkTagTargets, postLedgerCommand } from "@/lib/client/ledger-command";
 import { AddTransactionSheet } from "@/components/spending/add-transaction-sheet";
 import { formatMinor } from "@/lib/home/money";
 import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
@@ -30,6 +32,12 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
   const [saved, setSaved] = useState("");
   const [adding, setAdding] = useState<"transaction" | "transfer" | null>(null);
   const flash = saved || flash0;
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [tagging, setTagging] = useState(false);
+  const [tagBusy, setTagBusy] = useState(false);
+  const [tagError, setTagError] = useState("");
+  const tagAttempt = useRef<{ body: string; key: string } | null>(null);
   const current = today().slice(0, 7);
   const [month, setMonthRaw] = useState(lastState.month ?? current);
   const [search, setSearchRaw] = useState(lastState.search);
@@ -68,6 +76,26 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
   const diff = spend.totalMinor - prev.totalMinor;
   const filtered = search.trim() !== "" || category !== "" || accountId !== "" || direction !== "all";
   const clear = () => { setSearch(""); setCategory(""); setAccountId(""); setDirection("all"); };
+  const visibleIds = groups.flatMap((g) => g.rows.map((r) => r.id));
+  const target = bulkTagTargets(selected, visibleIds);
+  const allSelected = visibleIds.length > 0 && target.ids.length === visibleIds.length;
+  const toggle = (id: string) => setSelected((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const exitSelect = () => { setSelecting(false); setSelected(new Set()); };
+  const tagList = [...tagMap(data.customTags).values()];
+  async function bulkTag(tagId: string) {
+    if (tagBusy || target.tooMany || target.ids.length === 0) return;
+    setTagBusy(true); setTagError("");
+    const body = buildTransactionTags(target.ids, tagId, data!.ledgerVersion);
+    const text = JSON.stringify(body);
+    const key = tagAttempt.current?.body === text ? tagAttempt.current.key : crypto.randomUUID();
+    tagAttempt.current = { body: text, key };
+    const res = await postLedgerCommand(userId, body, key);
+    setTagBusy(false);
+    if (res.ok) { tagAttempt.current = null; setTagging(false); setSaved(`Tag changed on ${target.ids.length} transaction${target.ids.length === 1 ? "" : "s"}.`); exitSelect(); reload(); return; }
+    if (res.status === 400 || res.status === 401 || res.status === 409) tagAttempt.current = null;
+    if (res.status === 409) { setTagging(false); exitSelect(); setSaved("Transactions changed elsewhere — showing the latest. Check and try again."); reload(); return; }
+    setTagError(res.message);
+  }
   const changeMonth = (n: number) => { setMonth(shiftMonth(month, n)); setCategory(""); };
 
   return (
@@ -80,6 +108,7 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
         <button type="button" onClick={() => onNavigate("#dashboardoptions")} className={linkCls}>Choose categories</button>
         <button type="button" onClick={() => setAdding("transaction")} className={`${linkCls} bg-primary text-primary-foreground hover:bg-primary`}>+ Add</button>
         <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={linkCls}>Import statement</button>
+        <button type="button" aria-pressed={selecting} onClick={() => (selecting ? exitSelect() : setSelecting(true))} className={linkCls}>{selecting ? "Done selecting" : "Select"}</button>
       </nav>
       {flash && <p role="status" className="text-sm text-muted-foreground">{flash}</p>}
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
@@ -128,6 +157,14 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
         </div>
       </Card>
 
+      {selecting && (
+        <div role="region" aria-label="Bulk tagging" className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 px-1 text-sm"><input type="checkbox" checked={allSelected} disabled={visibleIds.length === 0} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...visibleIds]) : new Set([...selected].filter((id) => !visibleIds.includes(id))))} className="h-5 w-5" />Select all {visibleIds.length} shown</label>
+          <span role="status" className="text-sm text-muted-foreground">{target.ids.length} selected</span>
+          <button type="button" disabled={target.ids.length === 0 || target.tooMany} onClick={() => { setTagError(""); tagAttempt.current = null; setTagging(true); }} className={`${linkCls} ml-auto disabled:cursor-not-allowed disabled:opacity-50`}>Tag selected</button>
+          {target.tooMany && <p role="alert" className="w-full text-xs text-danger">Select at most 1,000 transactions at a time.</p>}
+        </div>
+      )}
       {groups.length === 0 ? (
         <Card className="text-center"><p className="text-sm">{view.monthHasRows ? "Nothing matches these filters" : `No transactions in ${monthLabel(month)} — add one with + Add`}</p>
           {filtered && <button type="button" onClick={clear} className={`mt-2 min-h-[44px] rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Clear filters</button>}</Card>
@@ -136,8 +173,9 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
           <div className="flex items-baseline justify-between"><CardTitle>{g.label}</CardTitle><span className="tabular text-xs text-muted-foreground">{signed(g.netMinor.toString())}</span></div>
           <ul className="m-0 list-none p-0">
             {g.rows.map((r) => (
-              <li key={r.id}>
-                <button type="button" onClick={() => onOpenTransaction(r.id)} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted ${focus}`}>
+              <li key={r.id} className="flex items-center">
+                {selecting && <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="h-5 w-5" /></label>}
+                <button type="button" onClick={() => (selecting ? toggle(r.id) : onOpenTransaction(r.id))} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted ${focus}`}>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{r.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{[r.category, r.accountName, ...r.tags].filter(Boolean).join(" · ")}</span>
@@ -149,6 +187,16 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
           </ul>
         </Card>
       ))}
+      <Dialog open={tagging} onOpenChange={(o) => { if (!tagBusy) setTagging(o); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Tag {target.ids.length} transaction{target.ids.length === 1 ? "" : "s"}</DialogTitle><DialogDescription>Choose a tag. This marks them as manually tagged.</DialogDescription></DialogHeader>
+          <ul className="m-0 flex max-h-[50vh] list-none flex-col overflow-y-auto p-0">{tagList.map((g) => (
+            <li key={g.id}><button type="button" disabled={tagBusy} onClick={() => bulkTag(g.id)} className={`flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2 text-left text-sm cursor-pointer hover:bg-muted disabled:opacity-60 ${focus}`}>
+              <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: g.color }} /><span className="flex-1 truncate">{g.name}</span></button></li>))}</ul>
+          {tagError && <p role="alert" className="text-sm text-danger">{tagError}</p>}
+          <DialogFooter><button type="button" disabled={tagBusy} onClick={() => setTagging(false)} className={`min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer disabled:opacity-60 ${focus}`}>Cancel</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
       <AddTransactionSheet ledgerVersion={data.ledgerVersion} userId={userId} accounts={data.accounts} tags={[...tagMap(data.customTags).values()]} open={adding !== null} onOpenChange={(o) => { if (!o) setAdding(null); }}
         onSaved={(m) => { setSaved(m); reload(); }} onConflict={() => { setSaved("Transactions changed elsewhere — showing the latest. Check and try again."); reload(); }} />
     </div>

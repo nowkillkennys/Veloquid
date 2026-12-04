@@ -52,3 +52,12 @@ test('transfer payload and validation',()=>{
   assert.ok(L.validateNewTransfer({...t,amount:'0'}));
   assert.ok(L.validateNewTransfer({...t,from:''}));
 });
+test('bulk tag targets keep visible selections only, in visible order, and flag over the server limit',()=>{
+  const r=L.bulkTagTargets(new Set(['c','a','gone']),['a','b','c','a']);
+  assert.deepEqual(r,{ids:['a','c'],tooMany:false});
+  const many=Array.from({length:1001},(_,i)=>'t'+i);
+  assert.equal(L.bulkTagTargets(new Set(many),many).tooMany,true);
+  assert.equal(L.bulkTagTargets(new Set(many.slice(0,1000)),many).tooMany,false);
+  assert.deepEqual(L.buildTransactionTags(['a','c'],'tag-2',5),{action:'transaction.tags',version:5,ids:['a','c'],tagId:'tag-2'});
+});
+test('date validation rejects unparsable dates',()=>{assert.ok(L.validateNewTransaction({...newTx,date:'2026-13-45'}));});

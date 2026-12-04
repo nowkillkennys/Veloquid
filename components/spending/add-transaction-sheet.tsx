@@ -35,7 +35,7 @@ function Form({ ledgerVersion, userId, accounts, tags, initialMode, onClose, onS
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (changed) return setError("Transactions changed. Close and reopen this editor.");
+    if (changed) return; // the alert below already says so
     const problem = mode === "transfer"
       ? validateNewTransfer({ name: tname, from, to, amount, date })
       : validateNewTransaction({ name, amount, incoming, date, account, tagId, notes, affectsBalance: affects, excludeFromReports: exclude });

@@ -55,7 +55,7 @@ export function BudgetDetailScreen({ userId, budgetId, data, state, error, stale
     const res = await postBudgets(userId, buildBudgetRemove(set!, b.id), key);
     setBusy(false);
     if (res.ok) { removeKey.current = null; setRemoving(false); setBudgetsNote("Budget removed. Transactions and account balances were kept."); reload(); onNavigate("#budgets"); return; }
-    if (res.status === 400 || res.status === 401 || res.status === 409 || res.status === 413) removeKey.current = null;
+    if (res.status !== 0 && res.status < 500) removeKey.current = null;
     if (res.status === 409) { setRemoving(false); reload(); conflict(); return; }
     setDialogError(res.message);
   }
@@ -67,7 +67,7 @@ export function BudgetDetailScreen({ userId, budgetId, data, state, error, stale
       {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
       <Card>
-        <h1 className="text-lg font-semibold">{b.name}</h1>
+        <h1 id="budget-detail-title" className="text-lg font-semibold">{b.name}</h1>
         <p className="text-xs uppercase text-muted-foreground">Spend / goal</p>
         <p className="tabular text-2xl font-semibold">{formatMinor(p.spentMinor)} / {formatMinor(b.limitMinor)}</p>
         <p className="text-xs text-muted-foreground">{set.duration} · {day(view.window.start)} to {day(lastDay(view.window.end))}{p.over ? " · over budget" : ` · ${formatMinor(p.remainingMinor)} left`}</p>
