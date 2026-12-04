@@ -18,7 +18,7 @@ export interface Preferences {
   /** Optional; absent means ON when the server's AI connection is enabled. Strictly boolean when present. */
   automaticAi?: boolean;
   /** Optional free-text "what the AI knows about you"; aiWritten marks text last written by the AI. */
-  moneyProfile?: { notes: string; updatedAt: string; aiWritten?: boolean };
+  moneyProfile?: { notes: string; updatedAt: string; aiWritten?: boolean; /** Notes before the last AI update, for one undo. */ previousNotes?: string };
   /** Optional; true stops the AI from updating moneyProfile. */
   moneyProfileLocked?: boolean;
   payday?: { mode: "auto" | "manual"; next: string; frequency: "weekly" | "fourweekly" | "monthly" | "lastworkingday" };

@@ -31,7 +31,7 @@ export function composeContext(input:ContextInput,now:Date,cap=CONTEXT_CAP_BYTES
  const window=budgetWindow(input.budgets.duration,input.budgets.start,today);
  const data={
   today,currency:'GBP',
-  moneyProfile:input.profile?input.profile.slice(0,2000):null,
+  userNotesUntrusted:input.profile?input.profile.slice(0,2000):null,
   accounts:input.accounts.slice(0,20).map(a=>({name:a.name,provider:a.provider,type:a.displayType??a.kind,balance:formatPence(a.signedMinor),includedInTotals:a.included!==false,limit:a.limitMinor?formatPence(a.limitMinor):null,monthlyPayment:a.paymentMinor?formatPence(a.paymentMinor):null,paymentDue:a.due??null,rates:(a.rates??[]).map(r=>({kind:r.kind,annualRatePercent:r.annualRateBps===undefined?null:r.annualRateBps/100,promoRatePercent:r.promoRateBps===undefined?null:r.promoRateBps/100,promoEndsOn:r.promoEndsOn??null,feePercent:r.feeBps===undefined?null:r.feeBps/100,label:r.label??null}))})),
   spending:{thisMonth:spend(month),lastMonth:spend(prevMonth(month))},
   payday:payday?{date:payday.date,name:payday.name}:null,

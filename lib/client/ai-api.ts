@@ -21,11 +21,11 @@ export async function askAi(userId: string, question: string, screen: string, si
   const suggestions = Array.isArray(r.suggestions) ? r.suggestions.filter((s): s is AiSuggestion => !!s && typeof s.label === "string" && isAiRoute(s.route)) : [];
   return { answer: r.answer, suggestions };
 }
-export async function loadAiCards(userId: string, refresh: boolean, signal?: AbortSignal): Promise<{ cards: AiCard[]; canRefresh: boolean }> {
-  const r = await insightsRequest<{ cards?: unknown; canRefresh?: unknown }>(userId, "/api/ai/insights", refresh ? { method: "POST", body: { refresh: true }, signal } : { signal });
+export async function loadAiCards(userId: string, refresh: boolean, signal?: AbortSignal): Promise<{ cards: AiCard[]; canRefresh: boolean; profileUpdated: boolean }> {
+  const r = await insightsRequest<{ cards?: unknown; canRefresh?: unknown; profileUpdated?: unknown }>(userId, "/api/ai/insights", refresh ? { method: "POST", body: { refresh: true }, signal } : { signal });
   if (!Array.isArray(r.cards)) throw new InsightsApiError("Unexpected insights", 502);
   const cards = r.cards.filter((c): c is AiCard => !!c && typeof c.title === "string" && typeof c.body === "string").map((c) => ({ title: c.title, body: c.body, ...(isAiRoute(c.route) ? { route: c.route } : {}) }));
-  return { cards, canRefresh: r.canRefresh === true };
+  return { cards, canRefresh: r.canRefresh === true, profileUpdated: r.profileUpdated === true };
 }
 export async function loadAiStatus(userId: string, signal?: AbortSignal): Promise<AiStatus> {
   return insightsRequest<AiStatus>(userId, "/api/ai/status", { signal });

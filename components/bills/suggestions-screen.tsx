@@ -80,16 +80,16 @@ export function SuggestionsScreen({ userId, data, state, error, stale = false, r
       })}
       {ai === "ready" && (
         <div className="flex flex-col items-start gap-1">
-          <button type="button" disabled={asking} onClick={() => void findMore()} className={btn}><span className="text-ask mr-1">✦</span>{asking ? "Asking AI…" : "Find more with AI"}</button>
+          <button type="button" disabled={asking} onClick={() => void findMore()} className={btn}><span aria-hidden className="text-ask mr-1">✦</span>{asking ? "Asking AI…" : "Find more with AI"}</button>
           <span className="text-xs text-muted-foreground">Sends your recent transaction descriptions and amounts to AI. It only suggests; you review each one.</span>
         </div>
       )}
       {ai === "off" && <p className="text-xs text-muted-foreground">Automatic AI is off — <button type="button" onClick={() => onNavigate("#aisettings")} className="font-semibold text-primary underline-offset-2 hover:underline cursor-pointer">turn on in Insights &amp; AI</button> to find more.</p>}
       {aiNote && <p role="status" className="text-sm text-muted-foreground">{aiNote}</p>}
       {found && found.map((f) => (
-        <Card key={f.name + f.direction} aria-label={`AI found ${f.name}`}>
+        <Card key={f.name + f.direction} role="group" aria-label={`AI found ${f.name}`}>
           <div className="flex items-baseline justify-between gap-2">
-            <div className="min-w-0"><p className="truncate text-sm font-semibold"><span className="text-ask">✦</span> {f.name}</p>
+            <div className="min-w-0"><p className="truncate text-sm font-semibold"><span aria-hidden className="text-ask">✦</span> {f.name}</p>
               <p className="text-xs text-muted-foreground">{f.frequency}{f.interval > 1 ? ` every ${f.interval}` : ""} · next about {day(f.nextDate)}</p>
               <p className="text-xs text-muted-foreground">{f.evidence}</p></div>
             <span className="tabular shrink-0 text-sm font-semibold">{f.direction === "out" ? "-" : ""}£{f.amountPounds}</span>

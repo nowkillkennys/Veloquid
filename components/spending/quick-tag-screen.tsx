@@ -38,8 +38,8 @@ function GroupCard({ group, tags, busy, onSubmit, suggestion, onSkip }: { group:
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="text-sm font-semibold">{group.merchant} <span className="font-normal text-muted-foreground">· {n} {n === 1 ? "entry" : "entries"} · <span className="tabular">{formatMinor(group.totalMinor)}</span></span></legend>
           {suggestion && suggestedName && (
-            <div aria-label={`AI suggestion for ${group.merchant}`} className="mt-2 rounded-xl bg-muted p-3 text-sm">
-              <p><span className="text-ask">✦ AI</span> suggests <span className="font-semibold">{suggestedName}</span> <span className="text-xs text-muted-foreground">({CONFIDENCE[suggestion.confidence]})</span></p>
+            <div role="group" aria-label={`AI suggestion for ${group.merchant}`} className="mt-2 rounded-xl bg-muted p-3 text-sm">
+              <p><span className="text-ask"><span aria-hidden>✦</span> AI</span> suggests <span className="font-semibold">{suggestedName}</span> <span className="text-xs text-muted-foreground">({CONFIDENCE[suggestion.confidence]})</span></p>
               <p className="text-xs text-muted-foreground">{suggestion.reason}</p>
               <div className="mt-1 flex flex-wrap gap-2">
                 <button type="button" disabled={tagId === suggestion.tagId} onClick={() => setTagId(suggestion.tagId)} className={`min-h-[44px] rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-card disabled:cursor-default disabled:opacity-60 ${focus}`}>{tagId === suggestion.tagId ? "Selected" : "Accept"}</button>
@@ -147,7 +147,7 @@ export function QuickTagScreen({ data, state, error, stale = false, userId, relo
       <p role={failure ? "alert" : "status"} className="min-h-5 text-sm">{failure || message || (busy ? "Working…" : "")}</p>
       {shown.length > 0 && ai === "ready" && (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={asking || busy} onClick={() => void suggest()} className={`inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-semibold cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${focus}`}><span className="text-ask mr-1">✦</span>{asking ? "Asking AI…" : "Suggest tags"}</button>
+          <button type="button" disabled={asking || busy} onClick={() => void suggest()} className={`inline-flex min-h-[44px] items-center rounded-xl border border-border px-4 text-sm font-semibold cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${focus}`}><span aria-hidden className="text-ask mr-1">✦</span>{asking ? "Asking AI…" : "Suggest tags"}</button>
           <span className="text-xs text-muted-foreground">Sends merchant names and amounts from these groups to AI. It only suggests.</span>
         </div>
       )}

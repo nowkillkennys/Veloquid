@@ -53,11 +53,12 @@ function checkedProfile(value: unknown) {
   const bad = () => new HttpError(400, "Invalid money profile");
   if (!value || typeof value !== "object" || Array.isArray(value)) throw bad();
   const p = value as Record<string, unknown>;
-  onlyFields(p, ["notes", "updatedAt", "aiWritten"]);
+  onlyFields(p, ["notes", "updatedAt", "aiWritten", "previousNotes"]);
   if (typeof p.notes !== "string" || p.notes.length > MONEY_PROFILE_MAX) throw new HttpError(400, "Use up to 2,000 characters for your money profile");
   if (typeof p.updatedAt !== "string" || !Number.isFinite(Date.parse(p.updatedAt)) || new Date(p.updatedAt).toISOString() !== p.updatedAt) throw bad();
   if (p.aiWritten !== undefined && typeof p.aiWritten !== "boolean") throw bad();
-  return { notes: p.notes, updatedAt: p.updatedAt, ...(p.aiWritten === undefined ? {} : { aiWritten: p.aiWritten }) };
+  if (p.previousNotes !== undefined && (typeof p.previousNotes !== "string" || p.previousNotes.length > MONEY_PROFILE_MAX)) throw bad();
+  return { notes: p.notes, updatedAt: p.updatedAt, ...(p.aiWritten === undefined ? {} : { aiWritten: p.aiWritten }), ...(p.previousNotes === undefined ? {} : { previousNotes: p.previousNotes }) };
 }
 function checked(value: unknown): Preferences {
   if (!value || typeof value !== "object" || Array.isArray(value))

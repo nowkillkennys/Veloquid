@@ -5,7 +5,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { aiProblem, loadAiCards, type AiProblem } from "@/lib/client/ai-api";
 import type { AiCard } from "@/lib/ai/routes";
 
-type View = { kind: "loading" } | { kind: "cards"; cards: AiCard[]; canRefresh: boolean } | { kind: "problem"; problem: AiProblem };
+type View = { kind: "loading" } | { kind: "cards"; cards: AiCard[]; canRefresh: boolean; profileUpdated: boolean } | { kind: "problem"; problem: AiProblem };
 
 /** Home insight cards: generated automatically by the server (once per day), held in component state only. */
 export function AiCards({ userId, onNavigate }: { userId: string; onNavigate: (hash: string) => void }) {
@@ -15,7 +15,7 @@ export function AiCards({ userId, onNavigate }: { userId: string; onNavigate: (h
     setBusy(true);
     try {
       const r = await loadAiCards(userId, refresh, signal);
-      if (!signal?.aborted) setView({ kind: "cards", cards: r.cards, canRefresh: r.canRefresh });
+      if (!signal?.aborted) setView({ kind: "cards", cards: r.cards, canRefresh: r.canRefresh, profileUpdated: r.profileUpdated });
     } catch (error) { if (!signal?.aborted) setView({ kind: "problem", problem: aiProblem(error) }); }
     finally { if (!signal?.aborted) setBusy(false); }
   }, [userId]);
@@ -29,8 +29,8 @@ export function AiCards({ userId, onNavigate }: { userId: string; onNavigate: (h
     );
   }
   return (
-    <Card aria-label="AI insights" className="xl:col-span-2">
-      <div className="flex items-center justify-between gap-2"><CardTitle className="mb-0"><span className="text-ask">✦ AI</span> insights</CardTitle>
+    <Card role="region" aria-label="AI insights" className="xl:col-span-2">
+      <div className="flex items-center justify-between gap-2"><CardTitle className="mb-0"><span className="text-ask"><span aria-hidden>✦</span> AI</span> insights</CardTitle>
         {view.canRefresh && <button type="button" disabled={busy} onClick={() => void load(true)} className="min-h-[44px] rounded-xl px-2 text-sm font-semibold text-primary cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">{busy ? "Refreshing…" : "Refresh"}</button>}</div>
       <ul className="m-0 flex list-none flex-col p-0">
         {view.cards.map((c) => (
@@ -41,6 +41,7 @@ export function AiCards({ userId, onNavigate }: { userId: string; onNavigate: (h
           </li>
         ))}
       </ul>
+      {view.profileUpdated && <p className="text-xs text-muted-foreground"><span aria-hidden className="text-ask">✦</span> AI updated your money profile · <button type="button" onClick={() => onNavigate("#aisettings")} className="font-semibold text-primary underline-offset-2 hover:underline cursor-pointer">Review</button></p>}
       <p className="text-xs text-muted-foreground">Suggestions from AI based on your saved data, not financial advice.</p>
     </Card>
   );

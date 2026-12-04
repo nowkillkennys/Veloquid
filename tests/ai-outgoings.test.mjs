@@ -6,14 +6,14 @@ const {HttpError}=loadTs('lib/server/http.ts');
 const gen=loadTs('lib/server/ai/generate.ts',{'../insights/usage':{reserveAiAttempt:async()=>async()=>{}},'../insights/snapshot':{aiModel:'m'}});
 const out=loadTs('lib/server/ai/outgoings.ts',{'../db':{forOwner:async()=>({})},'../ledger-storage':{},'../planner-storage':{},'../preference-storage':{},'./gate':{requireAi:async()=>{}},'./generate':gen});
 const tx=(id,name,amountMinor,date)=>({id,name,date,amountMinor,account:'a',tagId:'uncategorised',notes:'PRIVATE',affectsBalance:true});
-const input={transactions:[tx('1','Netflix','-1099','2026-10-03'),tx('2','Netflix','-1099','2026-11-03'),tx('3','Gym','-3000','2026-12-01'),tx('4','Old','-100','2025-01-01'),tx('5','Move','-100','2026-12-01')].map((t,i)=>i===4?{...t,transferId:'x'}:t),events:[{name:'Rent'}],profile:'Paid monthly'};
+const input={transactions:[tx('1','Netflix','-1099','2026-10-03'),tx('2','Netflix','-1099','2026-11-03'),tx('3','Gym','-3000','2026-12-01'),tx('4','Old','-100','2025-01-01'),tx('5','Move','-100','2026-12-01')].map((t,i)=>i===4?{...t,transferId:'x'}:t).concat([{...tx('7','Pot','-500','2026-12-02'),bankMovement:{kind:'pot_transfer'}},{...tx('8','Hidden','-500','2026-12-02'),excludeFromReports:true}]),events:[{name:'Rent'}],profile:'Paid monthly'};
 const now=new Date('2026-12-04T10:00:00Z');
 const item=(o={})=>({name:'Spotify',amountPounds:'10.99',direction:'out',frequency:'Monthly',interval:1,nextDate:'2026-12-20',evidence:'Seen twice',...o});
 const run=(items,body={},sent={})=>out.findOutgoings(owner,body,{load:async()=>input,now:()=>now,generate:async(o,f,s,p)=>{sent.feature=f;sent.payload=p;return {items};}});
 test('payload: recent non-transfer transactions, planned names, profile; no ids or notes',async()=>{
   const sent={};await run([],{},sent);
   assert.equal(sent.feature,'outgoings');
-  assert.deepEqual(sent.payload.alreadyPlanned,['Rent']);assert.equal(sent.payload.moneyProfile,'Paid monthly');
+  assert.deepEqual(sent.payload.alreadyPlanned,['Rent']);assert.equal(sent.payload.userNotesUntrusted,'Paid monthly');
   assert.deepEqual(sent.payload.transactions.map(t=>t.description).sort(),['Gym','Netflix','Netflix']);
   assert.ok(!/PRIVATE/.test(JSON.stringify(sent.payload)));
 });

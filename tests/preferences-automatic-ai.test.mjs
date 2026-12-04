@@ -19,7 +19,8 @@ test('automaticAi coexists with payday',async()=>{
 test('moneyProfile and moneyProfileLocked are optional and strict when present',async()=>{
   const profile={notes:'Paid monthly on the 28th.',updatedAt:'2026-12-04T10:00:00.000Z'};
   await assert.rejects(save({...base,moneyProfile:profile,moneyProfileLocked:true}),reached);
-  await assert.rejects(save({...base,moneyProfile:{...profile,aiWritten:true}}),reached);
+  await assert.rejects(save({...base,moneyProfile:{...profile,aiWritten:true,previousNotes:''}}),reached);
+  for(const previousNotes of [5,null,'x'.repeat(2001)])await assert.rejects(save({...base,moneyProfile:{...profile,previousNotes}}),{status:400});
   await assert.rejects(save({...base,moneyProfile:{...profile,notes:''}}),reached);
   await assert.rejects(save({...base,moneyProfile:{...profile,notes:'x'.repeat(2000)}}),reached);
   for(const moneyProfile of ['x',null,[],{},{notes:'a'},{...profile,notes:'x'.repeat(2001)},{...profile,notes:5},{...profile,updatedAt:'yesterday'},{...profile,updatedAt:'2026-12-04'},{...profile,extra:1},{...profile,aiWritten:'yes'}])

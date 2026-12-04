@@ -13,7 +13,7 @@ test('payload: only eligible groups, allowed tags (no Uncategorised), profile; n
   assert.equal(sent.feature,'sort');
   assert.deepEqual(sent.payload.groups.map(g=>g.merchant).sort(),['ACME PAYROLL','TESCO STORES']);
   assert.ok(sent.payload.allowedTags.some(t=>t.id==='custom-1')&&!sent.payload.allowedTags.some(t=>t.id==='uncategorised'));
-  assert.equal(sent.payload.moneyProfile,'Paid monthly');
+  assert.equal(sent.payload.userNotesUntrusted,'Paid monthly');
   assert.ok(!/PRIVATE/.test(JSON.stringify(sent.payload)));
 });
 test('suggestions validated: unknown tag, unknown merchant, Income without incoming, duplicates dropped',async()=>{
