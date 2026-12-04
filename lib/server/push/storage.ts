@@ -55,6 +55,10 @@ export async function recordResult(c: PoolClient, owner: string, id: string, out
 export async function claimSent(c: PoolClient, owner: string, key: string) {
   return ((await c.query("INSERT INTO push_sent(user_id,key) VALUES($1,$2) ON CONFLICT DO NOTHING", [owner, key])).rowCount ?? 0) === 1;
 }
+/** Lets an undelivered reminder retry later the same day. */
+export async function releaseSent(c: PoolClient, owner: string, key: string) {
+  await c.query("DELETE FROM push_sent WHERE user_id=$1 AND key=$2", [owner, key]);
+}
 export async function hasSent(c: PoolClient, owner: string, key: string) {
   return (await c.query("SELECT 1 FROM push_sent WHERE user_id=$1 AND key=$2", [owner, key])).rowCount === 1;
 }

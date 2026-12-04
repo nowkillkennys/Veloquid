@@ -12,7 +12,7 @@ import { detectRecurring } from "@/lib/home/recurring";
 import { effectivePayday } from "@/lib/bills/payday";
 import { budgetProgress, budgetWindow, type Duration } from "@/lib/budgets/model";
 import { pushConfigured } from "./config";
-import { claimSent, prunePushSent, pushSchemaReady } from "./storage";
+import { claimSent, prunePushSent, pushSchemaReady, releaseSent } from "./storage";
 import { notify, typeAllowed, type PushMessage } from "./send";
 
 const london = (at = new Date()) => at.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
@@ -110,7 +110,8 @@ export function dailyChecks(owner: string, now = new Date()) {
       // Claim only when allowed, so turning a type on later still sends today's reminder once.
       if (!typeAllowed(prefs, m.type)) continue;
       const claimed = await forOwner(owner, (c) => claimSent(c, owner, m.key));
-      if (claimed) await notify(owner, m.type, m.message, prefs);
+      // No device reached (none registered, or the push service failed): release the claim so the next hourly check retries today.
+      if (claimed && !(await notify(owner, m.type, m.message, prefs))) await forOwner(owner, (c) => releaseSent(c, owner, m.key));
     }
     await budgetsOver(owner);
   });
