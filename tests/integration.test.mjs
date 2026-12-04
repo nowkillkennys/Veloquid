@@ -161,3 +161,24 @@ test('password change verifies current password and revokes all existing session
  await post(c,'/api/auth/password',{current:password,next:'New-Synthetic-Password-2026!'});
  for(const cookie of [firstCookie,oldCookie]){const response=await fetch(base+'/api/auth/session',{headers:{Cookie:cookie}});assert.equal(response.status,200);assert.equal((await response.json()).user,null);const protectedResponse=await fetch(base+'/api/accounts',{headers:{Cookie:cookie,'X-Veloquid-Owner':c.id}});assert.equal(protectedResponse.status,401);}
 });
+test('card rates and fees are stored, preserved on legacy updates, cleared and validated',async()=>{
+ const c=await client(),[id]=await createAccounts(c,[account('Rate card','credit_card','500')]);
+ const find=async()=>(await get(c,'/api/accounts')).accounts.find(a=>a.id===id);
+ const rates=[{kind:'purchase',annualRateBps:2990,promoRateBps:0,promoEndsOn:'2027-03-01'},{kind:'cash',annualRateBps:3490,feeBps:300,feeMinMinor:'500'}];
+ await updateAccount(c,id,{rates,ratesSource:'Statement Nov 2026'});
+ let a=await find();assert.deepEqual(a.rates,rates);assert.equal(a.ratesSource,'Statement Nov 2026');assert.match(a.ratesConfirmedAt,/^\d{4}-\d\d-\d\dT.*Z$/);
+ const confirmed=a.ratesConfirmedAt;
+ await updateAccount(c,id,{name:'Renamed card'});
+ a=await find();assert.equal(a.name,'Renamed card');assert.deepEqual(a.rates,rates);assert.equal(a.ratesSource,'Statement Nov 2026');assert.equal(a.ratesConfirmedAt,confirmed);
+ const version=a.version;
+ const bad=await c.request('/api/account-commands',{method:'POST',key:randomUUID(),body:{action:'account.update',id,version,account:{...account('Renamed card','credit_card','500'),rates:[{kind:'purchase',annualRateBps:2990,promoRateBps:0}]}}});
+ assert.equal(bad.status,400);a=await find();assert.equal(a.version,version);assert.deepEqual(a.rates,rates);
+ await updateAccount(c,id,{rates:[]});
+ a=await find();assert.equal(a.rates,undefined);assert.equal(a.ratesSource,undefined);assert.equal(a.ratesConfirmedAt,undefined);
+});
+test('rates are rejected on non-debt accounts',async()=>{
+ const c=await client(),[id]=await createAccounts(c,[account('Plain current')]);
+ const r=await c.request('/api/account-commands',{method:'POST',key:randomUUID(),body:{action:'account.update',id,version:1,account:{...account('Plain current'),rates:[{kind:'purchase',annualRateBps:1000}]}}});
+ assert.equal(r.status,400);
+ assert.equal((await get(c,'/api/accounts')).accounts.find(a=>a.id===id).rates,undefined);
+});

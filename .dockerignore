@@ -8,3 +8,7 @@ node_modules
 
 .superpowers
 *.tsbuildinfo
+
+# Removed legacy renderer (2026-12-04): stale generated files from older checkouts must not reach the image.
+public/ui
+lib/ui-markup.ts

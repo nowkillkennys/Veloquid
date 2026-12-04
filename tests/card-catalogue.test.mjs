@@ -1,7 +1,17 @@
-import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import {readFileSync,existsSync} from 'node:fs';
-const line=readFileSync(new URL('../public/ui/app.js',import.meta.url),'utf8').split('\n').find(line=>line.startsWith('const banks='));
-const banks=vm.runInNewContext(line+';banks');
+import test from 'node:test';import assert from 'node:assert/strict';import {existsSync} from 'node:fs';
+import {loadTs} from './helpers/load-ts.mjs';
+const {buildCatalogue,search,isLive,defaultTypeFor}=loadTs('lib/accounts/catalogue.ts');
+const {institutionLogo}=loadTs('lib/ui/institution-logos.ts');
+const catalogue=buildCatalogue([]);
 test('Capital One and Aqua/NewDay are visible searchable card institutions with available icons',()=>{
- for(const search of ['capital one','aqua','newday']){const found=banks.find(bank=>bank.name.toLowerCase().includes(search));assert.ok(found,search);assert.equal(found.kind,'card');assert.equal(existsSync(new URL('../public/'+found.logo,import.meta.url)),true);}
+ for(const q of ['capital one','aqua','newday']){const found=search(catalogue,q);assert.ok(found.length,q);const bank=found[0];assert.equal(bank.kind,'card',q);assert.equal(defaultTypeFor(bank),'Credit card');
+  const logo=institutionLogo(bank.name);assert.ok(logo,q);assert.equal(existsSync(new URL('../public'+logo,import.meta.url)),true,logo);}
 });
-test('Monzo direct developer route is a separate entry from normal Monzo',()=>{assert.ok(banks.find(b=>b.key==='monzo'));assert.ok(banks.find(b=>b.key==='monzo-direct'&&b.directApi===true));});
+test('Monzo is the one live institution and is offered first; other institutions are manual entry',()=>{
+ const monzo=search(catalogue,'monzo');assert.equal(monzo[0].name,'Monzo');assert.equal(isLive(monzo[0]),true);
+ assert.equal(catalogue.filter(isLive).length,1);assert.equal(search(catalogue,'')[0].name,'Monzo');
+});
+test('known card providers pre-select the credit card type; Monzo stays a current account',()=>{
+ for(const n of ['Capital One','Aqua (NewDay)'])assert.equal(defaultTypeFor(catalogue.find(c=>c.name===n)),'Credit card',n);
+ assert.equal(defaultTypeFor(catalogue.find(c=>c.name==='Monzo')),'Current account');
+});

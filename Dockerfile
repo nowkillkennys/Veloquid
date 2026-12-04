@@ -7,7 +7,6 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
 FROM dependencies AS build
 COPY . .
-RUN node scripts/prepare-ui.mjs
 RUN --network=none pnpm exec tsc --noEmit --incremental false
 RUN --network=none pnpm build
 FROM node:22-bookworm-slim AS extractor

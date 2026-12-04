@@ -7,8 +7,10 @@ node_modules/
 .DS_Store
 artifacts/
 
-public/ui/
-lib/ui-markup.ts
 
 .superpowers/
 *.tsbuildinfo
+
+# Removed legacy renderer (2026-12-04): generated files may still exist in older checkouts; never commit or ship them.
+/public/ui/
+/lib/ui-markup.ts

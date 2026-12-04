@@ -2,7 +2,7 @@
 
 Asset replacement completed on 1 December 2026 after the user reported that another assistant was refusing extracted artwork.
 
-The current `assets/` directory contains 34 SVG files authored locally for Veloquid from vector primitives:
+The current assets live in `public/assets/` (the former root `assets/` copy was removed on 2026-12-04 with the legacy renderer; it was a byte-identical subset, so every manifest hash still verifies against `public/assets/`). It contains 34 SVG files authored locally for Veloquid from vector primitives, plus the official institution icons recorded in the manifest. The locally authored SVGs are:
 
 - The Veloquid ledger mark.
 - Navigation and category icons.

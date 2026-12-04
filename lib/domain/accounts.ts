@@ -1,3 +1,4 @@
+import type { AccountRate } from "./account-rates";
 export const accountKinds = [
   "current",
   "savings",
@@ -34,6 +35,9 @@ export interface AccountDetails {
   parentAccountId?: string;
   balanceType?: "available";
   balanceObservedAt?: string;
+  rates?: AccountRate[];
+  ratesSource?: string;
+  ratesConfirmedAt?: string;
 }
 export interface AccountView extends AccountDetails {
   id: string;

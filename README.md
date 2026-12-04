@@ -4,13 +4,13 @@ Veloquid is being built as the main application in this folder, preserving the c
 
 ## Connected app
 
-The full chosen desktop/phone UI runs inside the authenticated Next.js app. Accounts, transactions, paired transfers, custom tags, budgets, planner series/recurring bills, profile, preferences, institution entries and reviewed statement history use encrypted owner-scoped PostgreSQL records. Dashboards, reports, budget periods and the 30-day planner projection use saved data. No seeded financial activity is silently presented as saved records.
+The desktop/phone UI is a React app (shadcn/Tailwind components) inside the authenticated Next.js app. Accounts, transactions, paired transfers, custom tags, budgets, planner series/recurring bills, profile, preferences, institution entries and reviewed statement history use encrypted owner-scoped PostgreSQL records. Dashboards, reports, budget periods and the 30-day planner projection use saved data. No seeded financial activity is silently presented as saved records.
 
 Manual transactions may update the recorded balance; history imports do not. Transaction edits/deletion reverse applicable prior posted effects atomically. Entries already included in a reviewed closing or manual balance anchor do not move that balance twice. Internal transfers have linked ledger sides and are excluded from spending/income reports. Marking a planner prediction paid does not post a transaction or make a payment. Historical balance charts show recorded snapshots rather than fabricated older values.
 
 Text PDFs are extracted locally in an isolated worker. Review closing figures/date before saving statement history. Optional rebasing uses the closing balance plus later posted transactions; older anchors cannot replace newer applied anchors. CSV imports require review and preserve balances. PDF transaction-table interpretation, OCR, live bank feeds, external AI, email and push delivery are not configured. See PORTING.md for capabilities, limits and outstanding release requirements.
 
-The UI compatibility renderer is transitional, generated from reference-ui; it is not yet a complete React component rewrite. Preserve every chosen screen/flow while organising it into components.
+The legacy compatibility renderer (generated bridge scripts and the static reference snapshot) was removed on 2026-12-04; every route is a React screen. Detail links keep their selected record UUID in the URL.
 
 ## Local setup
 
@@ -25,13 +25,7 @@ App: http://127.0.0.1:13032/login
 
 The generated demo sign-in is in private `.local/access.md`. Passwords are not printed. Both local files are ignored by Git; keep them private. Configuration generation retains existing keys/passwords instead of overwriting them. Do not delete/regenerate keys after saving encrypted data.
 
-UI reference: http://127.0.0.1:13031/?view=desktop#dashboard
-
-To serve that reference separately:
-
-    python3 -m http.server 13031 --bind 127.0.0.1 --directory /Users/daniel/veloquid/reference-ui
-
-Do not serve the main project root with a static file server: it contains private local configuration. The reference folder contains only UI files/assets and its README.
+Do not serve the main project root with a static file server: it contains private local configuration.
 
 ## Data and security boundaries
 
