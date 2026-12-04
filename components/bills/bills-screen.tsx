@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
-import { CalendarClock, Plus } from "lucide-react";
+import { CalendarClock, Lightbulb, Plus } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PaydaySheet } from "@/components/bills/payday-sheet";
@@ -96,6 +96,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onNavigate("#suggestions")} className={`${btn} gap-1`}><CalendarClock className="h-4 w-4" aria-hidden />Suggested{view.toPlan > 0 ? ` (${view.toPlan})` : ""}</button>
+        <button type="button" onClick={() => onNavigate("#insights")} className={`${btn} gap-1`}><Lightbulb className="h-4 w-4" aria-hidden />Insights &amp; debt planner</button>
         <button type="button" onClick={() => setPicking(true)} className={btn}>From a transaction</button>
         <button type="button" onClick={() => setSelecting(true)} className={btn}>Select accounts</button>
       </div>
