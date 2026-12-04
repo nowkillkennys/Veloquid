@@ -57,9 +57,10 @@ export function MoneyInsights({ userId }: { userId: string }) {
   const controller = useRef<AbortController | null>(null);
   const alive = useRef(true);
   const busyRef = useRef(false);
+  const generation = useRef(0);
   const suggestion = useSyncExternalStore(subscribeAprSuggestion, getAprSuggestion, () => null);
 
-  const invalidate = useCallback(() => { setCalculation(null); setScenario(null); setAi(null); setPreview(null); setConsent(false); }, []);
+  const invalidate = useCallback(() => { generation.current++; setCalculation(null); setScenario(null); setAi(null); setPreview(null); setConsent(false); }, []);
   const task = useCallback(async (action: (signal: AbortSignal) => Promise<void>) => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError("");
@@ -104,19 +105,21 @@ export function MoneyInsights({ userId }: { userId: string }) {
   const calculate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!snapshot) return;
+    const gen = generation.current;
     void task(async (signal) => {
       const body = scenarioBody({ mode, snapshotId: snapshot.snapshotId, period: snapshot.period, common, chosen, savingsFallback: savings[0]?.id ?? "", draftOf, confirmations });
       const value = await insightsRequest<Calculation>(userId, "/api/insights", { method: "POST", signal, body });
-      if (!alive.current) return;
+      if (!alive.current || gen !== generation.current) return;
       setScenario(body); setCalculation(value); setPreview(value.preview); setAi(null); setConsent(false);
     });
   };
   const ask = () => {
     if (!snapshot) return;
     if (!consent) { setError("Review the Google data summary and tick consent first."); return; }
+    const gen = generation.current;
     void task(async (signal) => {
       const value = await insightsRequest<AiResult>(userId, "/api/insights/explain", { method: "POST", signal, body: { period: snapshot.period, snapshotId: snapshot.snapshotId, scenario, consent: true } });
-      if (alive.current) setAi(value);
+      if (alive.current && gen === generation.current) setAi(value);
     });
   };
   const useSuggestion = () => {
@@ -130,7 +133,8 @@ export function MoneyInsights({ userId }: { userId: string }) {
 
   if (!snapshot) return (
     <Card aria-label="Money insights"><CardTitle>Money insights</CardTitle>
-      <p role="status" className="text-sm">{busy ? "Loading saved records…" : error || "Loading saved records…"}</p>
+      <p role="status" aria-live="polite" className="text-sm">{busy ? "Loading saved records…" : ""}</p>
+      <p role="alert" className="text-sm text-danger">{!busy ? error : ""}</p>
       {!busy && error && <button type="button" className={`${btn} mt-2`} onClick={() => void refresh(period)}>Refresh insights</button>}
     </Card>
   );
@@ -163,6 +167,7 @@ export function MoneyInsights({ userId }: { userId: string }) {
             <button type="button" className="min-h-[44px] font-semibold text-primary underline cursor-pointer" onClick={useSuggestion}>Use as an editable suggestion</button></p>
         )}
         <form onSubmit={calculate} className="mt-2" noValidate>
+          <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
           <div className="max-w-xs"><label htmlFor="ins-start" className={lbl}>First contribution/payment month</label><input id="ins-start" type="month" required value={common.startMonth} onChange={(e) => patchCommon({ startMonth: e.target.value })} className={fieldCls} /></div>
           {mode === "debt" && cards.length > 0 && single && <>
             <div className="mt-2 max-w-xs"><label htmlFor="ins-account" className={lbl}>Account</label>
@@ -184,12 +189,14 @@ export function MoneyInsights({ userId }: { userId: string }) {
             </div>
           )}
           {eligible === 0 && <p className="mt-2 text-sm">No eligible {mode === "savings" ? "savings" : "card/catalogue debt"} accounts. <a href="#bankstart" className="font-semibold text-primary underline">Add an account</a>.</p>}
+          </fieldset>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="submit" className={primaryBtn} disabled={busy || eligible === 0}>Calculate locally</button>
             {busy && <button type="button" className={btn} onClick={() => controller.current?.abort()}>Cancel request</button>}
           </div>
         </form>
-        <p role={error ? "alert" : "status"} className={`mt-2 text-sm ${error ? "text-danger" : "text-muted-foreground"}`}>{error || (busy ? "Working…" : "")}</p>
+        <p role="status" aria-live="polite" className="mt-2 text-sm text-muted-foreground">{busy ? "Working…" : ""}</p>
+        <p role="alert" className="text-sm text-danger">{error}</p>
         {calculation && <Results calculation={calculation} />}
       </Card>
 

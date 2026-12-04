@@ -3,11 +3,11 @@ import { useMemo, useState } from "react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { describeRate } from "@/lib/domain/account-rates";
 import { cheapestId, debtAccounts, estimateDebt, monthLabel, poundsToMinor, STATUS_TEXT, type DebtEstimate } from "@/lib/insights/debt";
+import { currentMonth } from "@/lib/insights/model";
 import { formatMinor } from "@/lib/home/money";
 import type { HomeAccount } from "@/lib/home/types";
 import { ESTIMATE_NOTE, checkCls, fieldCls, lbl } from "./insights-ui";
 
-const startMonth = () => new Date().toLocaleDateString("en-CA").slice(0, 7);
 const pounds = (minor: bigint | string) => `${BigInt(minor) / 100n}.${String(BigInt(minor) % 100n).padStart(2, "0")}`;
 
 function outcome(e: DebtEstimate, entered: boolean): string {
@@ -24,7 +24,7 @@ export function DebtPlanner({ accounts, onNavigate }: { accounts: HomeAccount[];
   const [payments, setPayments] = useState<Record<string, string>>({});
   const [excluded, setExcluded] = useState<Record<string, boolean>>({});
   const [shared, setShared] = useState("");
-  const start = startMonth();
+  const start = currentMonth();
   const rows = useMemo(() => debts.map((a) => {
     const text = payments[a.id] ?? (a.paymentMinor ? pounds(a.paymentMinor) : "");
     const minor = poundsToMinor(text);
@@ -56,6 +56,7 @@ export function DebtPlanner({ accounts, onNavigate }: { accounts: HomeAccount[];
             <ul className="m-0 mt-1 list-none p-0 text-xs text-muted-foreground">{a.rates?.map((r, i) => <li key={i}>{describeRate(r)}</li>)}</ul>
           ) : <p className="mt-1 text-xs text-muted-foreground">No saved rates or fees.</p>}
           {a.ratesSource && <p className="text-xs text-muted-foreground">Rates source: {a.ratesSource}</p>}
+          {(a.rates?.length ?? 0) > 1 && <p className="mt-1 text-xs text-muted-foreground">Uses one rate for the whole balance; other saved rates and mixed balances are ignored — use Money insights below for splits.</p>}
           {est.rate && <p className="mt-1 text-xs">Estimate uses: {est.rate.label}{est.rate.promoRateBps !== undefined ? " (promotional rate applied until its end date)" : ""}.{est.interestNowMinor !== null && ` Interest this month at the current rate: about ${formatMinor(est.interestNowMinor)}.`}</p>}
           <div className="mt-2 max-w-xs">
             <label htmlFor={`pay-${a.id}`} className={lbl}>Monthly payment (£)</label>
