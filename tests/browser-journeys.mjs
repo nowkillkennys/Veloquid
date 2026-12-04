@@ -138,7 +138,7 @@ export async function monzo(page){
   await go(page,'monzodirect');await page.getByText('Last sync',{exact:true}).waitFor();await page.getByText('More options',{exact:true}).click();await page.getByRole('button',{name:'Turn auto-sync off',exact:true}).click();await page.getByRole('button',{name:'Turn auto-sync on',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   await page.unroute('**/api/monzo/**',mock);await page.unroute('**/api/accounts');await page.unroute('**/api/ledger',ledger);await page.unroute('**/api/budgets',ledger);await page.unroute('**/api/planner',ledger);
  }
- await page.goto(origin+'/#dashboard');await ready(page);return {desktop:true,phone:true,oneCombinedConfirmation:true,nonzeroBalances:true,bookedHistory:true,refreshFromAccountDetail:true,reconnectControl:true,autoOptInAndOff:true,writes};
+ await page.goto(origin+'/#dashboard');await ready(page);return {desktop:true,phone:true,oneCombinedConfirmation:true,nonzeroBalances:true,bookedHistory:true,autoOptInAndOff:true,writes};
 }
 export async function monzoReturn(page){
  scope(page);const http=await import('node:http');let completes=0,sawReturnMarker=false;

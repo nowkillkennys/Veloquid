@@ -14,13 +14,19 @@ const lbl = "mb-1 block text-xs text-muted-foreground";
 const row = `flex min-h-[44px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left cursor-pointer hover:bg-muted ${focus}`;
 const SIGNED = /^-?\d{1,9}(\.\d{1,2})?$/, UNSIGNED = /^\d{1,9}(\.\d{1,2})?$/;
 
+let manualPreset: "monzo" | null = null;
+/** "Add Monzo manually": opens Add account with Monzo as the institution and Current account as the type. */
+export function presetMonzoManual() { manualPreset = "monzo"; }
+
 export function AddAccountScreen({ userId, data, state, error, reload, onNavigate, onCreated }: { userId: string; data?: WorkspaceData; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onCreated: (id: string | null) => void }) {
   const catalogue = useMemo(() => buildCatalogue(data?.institutions ?? []), [data?.institutions]);
   const [query, setQuery] = useState("");
-  const [name, setName] = useState("");
+  const monzoPreset = useRef(manualPreset === "monzo");
+  manualPreset = null;
+  const [name, setName] = useState(monzoPreset.current ? "Monzo current account" : "");
   const [type, setType] = useState("Current account");
   const [balance, setBalance] = useState("0");
-  const [bank, setBank] = useState("");
+  const [bank, setBank] = useState(monzoPreset.current ? "Monzo" : "");
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const attemptKey = useRef<string | null>(null);

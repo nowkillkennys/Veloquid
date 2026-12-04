@@ -14,6 +14,8 @@ import type { HomeAccount } from "@/lib/home/types";
 import { accountTransactions } from "@/lib/spending/list";
 import { institutionLogo } from "@/lib/ui/institution-logos";
 import { presetSpendingAccount } from "@/components/spending/spending-screen";
+import { SYNC_RESULT } from "@/lib/monzo/model";
+import { checkSession, isSignedOut, postMonzo } from "@/lib/client/monzo";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
@@ -63,6 +65,18 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
     ...(a.statementAsOf ? [["Statement closing anchor", day(a.statementAsOf)] as [string, string]] : []),
   ];
   const conflict = () => setNote("This account changed elsewhere — reloaded the latest details. Check them and try again.");
+
+  const [syncing, setSyncing] = useState(false);
+  async function syncNow() {
+    if (!link || syncing) return;
+    setSyncing(true); setNote("");
+    try {
+      await checkSession(userId);
+      const r = await postMonzo<{ needsReview?: boolean; skipped?: boolean }>(userId, "refresh", { id: link.id, automatic: false });
+      setNote(SYNC_RESULT(r)); reload();
+    } catch (e) { if (!isSignedOut(e)) { setNote(e instanceof Error && e.message ? e.message : "Monzo request failed. Reload and try again."); if ((e as { status?: number }).status === 409) reload(); } }
+    setSyncing(false);
+  }
 
   async function remove() {
     if (busy) return;
@@ -122,6 +136,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
           <p className="text-xs text-muted-foreground">{sync?.lastSuccessAt ? `Last synced ${relativeTime(sync.lastSuccessAt, new Date())}` : "Combined import not yet confirmed"}{sync ? ` · Auto-sync ${sync.enabled ? "on" : "off"}` : ""}</p>
           {sync?.error && <p role="alert" className="mt-1 text-xs text-danger">{syncErrors[sync.error] ?? "Sync needs attention"}</p>}
           <button type="button" onClick={() => onNavigate("#monzodirect")} className={`mt-1 flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>{sync ? "Manage Monzo" : "Finish Monzo import"}<ChevronRight className="h-4 w-4" aria-hidden /></button>
+          {sync && link.phase === "connected" && <button type="button" disabled={syncing} onClick={() => void syncNow()} className={`${btn} mt-1`}>{syncing ? "Syncing…" : "Sync now"}</button>}
         </Card>
       ) : (
         <Card aria-label="Bank feed"><p className="text-sm text-muted-foreground">Manual account · No active bank feed</p>

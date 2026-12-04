@@ -116,3 +116,5 @@ export function consumeReturnMarker(search: string): { isReturn: boolean; search
   const q = params.toString();
   return { isReturn: true, search: q ? "?" + q : "" };
 }
+
+export const REVOCATION_CONFIRM = "Retry asking Monzo to revoke Veloquid’s access? Local reads and imports stay stopped. If Monzo still cannot confirm it, remove Veloquid’s access in Monzo. Saved accounts and history remain in Veloquid.";

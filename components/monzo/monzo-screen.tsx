@@ -5,10 +5,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Failed, Frame, btn, field, focus, lbl, primaryBtn } from "@/components/settings/frame";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 import {
-  CATEGORISE_CONFIRM, CATEGORISE_RESULT, DISCONNECT_CONFIRM, INSTANT_CONFIRM, INSTANT_RESULT, SYNC_RESULT, ago, automaticDefault, buildCombinedBody, buildConfirmBody, cash, choiceState, consumeReturnMarker, guideStep,
+  CATEGORISE_CONFIRM, CATEGORISE_RESULT, DISCONNECT_CONFIRM, REVOCATION_CONFIRM, INSTANT_CONFIRM, INSTANT_RESULT, SYNC_RESULT, ago, automaticDefault, buildCombinedBody, buildConfirmBody, cash, choiceState, consumeReturnMarker, guideStep,
   initialExclusions, matchOptions, monzoAuthorisationUrl, phaseLabel, pickConnection, reauthorise, syncErrorText, withConnection,
   type Bundle, type Discovery, type MonzoConnection, type MonzoStatusFull,
 } from "@/lib/monzo/model";
+import { presetMonzoManual } from "@/components/accounts/add-account-screen";
 import { checkSession, isSignedOut, postMonzo, readStatus, resolveStored, saveMonzo, storedPendingKey, type Pending } from "@/lib/client/monzo";
 
 interface Props { userId: string; data?: WorkspaceData; state: "loading" | "ready" | "error"; error?: string; stale?: boolean; reload: () => void; onNavigate: (hash: string) => void }
@@ -51,7 +52,7 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
 
   const legacy = () => window as unknown as Legacy;
   // The legacy background scheduler must not refresh while a review or a command is open.
-  useEffect(() => { legacy().veloquidMonzoUi = { busy, review: Boolean(discovery || bundle) }; }, [busy, discovery, bundle]);
+  useEffect(() => { legacy().veloquidMonzoUi = { busy, review: Boolean(discovery || bundle || ask) }; }, [busy, discovery, bundle, ask]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; legacy().veloquidMonzoUi = undefined; }; }, []);
   const syncLegacyStatus = () => { void legacy().veloquidMonzoRefreshStatus?.().catch(() => { /* scheduler keeps its own copy */ }); };
   const refreshStatus = useCallback(async () => { const s = await readStatus(userId); if (mounted.current) setStatus(s); return s; }, [userId]);
@@ -88,6 +89,12 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
     }).finally(() => setLoaded(true));
   }, [task, refreshStatus, userId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    // Live status from the background scheduler; never replaces what the user is reviewing or a running command.
+    const onStatus = (e: Event) => { const v = (e as CustomEvent<MonzoStatusFull | null>).detail; if (v && Array.isArray(v.connections) && !busyRef.current && !latest.current.discovery && !latest.current.bundle) setStatus(v); };
+    addEventListener("veloquid:monzo-status", onStatus);
+    return () => removeEventListener("veloquid:monzo-status", onStatus);
+  }, []);
+  useEffect(() => {
     const onErr = (e: Event) => { const m = (e as CustomEvent<string>).detail; if (m) setErr(m); };
     addEventListener("veloquid:monzo-background-error", onErr);
     return () => removeEventListener("veloquid:monzo-background-error", onErr);
@@ -111,7 +118,12 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
     start: () => task(async (valid) => { const r = await postMonzo<{ authorizationUrl: string }>(userId, "start", {}); if (valid()) location.assign(monzoAuthorisationUrl(r.authorizationUrl)); }),
     complete: () => task(async (valid) => { const r = await postMonzo<MonzoConnection>(userId, "complete", {}); if (valid()) { setReturned(false); update(r); syncLegacyStatus(); } }),
     approval: () => task(async (valid) => { const k = pickConnection(latest.current.status, latest.current.selectedId); if (!k) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<MonzoConnection>(userId, "approval", { id: k.id, version: k.version }); if (valid()) { update(r); clearReview(); syncLegacyStatus(); } }),
-    disconnect: () => task(async (valid) => { if (!c) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<MonzoConnection>(userId, "disconnect", { id: c.id, version: c.version }); if (valid()) { update(r); clearReview(); syncLegacyStatus(); reload(); } }),
+    disconnect: () => task(async (valid) => {
+      if (!c) throw new Error("Choose a Monzo connection first");
+      // The background scheduler may have moved the version on since this screen last read it.
+      const fresh = await readStatus(userId, true); if (!valid()) return; setStatus(fresh);
+      const k = fresh.connections.find((x) => x.id === c.id); if (!k) throw new Error("Choose a Monzo connection first");
+      const r = await postMonzo<MonzoConnection>(userId, "disconnect", { id: k.id, version: k.version }); if (valid()) { update(r); clearReview(); syncLegacyStatus(); reload(); } }),
     discover: () => task(async (valid) => { const k = pickConnection(latest.current.status, latest.current.selectedId); if (!k) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<Discovery>(userId, "discover", { id: k.id, version: k.version }); if (valid()) startDiscovery(r); }),
     sync: () => task(async (valid) => { if (!c) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<{ connection?: MonzoConnection; needsReview?: boolean; skipped?: boolean }>(userId, "refresh", { id: c.id, automatic: false }); if (!valid()) return; if (r.connection) update(r.connection); await refreshStatus(); syncLegacyStatus(); await legacyRefresh(); setMsg(SYNC_RESULT(r)); clearReview(); }),
     categorise: () => task(async (valid) => { if (!c) throw new Error("Choose a Monzo connection first"); const r = await postMonzo<{ connection?: MonzoConnection; needsReview?: boolean; skipped?: boolean; categorised?: number; named?: number }>(userId, "refresh", { id: c.id, automatic: false, categoriseExisting: true }); if (!valid()) return; if (r.connection) update(r.connection); await refreshStatus(); syncLegacyStatus(); await legacyRefresh(); try { await legacy().veloquidPreferencesRefresh?.(); } catch { /* legacy bridge shows its own error */ } setMsg(CATEGORISE_RESULT(r)); clearReview(); }),
@@ -198,7 +210,7 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
             </details>
           </>)}
           {connected && !c.sync && (<div className="flex flex-col gap-1">{button("Finish account import", () => void act.discover(), true)}<p className={note}>Review accounts, available balances and recent transactions together, then confirm once.</p></div>)}
-          {c && c.phase !== "disconnected" && !(connected && c.sync) && button(c.phase === "revocation_uncertain" ? "Retry Monzo revocation" : "Disconnect Monzo", () => confirmAsk({ title: c.phase === "revocation_uncertain" ? "Retry Monzo revocation?" : "Disconnect Monzo?", body: DISCONNECT_CONFIRM, label: c.phase === "revocation_uncertain" ? "Retry revocation" : "Disconnect", run: act.disconnect }))}
+          {c && c.phase !== "disconnected" && !(connected && c.sync) && button(c.phase === "revocation_uncertain" ? "Retry Monzo revocation" : "Disconnect Monzo", () => confirmAsk({ title: c.phase === "revocation_uncertain" ? "Retry Monzo revocation?" : "Disconnect Monzo?", body: c.phase === "revocation_uncertain" ? REVOCATION_CONFIRM : DISCONNECT_CONFIRM, label: c.phase === "revocation_uncertain" ? "Retry revocation" : "Disconnect", run: act.disconnect }))}
           {c?.phase === "revocation_uncertain" && <p className="text-sm">Local reads and imports are stopped. Monzo revocation is unconfirmed; remove Veloquid’s access in Monzo if needed.</p>}
         </div>)}
       </Card>
@@ -254,7 +266,7 @@ export function MonzoScreen({ userId, reload, onNavigate }: Props) {
         </Card>)}
 
       {hasPending && button("Retry pending save", () => void act.retry(), true)}
-      {!(connected && c?.sync) && (<div className="flex flex-col items-start gap-1"><button type="button" onClick={() => onNavigate("#bankstart")} className={`${btn}`}>Add Monzo manually for now</button><p className={note}>Add a Monzo current account or pot yourself on the Add account screen. Do not include pots again in the current-account balance.</p></div>)}
+      {!(connected && c?.sync) && (<div className="flex flex-col items-start gap-1"><button type="button" onClick={() => { presetMonzoManual(); onNavigate("#bankstart"); }} className={`${btn}`}>Add Monzo manually for now</button><p className={note}>Add a Monzo current account or pot yourself on the Add account screen. Do not include pots again in the current-account balance.</p></div>)}
 
       <Dialog open={ask !== null} onOpenChange={(o) => { if (!o) setAsk(null); }}>
         <DialogContent>
