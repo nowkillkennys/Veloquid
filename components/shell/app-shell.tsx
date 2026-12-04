@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import { detailUrl, type DetailRoute } from "@/lib/ui/detail-url";
 import { tabForHash, redirectFor, normaliseHash } from "@/lib/ui/nav-model";
 import { AccountsScreen } from "@/components/accounts/accounts-screen";
 import { AddAccountScreen } from "@/components/accounts/add-account-screen";
@@ -35,7 +36,7 @@ import { DesktopRail } from "./desktop-rail";
 import { EverythingElse } from "./everything-else";
 import { AskPanel } from "./ask-panel";
 
-export function AppShell({ userId, children }: { userId: string; children: React.ReactNode }) {
+export function AppShell({ userId }: { userId: string }) {
   const { hash, navigate } = useHashRoute();
   const { data, state, error, reload, stale } = useWorkspaceData(userId);
   const highlights = useMemo(() => (data ? peekHighlights(data, new Date(data.fetchedAt).toLocaleDateString("en-CA")) : undefined), [data]);
@@ -58,10 +59,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onAccountDetail = hash !== null && normaliseHash(hash) === "#accountdetail";
   const onTransactionDetail = hash !== null && normaliseHash(hash) === "#transactiondetail";
   const openDetail = (route: string, param: string, id: string) => {
-    const u = new URL(location.href);
-    u.searchParams.set(param, id);
-    u.hash = route;
-    history.pushState(null, "", u);
+    history.pushState(null, "", detailUrl(location.href, route as DetailRoute, id));
     dispatchEvent(new HashChangeEvent("hashchange"));
   };
   const onSpending = hash !== null && normaliseHash(hash) === "#transactions";
@@ -82,7 +80,7 @@ export function AppShell({ userId, children }: { userId: string; children: React
   const onAddAccount = hash !== null && normaliseHash(hash) === "#bankstart";
   const onSettings = hash !== null && isSettingsRoute(normaliseHash(hash).slice(1));
   const reactRoute = onSettings || onHome || onAccounts || onSpending || onAccountDetail || onTransactionDetail || onAddAccount || onBudgets || onBudgetDetail || onReports || onQuickTag || onTags || onTagRules || onMerchants || onPlanner || onSuggestions || onInsights || onStatements || onMonzo || onBankConnections;
-  // The legacy renderer is no longer mounted (LEGACY_RENDERER=false): an unknown hash lands on Home.
+  // An unknown hash lands on Home.
   useEffect(() => {
     if (hash === null || reactRoute || redirectFor(hash)) return;
     history.replaceState(null, "", location.pathname + location.search + "#dashboard");
@@ -127,7 +125,6 @@ export function AppShell({ userId, children }: { userId: string; children: React
         {onBankConnections && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><BankConnectionsScreen userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onSettings && hash !== null && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><SettingsRouter hash={hash} userId={userId} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
         {onTransactionDetail && <div className="min-h-0 flex-1 overflow-y-auto pb-[88px] xl:pb-0"><TransactionDetailScreen userId={userId} transactionId={new URLSearchParams(location.search).get("transaction")} data={data} state={state} error={error} stale={stale} reload={reload} onNavigate={navigate} /></div>}
-        {!reactRoute && children}
         <PillDock highlights={highlights} active={active} onNavigate={navigate} onAsk={() => setAsk(true)} />
       </div>
       <AskPanel open={ask} onOpenChange={setAsk} desktopOpen={deskAsk} userId={userId} hash={hash} onNavigate={navigate} />

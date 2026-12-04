@@ -87,3 +87,16 @@ test('presets match the legacy examples and resolve tags by name',()=>{
   assert.equal(m.presetDraft(m.BUDGET_PRESETS[0],avail,['food & groceries']).name,'Food & groceries 2');
   assert.deepEqual(m.presetDraft({name:'X',tags:['Nope'],limit:5},avail,[]).tagIds,[]);
 });
+// Ported from the removed legacy analytics test (budget cycle boundaries).
+test('month-end anchors clamp in short months and leap years',()=>{
+  assert.deepEqual(m.budgetWindow('Monthly','2024-01-31','2024-02-28'),{start:'2024-01-31',end:'2024-02-29'});
+  assert.deepEqual(m.budgetWindow('Monthly','2024-01-31','2024-03-30'),{start:'2024-02-29',end:'2024-03-31'});
+  assert.deepEqual(m.budgetWindow('Monthly','2026-01-31','2026-03-30'),{start:'2026-02-28',end:'2026-03-31'});
+});
+test('weekly and four-weekly windows include their start and exclude the next period boundary',()=>{
+  for(const [duration,anchor,start,end] of [['Weekly','2026-03-01','2026-03-15','2026-03-22'],['Four-weekly','2026-02-01','2026-03-01','2026-03-29']]){
+    const w=m.budgetWindow(duration,anchor,start);assert.deepEqual(w,{start,end});
+    const p=m.budgetProgress({...budget,tagIds:['tag-2']},[tx({amountMinor:-1000,tagId:'tag-2',date:start}),tx({amountMinor:-1000,tagId:'tag-2',date:end})],tags,w);
+    assert.equal(p.spentMinor,1000n,duration);
+  }
+});
