@@ -5,6 +5,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { formatMinor, relativeTime } from "@/lib/home/money";
 import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
 import { detectRecurring } from "@/lib/home/recurring";
+import { effectivePayday } from "@/lib/bills/payday";
 import { addDays, balanceAfterBills, daysBetween, nextPayday, upcomingBills } from "@/lib/home/bills";
 import type { HomeData } from "@/lib/home/types";
 
@@ -25,8 +26,8 @@ export function HomeScreen({ data, state, error, stale = false, reload, onNaviga
     const month = spendingForMonth({ transactions: data.transactions, tags, dashboardTagIds: data.dashboardTagIds, month: monthOf(t) });
     const last = spendingForMonth({ transactions: data.transactions, tags, dashboardTagIds: data.dashboardTagIds, month: prevMonth(monthOf(t)) });
     const recurring = detectRecurring(data.transactions, data.events.map((e) => e.name));
-    const payday = nextPayday({ today: t, events: data.events, recurring });
-    const windowPayday = nextPayday({ today: t, events: data.events, recurring, after: "tomorrow" });
+    const payday = effectivePayday(nextPayday({ today: t, events: data.events, recurring }), data.payday ?? null, t);
+    const windowPayday = effectivePayday(nextPayday({ today: t, events: data.events, recurring, after: "tomorrow" }), data.payday ?? null, t, "tomorrow");
     const until = windowPayday?.date ?? addDays(t, 30);
     return {
       t, month, last, payday, windowPayday, until,

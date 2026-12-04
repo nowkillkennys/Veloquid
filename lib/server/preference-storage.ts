@@ -14,6 +14,8 @@ export interface Preferences {
   includeCredits: boolean;
   institutions: { id: string; name: string; kind: string }[];
   feedback: string;
+  /** Optional; absent means automatic (detected) payday. */
+  payday?: { mode: "auto" | "manual"; next: string; frequency: "weekly" | "fourweekly" | "monthly" | "lastworkingday" };
 }
 const context = (owner: string, version: number) =>
   `veloquid:preferences:v1:${owner}:${version}`;

@@ -35,6 +35,19 @@ export async function readPreferences(owner: string) {
     };
   });
 }
+const PAYDAY_FREQUENCIES = ["weekly", "fourweekly", "monthly", "lastworkingday"];
+function checkedPayday(value: unknown) {
+  const bad = () => new HttpError(400, "Invalid payday setting");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad();
+  const p = value as Record<string, unknown>;
+  onlyFields(p, ["mode", "next", "frequency"]);
+  if (p.mode !== "auto" && p.mode !== "manual") throw bad();
+  if (typeof p.frequency !== "string" || !PAYDAY_FREQUENCIES.includes(p.frequency)) throw new HttpError(400, "Choose a valid payday frequency");
+  if (typeof p.next !== "string") throw bad();
+  if (p.mode === "auto" ? p.next !== "" : !/^\d{4}-\d{2}-\d{2}$/.test(p.next) || Number(p.next.slice(0, 4)) < 2000 || !Number.isFinite(Date.parse(p.next + "T12:00:00Z")) || new Date(p.next + "T12:00:00Z").toISOString().slice(0, 10) !== p.next)
+    throw new HttpError(400, p.mode === "auto" ? "Automatic payday takes no date" : "Enter a valid payday date from 2000");
+  return { mode: p.mode, next: p.next, frequency: p.frequency };
+}
 function checked(value: unknown): Preferences {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new HttpError(400, "Invalid preferences");
@@ -53,6 +66,7 @@ function checked(value: unknown): Preferences {
     "includeCredits",
     "institutions",
     "feedback",
+    "payday",
   ]);
   if (
     typeof data.view !== "string" ||
@@ -116,6 +130,7 @@ function checked(value: unknown): Preferences {
     ids.add(id);
     return { id, name, kind: row.kind };
   });
+  if (data.payday !== undefined) data.payday = checkedPayday(data.payday);
   return { ...data, institutions } as unknown as Preferences;
 }
 export async function savePreferences(

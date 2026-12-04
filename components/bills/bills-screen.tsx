@@ -3,6 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import { CalendarClock, Plus } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PaydaySheet } from "@/components/bills/payday-sheet";
+import { effectivePayday } from "@/lib/bills/payday";
 import { PredictionSheet, SelectionSheet } from "@/components/bills/prediction-sheet";
 import { buildPaid, buildRemove, draftableTransactions, groupByDate, projection, SCOPES, transactionDraft, visibleEvents, type PredictionInput, type Scope } from "@/lib/bills/model";
 import { postPlanner } from "@/lib/client/planner-command";
@@ -28,6 +30,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
   const [draft, setDraft] = useState<PredictionInput | undefined>();
   const [selecting, setSelecting] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [paydayOpen, setPaydayOpen] = useState(false);
   const [removing, setRemoving] = useState<PlannerEvent | null>(null);
   const [scope, setScope] = useState<Scope>("one");
   const [showAll, setShowAll] = useState(false);
@@ -44,7 +47,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
     const rows = visibleEvents(data.events, selected, showAll);
     return {
       groups: groupByDate(rows, t), count: rows.length, projection: projection(data.accounts, data.events, selected, t),
-      payday: nextPayday({ today: t, events: data.events, recurring }), toPlan: recurring.length,
+      payday: effectivePayday(nextPayday({ today: t, events: data.events, recurring }), data.payday ?? null, t), toPlan: recurring.length,
       accountName: (id: string | null) => data.accounts.find((a) => a.id === id)?.name,
       orphans: data.events.filter((e) => e.account === null).length,
     };
@@ -99,10 +102,11 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
       {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
       {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
       <Card aria-label="Next payday">
-        <CardTitle>Next payday</CardTitle>
+        <div className="flex items-baseline justify-between gap-2"><CardTitle>Next payday</CardTitle>
+          <button type="button" onClick={() => setPaydayOpen(true)} className={`min-h-[44px] rounded-xl px-2 text-sm font-semibold text-primary cursor-pointer ${focus}`}>Set payday</button></div>
         {view.payday ? (
           <><p className="text-2xl font-semibold">{days === 0 ? "Today" : `In ${days} day${days === 1 ? "" : "s"}`}</p>
-            <p className="text-sm text-muted-foreground">{day(view.payday.date)} · {view.payday.name} ({view.payday.source === "planner" ? "from your planner" : "detected from repeating income"})</p></>
+            <p className="text-sm text-muted-foreground">{day(view.payday.date)} · {view.payday.name} ({view.payday.source === "manual" ? "set by you" : view.payday.source === "planner" ? "from your planner" : "detected from repeating income"})</p></>
         ) : <p className="text-sm text-muted-foreground">No payday found yet. Add an incoming prediction or let more income history build up.</p>}
       </Card>
       <Card aria-label="30-day projection">
@@ -141,6 +145,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
       ))}
       <p className="text-xs text-muted-foreground">Predictions, series, paid markers and account selections are saved. No transactions are posted and no payments are made.</p>
 
+      <PaydaySheet userId={userId} current={data.payday ?? null} open={paydayOpen} onOpenChange={setPaydayOpen} onSaved={saved("Payday saved.")} />
       <PredictionSheet userId={userId} set={set} accounts={data.accounts} open={editing !== null} onOpenChange={(o) => { if (!o) { setEditing(null); setDraft(undefined); } }}
         event={editing && editing !== "new" ? editing : undefined} draft={draft} onRemove={editing && editing !== "new" ? () => { const e = editing; setEditing(null); setScope("one"); setDialogError(""); setRemoving(e); } : undefined}
         onSaved={saved("Planner changes saved. Account balances were kept.")} onConflict={conflict} />

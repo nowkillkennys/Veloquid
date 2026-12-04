@@ -70,6 +70,7 @@ export function useWorkspaceData(userId: string) {
           customTags: ledger.tagSet?.tags ?? [],
           accounts: ledger.accounts ?? [],
           events: planner.events ?? [],
+          payday: prefs.data?.payday?.mode === "manual" ? prefs.data.payday : null,
           planner: Number.isSafeInteger(planner.version) && Array.isArray(planner.selectedAccounts) ? { version: planner.version, selectedAccounts: planner.selectedAccounts } : null,
           dashboardTagIds: prefs.data?.dashboardTagIds ?? [],
           institutions: Array.isArray(prefs.data?.institutions) ? prefs.data.institutions : [],
