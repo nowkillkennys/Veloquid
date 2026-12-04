@@ -1,0 +1,68 @@
+/* Midnight neon tokens. Light by default in CSS; .dark forces dark; with no
+   class the system preference decides. Keep both dark blocks identical. */
+:root {
+  --background: #f4f6fb; --foreground: #0b0f1a;
+  --card: #ffffff; --card-foreground: #0b0f1a;
+  --muted: #e7ebf4; --muted-foreground: #5b6480;
+  --border: rgba(11, 15, 26, .1);
+  --primary: #00755f; --primary-foreground: #ffffff;
+  --ask: #b6ff3b; --ask-foreground: #0b0f1a;
+  --indicator: #00755f;
+  --danger: #c2185b; --danger-foreground: #ffffff;
+  --hero-from: #00e0b8; --hero-to: #2f7bff; --hero-foreground: #04121f;
+  --glass: rgba(255, 255, 255, .78);
+  --overlay: rgba(11, 15, 26, .35);
+  color-scheme: light;
+}
+.dark {
+  --background: #0b0f1a; --foreground: #e8ecf6;
+  --card: #141a2a; --card-foreground: #e8ecf6;
+  --muted: #1b2236; --muted-foreground: #8a93ad;
+  --border: rgba(255, 255, 255, .08);
+  --primary: #00e0b8; --primary-foreground: #04121f;
+  --ask: #b6ff3b; --ask-foreground: #0b0f1a;
+  --indicator: #00e0b8;
+  --danger: #ff4d8d; --danger-foreground: #0b0f1a;
+  --hero-from: #00e0b8; --hero-to: #2f7bff; --hero-foreground: #04121f;
+  --glass: rgba(20, 26, 42, .78);
+  --overlay: rgba(3, 6, 12, .6);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --background: #0b0f1a; --foreground: #e8ecf6;
+    --card: #141a2a; --card-foreground: #e8ecf6;
+    --muted: #1b2236; --muted-foreground: #8a93ad;
+    --border: rgba(255, 255, 255, .08);
+    --primary: #00e0b8; --primary-foreground: #04121f;
+    --ask: #b6ff3b; --ask-foreground: #0b0f1a;
+    --indicator: #00e0b8;
+  --danger: #ff4d8d; --danger-foreground: #0b0f1a;
+    --hero-from: #00e0b8; --hero-to: #2f7bff; --hero-foreground: #04121f;
+    --glass: rgba(20, 26, 42, .78);
+    --overlay: rgba(3, 6, 12, .6);
+    color-scheme: dark;
+  }
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ask: var(--ask);
+  --color-ask-foreground: var(--ask-foreground);
+  --color-indicator: var(--indicator);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-glass: var(--glass);
+  --color-overlay: var(--overlay);
+  --color-hero-foreground: var(--hero-foreground);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@utility bg-hero { background-image: linear-gradient(135deg, var(--hero-from), var(--hero-to)); }
+@utility tabular { font-variant-numeric: tabular-nums; }
