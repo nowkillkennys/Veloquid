@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/prepare-ui.mjs && next dev",
-    "build": "node scripts/prepare-ui.mjs && next build",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
-    "typecheck": "node scripts/prepare-ui.mjs && tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "provision": "node scripts/provision.mjs",
     "test": "node scripts/verify.mjs"
   },

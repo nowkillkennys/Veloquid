@@ -118,7 +118,7 @@ export function budgetTransactions(budget: Budget, transactions: LedgerTx[], tag
   return { rows, largestMinor: largest };
 }
 
-/** Legacy example presets (reference-ui/extras.js localPresets): illustrative names, tracked tags and monthly targets in pounds. */
+/** Legacy example presets (the former reference snapshot): illustrative names, tracked tags and monthly targets in pounds. */
 export const BUDGET_PRESETS: readonly { name: string; tags: readonly string[]; limit: number }[] = [
   { name: "Food & groceries", tags: ["Groceries"], limit: 300 },
   { name: "Home & bills", tags: ["Home", "Bills"], limit: 1400 },

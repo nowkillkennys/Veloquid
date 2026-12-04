@@ -32,9 +32,10 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
         }
       }}
     >
-      <label htmlFor="username">Username</label>
+      <label htmlFor="username" className="mt-4 mb-1.5 block text-sm">Username</label>
       <input
         id="username"
+        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground disabled:opacity-60"
         name="username"
         autoComplete="username"
         minLength={3}
@@ -42,9 +43,10 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
         required
         disabled={busy}
       />
-      <label htmlFor="password">Password</label>
+      <label htmlFor="password" className="mt-4 mb-1.5 block text-sm">Password</label>
       <input
         id="password"
+        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground disabled:opacity-60"
         name="password"
         type="password"
         autoComplete="current-password"
@@ -53,14 +55,14 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
         disabled={busy}
       />
       {error && (
-        <p role="alert" className="error-text">
+        <p role="alert" className="py-2.5 text-sm text-danger break-words">
           {error}
         </p>
       )}
-      <button className="source-action" disabled={busy}>
+      <button className="mt-4 w-full cursor-pointer rounded-lg bg-primary px-4 py-2.5 font-medium text-primary-foreground disabled:opacity-60" disabled={busy}>
         {busy ? "Signing in…" : "Sign in"}
       </button>
-      <p className="offline-info">
+      <p className="my-4 text-sm text-muted-foreground">
         Use your provisioned Veloquid demo login. Sign-in details are separate
         from the old app.
       </p>

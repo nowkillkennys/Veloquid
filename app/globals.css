@@ -1,7 +1,9 @@
-@layer legacy, legacy-overrides, theme, base, components, utilities;
-@import "./legacy.css" layer(legacy);
+@layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
 @import "./theme.css";
-@import "./shell-legacy.css";
+@layer base {
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+}
