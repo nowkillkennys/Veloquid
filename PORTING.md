@@ -1,6 +1,6 @@
 # Veloquid connection status
 
-The complete chosen desktop/phone UI runs behind sign-in at port 13032. It uses a compatibility renderer generated from reference-ui; the screen-by-screen React rewrite is still future work. Keep the full UI and flows during that work. The separate port 13031 site is the unchanged reference snapshot.
+The desktop/phone UI runs behind sign-in at port 13032 as a React app (shadcn/Tailwind). The legacy compatibility renderer, its bridge scripts and the static reference snapshot (former port 13031) were removed on 2026-12-04; there is no generated `public/ui` or `prepare-ui` step any more. Keep every flow when changing screens.
 
 | Area | Implemented connection |
 | --- | --- |

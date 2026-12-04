@@ -1,6 +1,6 @@
 {
   "project": "Veloquid",
-  "description": "Locally authored SVG assets, plus official institution icons (institution-*.png, institution-monzo-logo.svg) downloaded from each institution's own website on 2026-12-02 at the user's request. Those icons are third-party trademarks, used only in this personal, single-user app. The older generic institution-*.svg tiles remain for the reference snapshot.",
+  "description": "Locally authored SVG assets, plus official institution icons (institution-*.png, institution-monzo-logo.svg) downloaded from each institution's own website on 2026-12-02 at the user's request. Those icons are third-party trademarks, used only in this personal, single-user app. The older generic institution-*.svg tiles are kept as fallbacks. All files live in public/assets/.",
   "assets": [
     {
       "file": "account-balance.svg",
