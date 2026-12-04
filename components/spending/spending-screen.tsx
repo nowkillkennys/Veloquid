@@ -7,6 +7,8 @@ import { buildTransactionTags, bulkTagTargets, postLedgerCommand } from "@/lib/c
 import { AddTransactionSheet } from "@/components/spending/add-transaction-sheet";
 import { formatMinor } from "@/lib/home/money";
 import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
+import { SmartSpendingChart } from "@/components/spending/smart-chart";
+import { buildSpendChart } from "@/lib/spending/chart";
 import { monthLabel, monthRows, shiftMonth, type ListFilter } from "@/lib/spending/list";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 import { focus } from "@/components/settings/frame";
@@ -60,6 +62,7 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
     return {
       spend: spendingForMonth({ ...base, month }),
       prev: spendingForMonth({ ...base, month: shiftMonth(month, -1) }),
+      chart: buildSpendChart({ ...base, month, today: today() }),
       groups: monthRows({ transactions: data.transactions, tags, accounts: data.accounts, month, filter }),
       categories, monthHasRows: all.length > 0,
       toSort: uncategorisedCount(data.transactions),
@@ -123,19 +126,7 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
         <CardTitle>Spent in {monthLabel(month)}</CardTitle>
         <p className="tabular text-2xl font-semibold">{formatMinor(spend.totalMinor)}</p>
         <p className="text-xs text-muted-foreground">{diff === 0n ? `Same as all of ${monthLabel(shiftMonth(month, -1))}` : `${formatMinor(diff < 0n ? -diff : diff)} ${diff < 0n ? "less" : "more"} than all of ${monthLabel(shiftMonth(month, -1))}`}</p>
-        {spend.categories.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No spending in this month</p> : (
-          <ul className="m-0 mt-2 list-none p-0 text-sm">
-            {spend.categories.slice(0, 6).map((c) => (
-              <li key={c.name}>
-                <button type="button" aria-pressed={category === c.name} onClick={() => setCategory(category === c.name ? "" : c.name)} className={`flex min-h-[44px] w-full items-center gap-2 rounded-xl px-1 text-left cursor-pointer hover:bg-muted ${focus}`}>
-                  <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color }} />
-                  <span className="flex-1 truncate">{c.name}</span>
-                  <span className="tabular font-semibold">{formatMinor(c.minor)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="mt-3"><SmartSpendingChart chart={view.chart} selectedCategory={category} onCategory={(name) => setCategory(category === name ? "" : name)} /></div>
       </Card>
 
       <Card>
