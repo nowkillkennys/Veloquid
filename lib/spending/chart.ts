@@ -1,5 +1,5 @@
 import type { LedgerTx, TagLike } from "../home/types";
-import { spendingForMonth } from "../home/spending";
+import { spendingBetween } from "../home/spending";
 import { formatMinor } from "../home/money";
 import { shiftMonth } from "./list";
 
@@ -26,7 +26,7 @@ const dateOf = (month: string, day: number) => `${month}-${String(day).padStart(
 const pence = (n: bigint) => (n < 0n ? -n : n);
 const POUND = 100n;
 
-/** Per-day spend per category, using the exact Home/Spending/Budgets rules (spendingForMonth with a "YYYY-MM-DD" prefix). */
+/** Per-day spend per category, using the exact Home/Spending/Budgets rules (spendingBetween for a single day). */
 export function dailyCategorySpend(input: { transactions: LedgerTx[]; tags: Map<string, TagLike>; dashboardTagIds: string[]; months: string[] }): { byDate: Map<string, Map<string, bigint>>; colours: Map<string, string> } {
   const wanted = new Set(input.months);
   const groups = new Map<string, LedgerTx[]>();
@@ -36,7 +36,7 @@ export function dailyCategorySpend(input: { transactions: LedgerTx[]; tags: Map<
   }
   const byDate = new Map<string, Map<string, bigint>>(), colours = new Map<string, string>();
   for (const [date, transactions] of groups) {
-    const { categories } = spendingForMonth({ transactions, tags: input.tags, dashboardTagIds: input.dashboardTagIds, month: date });
+    const { categories } = spendingBetween({ transactions, tags: input.tags, dashboardTagIds: input.dashboardTagIds, startDate: date, endDate: date });
     if (categories.length === 0) continue;
     const m = new Map<string, bigint>();
     for (const c of categories) { m.set(c.name, c.minor); colours.set(c.name, c.color); }
@@ -115,7 +115,7 @@ export function buildSpendChart(input: { transactions: LedgerTx[]; tags: Map<str
     let best: { name: string; pct: number; up: boolean } | null = null;
     for (const [name, sum] of avgs) {
       const avg = sum / BigInt(months.length), now = cur.get(name) ?? 0n;
-      if (avg < 20n * POUND) continue;
+      if (avg < 20n * POUND || now === 0n) continue; // zero-spend categories are reported by the "quiet" callout instead
       const diff = now - avg;
       if (pence(diff) < 15n * POUND) continue;
       const pct = Number((pence(diff) * 100n) / avg);
@@ -123,7 +123,7 @@ export function buildSpendChart(input: { transactions: LedgerTx[]; tags: Map<str
       if (!best || pct > best.pct) best = { name, pct, up: diff > 0n };
     }
     if (best) callouts.push({ id: "category", text: `${best.name} is ${best.pct}% ${best.up ? "above" : "below"} your ${months.length}-month average${todayDay !== null ? " so far" : ""}`, tone: best.up ? "up" : "down" });
-    else if (todayDay !== null && todayDay >= 5) {
+    if (todayDay !== null && todayDay >= 5) {
       let quiet: { name: string; avg: bigint } | null = null;
       for (const [name, sum] of avgs) { const avg = sum / BigInt(months.length); if (avg >= 20n * POUND && (cur.get(name) ?? 0n) === 0n && (!quiet || avg > quiet.avg)) quiet = { name, avg }; }
       if (quiet) callouts.push({ id: "quiet", text: `No spending in ${quiet.name} yet`, tone: "neutral" });
