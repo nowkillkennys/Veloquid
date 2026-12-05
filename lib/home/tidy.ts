@@ -33,8 +33,9 @@ export function lastPayday(input: { today: string; transactions: LedgerTx[]; rec
   const incomes = new Set(input.recurring.filter((r) => r.direction === "in").map((r) => normalName(r.name)));
   let best = "";
   for (const t of input.transactions) {
-    if (t.date > input.today || BigInt(t.amountMinor) <= 0n || t.transferId || t.excludeFromReports) continue;
-    if (incomes.has(normalName(merchantOf(t.name))) && t.date > best) best = t.date.slice(0, 10);
+    const day = t.date.slice(0, 10); // Monzo rows carry a time; compare the date part only.
+    if (day > input.today || BigInt(t.amountMinor) <= 0n || t.transferId || t.excludeFromReports) continue;
+    if (incomes.has(normalName(merchantOf(t.name))) && day > best) best = day;
   }
   if (best) return best;
   if (input.nextPayday) {
@@ -96,17 +97,29 @@ export function calendarMonth(input: { month: string; today: string; spend: Map<
   return out;
 }
 
-/** Bills due before payday and whether the paying account (or the current accounts together) covers them. */
-export function billsCoverage(input: { accounts: HomeAccount[]; events: PlannerEvent[]; today: string; until: string }) {
+export interface CoverageGroup { payer: string | null; dueMinor: bigint; availableMinor: bigint; shortMinor: bigint }
+export interface Coverage { dueMinor: bigint; count: number; payer: string | null; availableMinor: bigint; covered: boolean; shortMinor: bigint; shortOn: string[]; groups: CoverageGroup[] }
+/** Bills due before payday, each checked against the account it is paid from; bills with no paying account count against the current accounts together. */
+export function billsCoverage(input: { accounts: HomeAccount[]; events: PlannerEvent[]; today: string; until: string }): Coverage {
   const current = input.accounts.filter((a) => a.kind === "current" && a.included !== false && !a.parentAccountId);
   const ids = new Set(current.map((a) => a.id));
   const due = input.events.filter((e) => !e.paid && BigInt(e.amountMinor) < 0n && e.date < input.until && (e.account === null || ids.has(e.account)));
   const dueMinor = due.reduce((s, e) => s - BigInt(e.amountMinor), 0n);
-  const payers = new Set(due.map((e) => e.account));
-  const single = payers.size === 1 && !payers.has(null) ? current.find((a) => payers.has(a.id)) ?? null : null;
-  const availableMinor = single ? BigInt(single.signedMinor) : current.reduce((s, a) => s + BigInt(a.signedMinor), 0n);
-  const covered = availableMinor >= dueMinor;
-  return { dueMinor, count: due.length, payer: single?.name ?? null, availableMinor, covered, shortMinor: covered ? 0n : dueMinor - availableMinor };
+  const totalMinor = current.reduce((s, a) => s + BigInt(a.signedMinor), 0n);
+  const byPayer = new Map<string | null, bigint>();
+  for (const e of due) byPayer.set(e.account, (byPayer.get(e.account) ?? 0n) - BigInt(e.amountMinor));
+  const groups: CoverageGroup[] = [...byPayer].map(([id, minor]) => {
+    const account = id === null ? null : current.find((a) => a.id === id) ?? null;
+    const availableMinor = account ? BigInt(account.signedMinor) : totalMinor;
+    return { payer: account?.name ?? null, dueMinor: minor, availableMinor, shortMinor: availableMinor >= minor ? 0n : minor - availableMinor };
+  });
+  const shortGroups = groups.filter((g) => g.shortMinor > 0n);
+  const single = groups.length === 1 && groups[0].payer !== null ? groups[0] : null;
+  return {
+    dueMinor, count: due.length, payer: single?.payer ?? null, availableMinor: single ? single.availableMinor : totalMinor,
+    covered: shortGroups.length === 0, shortMinor: shortGroups.reduce((s, g) => s + g.shortMinor, 0n),
+    shortOn: shortGroups.map((g) => g.payer ?? "your current accounts"), groups,
+  };
 }
 
 /** The window Home and Bills use for "before payday": the next payday after today (manual setting first), else 30 days. */
@@ -115,12 +128,21 @@ export function billsWindow(input: { today: string; events: PlannerEvent[]; recu
   return { payday, until: payday?.date ?? addDays(input.today, 30) };
 }
 
-/** The covered/short sentence under "Coming up" (Home) and at the top of Bills. */
-export function coverageLine(c: { count: number; covered: boolean; payer: string | null; availableMinor: bigint; shortMinor: bigint }, hasPayday: boolean): { tone: "ok" | "short"; text: string } {
+type CoverageInput = Pick<Coverage, "count" | "covered" | "payer" | "availableMinor" | "shortMinor"> & { shortOn?: string[] };
+const listNames = (names: string[]) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+/** One source for Home's headline, Home's "Coming up" line and the top of Bills, so they never disagree. */
+export function coverageSummary(c: CoverageInput, hasPayday: boolean): { tone: "ok" | "short"; headline: string; line: string } {
   const before = hasPayday ? "before payday" : "in the next 30 days";
-  if (c.count === 0) return { tone: "ok", text: `Nothing due ${before}` };
-  if (c.covered) return { tone: "ok", text: `All covered by ${c.payer ?? "your current accounts"}, ${splitMoney(c.availableMinor).whole} available` };
-  return { tone: "short", text: `Short by ${formatMinor(c.shortMinor)} ${before}` };
+  if (c.count === 0) return { tone: "ok", headline: `Nothing due ${before}.`, line: `Nothing due ${before}` };
+  if (c.covered) return { tone: "ok", headline: `Your bills ${before} are covered.`, line: `All covered by ${c.payer ?? "your current accounts"}, ${wholePounds(c.availableMinor)} available` };
+  const on = c.shortOn?.length ? ` on ${listNames(c.shortOn)}` : "";
+  const text = `Short by ${formatMinor(c.shortMinor)} ${before}${on}`;
+  return { tone: "short", headline: `${text}.`, line: text };
+}
+/** The covered/short sentence under "Coming up" (Home) and at the top of Bills. */
+export function coverageLine(c: CoverageInput, hasPayday: boolean): { tone: "ok" | "short"; text: string } {
+  const s = coverageSummary(c, hasPayday);
+  return { tone: s.tone, text: s.line };
 }
 
 const ordinal = (n: number) => { const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"); return `${n}${s}`; };
@@ -155,11 +177,10 @@ export function walletAccounts(accounts: HomeAccount[]): HomeAccount[] {
   return accounts.filter((a) => a.included !== false && !(a.parentAccountId && ids.has(a.parentAccountId)))
     .map((a, i) => ({ a, i })).sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i).map((x) => x.a);
 }
-/** Kind line and displayed balance: debts that are owed show as a positive amount "you owe". */
+/** Kind line and displayed balance: money owed shows as a negative balance; only a card with money on it says "in credit". */
 export function walletLine(a: HomeAccount, kindLabel: string): { line: string; minor: bigint } {
   const signed = BigInt(a.signedMinor);
-  // Money owed shows as a negative balance (−£5.00), the way banking apps show it; a card in credit says so.
-  if (isDebtKind(a.kind)) return signed < 0n ? { line: kindLabel, minor: signed } : { line: `${kindLabel}, in credit`, minor: signed };
+  if (isDebtKind(a.kind) && signed > 0n) return { line: `${kindLabel}, in credit`, minor: signed };
   return { line: kindLabel, minor: signed };
 }
 

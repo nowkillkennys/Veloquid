@@ -33,14 +33,14 @@ export function Ring({ slices, cats, label, children, className = "mx-auto mb-6"
             ? <circle cx={120} cy={120} r={RR} fill="none" strokeWidth={RSW} stroke="var(--faint)" />
             : drawn.length === 1
               ? <circle cx={120} cy={120} r={RR} fill="none" strokeWidth={RSW} stroke={drawn[0].c.color} />
-              : drawn.map(({ s, c }) => {
+              : drawn.map(({ s, c }, i) => {
                 const from = s.start + RGAP / 2, to = Math.max(from + 0.01, s.end - RGAP / 2);
-                return <path key={c.name} d={arc(from, to, RR)} fill="none" strokeWidth={RSW} strokeLinecap="round" stroke={c.color} />;
+                return <path key={i} d={arc(from, to, RR)} fill="none" strokeWidth={RSW} strokeLinecap="round" stroke={c.color} />;
               })}
-          {drawn.map(({ s, c }) => {
+          {drawn.map(({ s, c }, i) => {
             if (!s.icon) return null;
             const [x, y] = polar(s.mid, RR), Icon = iconFor(c.iconName ?? c.name);
-            return <g key={`i${c.name}`}><circle cx={x} cy={y} r={12} fill={c.color} stroke="var(--background)" strokeWidth={2.5} /><Icon x={x - 7} y={y - 7} width={14} height={14} color="#151a2e" strokeWidth={2.2} /></g>;
+            return <g key={`i${i}`}><circle cx={x} cy={y} r={12} fill={c.color} stroke="var(--background)" strokeWidth={2.5} /><Icon x={x - 7} y={y - 7} width={14} height={14} color="#151a2e" strokeWidth={2.2} /></g>;
           })}
         </g>
       </svg>

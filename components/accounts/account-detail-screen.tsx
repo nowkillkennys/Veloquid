@@ -44,6 +44,8 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
   const [totalsBusy, setTotalsBusy] = useState(false);
   const totalsKey = useRef<string | null>(null);
   const account = data?.accounts.find((a) => a.id === accountId);
+  // A retry key belongs to one account at one version; a different account or a newer version needs a fresh one.
+  useEffect(() => { totalsKey.current = null; }, [accountId, account?.version]);
   const parent = account?.parentAccountId ? data?.accounts.find((a) => a.id === account.parentAccountId) : undefined;
   const recent = useMemo(() => (data && account ? accountTransactions(data.transactions, account.id, 20) : []), [data, account]);
   const potRows = useMemo(() => (data && account?.parentAccountId ? data.transactions.filter((t) => t.bankMovement?.potAccountId === account.id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)) : []), [data, account]);
@@ -127,7 +129,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
       {back}
       {stale && <p role="status" className="m-0 mb-2 text-[13px] text-muted-foreground">Couldn&rsquo;t refresh, showing your last update.</p>}
       {note && <p role="status" className="m-0 mb-3 text-base text-muted-foreground">{note}</p>}
-      <WalletCard kind={a.kind} provider={a.provider} name={a.name} line={line} minor={minor} label={`${a.name}, ${balanceWording(a).toLowerCase()} ${formatMinor(minor)}`} />
+      <WalletCard kind={a.kind} provider={a.provider} name={a.name} line={line} minor={minor} label={`${a.name}, ${balanceWording(a).toLowerCase()} ${formatMinor(debt && minor < 0n ? -minor : minor)}`} />
       <div aria-label="Summary" role="group" className="mt-4">
         {sub && <p className="m-0 text-base">{sub}</p>}
         <p className="m-0 text-sm text-muted-foreground">{a.balanceObservedAt ? `Updated ${relativeTime(a.balanceObservedAt, new Date())}` : "No balance update time recorded"}</p>

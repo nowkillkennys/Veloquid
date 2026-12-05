@@ -48,7 +48,7 @@ function DebtNotes({ account: a, onEditRates }: { account: HomeAccount; onEditRa
         {rates.length > 3 && <p className="m-0">and {rates.length - 3} more</p>}
         {a.ratesSource && <p className="m-0">From {a.ratesSource}{a.ratesConfirmedAt ? `, confirmed ${relativeTime(a.ratesConfirmedAt, new Date())}` : ""}</p>}
       </>) : <p className="m-0">No rates saved yet. Add them from your statement.</p>}
-      <button type="button" onClick={() => onEditRates(a)} className={cn(moreCls, "min-h-[36px] text-sm")}>{rates.length ? "Edit rates" : "Add rates"}<span className="sr-only"> for {a.name}</span></button>
+      <button type="button" onClick={() => onEditRates(a)} className={cn(moreCls, "min-h-[44px] text-sm")}>{rates.length ? "Edit rates" : "Add rates"}<span className="sr-only"> for {a.name}</span></button>
     </div>
   );
 }

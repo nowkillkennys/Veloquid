@@ -128,7 +128,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
                     </button>
                     <span className="flex shrink-0 flex-col items-end">
                       <span className={cn("whitespace-nowrap text-[17px] leading-tight", amount > 0n && "text-money-in", e.paid && "opacity-60")}><Money minor={amount} sign /></span>
-                      <button type="button" disabled={busy} aria-label={`${e.paid ? "Undo paid marker for" : "Mark paid:"} ${e.name}`} onClick={() => togglePaid(e)} className={cn(quietCls, "min-h-[32px] text-[13px]")}>{e.paid ? "Undo" : "Mark paid"}</button>
+                      <button type="button" disabled={busy} aria-label={`${e.paid ? "Undo paid marker for" : "Mark paid:"} ${e.name}`} onClick={() => togglePaid(e)} className={cn(quietCls, "min-h-[44px] text-[13px]")}>{e.paid ? "Undo" : "Mark paid"}</button>
                     </span>
                   </li>
                 );

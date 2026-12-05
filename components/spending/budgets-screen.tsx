@@ -106,7 +106,7 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
                   <BudgetRow budget={b} progress={p} color={ringCats[i]?.color} iconName={ringCats[i]?.iconName} onOpen={() => onOpenBudget(b.id)} />
                   {names.length === 0
                     ? <p className="m-0 mt-1 text-sm text-muted-foreground">No tags are tracked in this budget. Edit it to choose tags.</p>
-                    : <p className="m-0 mt-0.5 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">Tracks {names.map((t, i) => <span key={t.id}><button type="button" aria-label={`View ${t.name} in Spending`} onClick={() => viewInSpending(t.id)} className="inline-flex min-h-[32px] items-center rounded text-sm text-muted-foreground underline decoration-faint underline-offset-4 cursor-pointer hover:text-foreground">{t.name}</button>{i < names.length - 1 ? "," : ""}</span>)}</p>}
+                    : <p className="m-0 mt-0.5 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">Tracks {names.map((t, i) => <span key={t.id}><button type="button" aria-label={`View ${t.name} in Spending`} onClick={() => viewInSpending(t.id)} className="inline-flex min-h-[44px] items-center rounded text-sm text-muted-foreground underline decoration-faint underline-offset-4 cursor-pointer hover:text-foreground">{t.name}</button>{i < names.length - 1 ? "," : ""}</span>)}</p>}
                   {b.tagIds.length !== names.length && <p className="m-0 text-sm text-muted-foreground">Some tracked tags are unavailable.</p>}
                   <div className="flex flex-wrap gap-x-5">
                     <button type="button" aria-label={`Edit ${b.name} budget`} onClick={() => setEditing(b)} className={quietCls}>Edit</button>

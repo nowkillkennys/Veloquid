@@ -60,6 +60,31 @@ test('coverage: single paying account, current-accounts total, or short',()=>{
   assert.equal(none.count,0);assert.equal(none.covered,true);
 });
 
+test('coverage summary: headline and line come from one check and never contradict',()=>{
+  const two=[acct('Monzo','current',5000),acct('Barclays','current',200000)];
+  // £300 of bills paid from Monzo (£50) is short even though Barclays has £2,000.
+  const short=t.billsCoverage({accounts:two,today:'2026-12-05',until:'2026-12-26',events:[ev('Rent','2026-12-10',-20000,{account:'Monzo'}),ev('Gym','2026-12-12',-10000,{account:'Monzo'})]});
+  assert.deepEqual({covered:short.covered,short:short.shortMinor,on:short.shortOn},{covered:false,short:25000n,on:['Monzo']});
+  const s=t.coverageSummary(short,true);
+  assert.deepEqual(s,{tone:'short',headline:'Short by £250.00 before payday on Monzo.',line:'Short by £250.00 before payday on Monzo'});
+  assert.equal(t.coverageLine(short,true).text,s.line);
+  // Monzo pays its own bills; an overdrawn Barclays with no bills does not make them short.
+  const own=t.billsCoverage({accounts:[acct('Monzo','current',40000),acct('Barclays','current',-60000)],today:'2026-12-05',until:'2026-12-26',events:[ev('Rent','2026-12-10',-30000,{account:'Monzo'})]});
+  assert.deepEqual(t.coverageSummary(own,true),{tone:'ok',headline:'Your bills before payday are covered.',line:'All covered by Monzo, £400 available'});
+  // Overdrawn with no bills: no bill wording at all.
+  const none=t.billsCoverage({accounts:[acct('Monzo','current',-5000)],today:'2026-12-05',until:'2026-12-26',events:[]});
+  const n=t.coverageSummary(none,true);
+  assert.deepEqual(n,{tone:'ok',headline:'Nothing due before payday.',line:'Nothing due before payday'});
+  assert.equal(t.coverageSummary(none,false).headline,'Nothing due in the next 30 days.');
+  // Unassigned bills count against the current accounts together.
+  const loose=t.billsCoverage({accounts:two,today:'2026-12-05',until:'2026-12-26',events:[ev('Council','2026-12-10',-300000)]});
+  assert.deepEqual({covered:loose.covered,short:loose.shortMinor,on:loose.shortOn},{covered:false,short:95000n,on:['your current accounts']});
+  assert.equal(t.coverageSummary(loose,true).headline,'Short by £950.00 before payday on your current accounts.');
+  // Two short payers are named together with the combined shortfall.
+  const both=t.billsCoverage({accounts:[acct('Monzo','current',1000),acct('Barclays','current',2000)],today:'2026-12-05',until:'2026-12-26',events:[ev('A','2026-12-10',-3000,{account:'Monzo'}),ev('B','2026-12-11',-5000,{account:'Barclays'})]});
+  assert.equal(t.coverageSummary(both,true).headline,'Short by £50.00 before payday on Monzo and Barclays.');
+});
+
 test('gauge fraction and tone',()=>{
   assert.deepEqual(t.gaugeState(75000n,25000n),{fraction:0.75,tone:'ok'});
   assert.deepEqual(t.gaugeState(25000n,75000n),{fraction:0.25,tone:'low'});
@@ -88,6 +113,8 @@ test('last payday from matching income, else a month before next payday, else th
   assert.equal(t.lastPayday({today:'2026-12-05',transactions,recurring}),'2026-11-26');
   assert.equal(t.lastPayday({today:'2026-12-05',transactions:[],recurring:[],nextPayday:'2026-12-31'}),'2026-11-30');
   assert.equal(t.lastPayday({today:'2026-12-05',transactions:[],recurring:[]}),'2026-12-01');
+  // A salary that arrived today with a time still counts as today's payday.
+  assert.equal(t.lastPayday({today:'2026-12-05',transactions:[...transactions,tx('ACME PAYROLL','2026-12-05T09:14:00Z',245000,'tag-0')],recurring}),'2026-12-05');
 });
 
 test('cadence, money split, merchant tiles, wallet order and wording, day headings',()=>{
@@ -105,6 +132,7 @@ test('cadence, money split, merchant tiles, wallet order and wording, day headin
   assert.deepEqual(ids,['cur','sav','card']);
   assert.deepEqual(t.walletLine(acct('c','credit_card',-51230),'Credit card'),{line:'Credit card',minor:-51230n});
   assert.deepEqual(t.walletLine(acct('c','credit_card',200),'Credit card'),{line:'Credit card, in credit',minor:200n});
+  assert.deepEqual(t.walletLine(acct('c','credit_card',0),'Credit card'),{line:'Credit card',minor:0n});
   assert.deepEqual(t.walletLine(acct('c','current',-200),'Current account'),{line:'Current account',minor:-200n});
   assert.equal(t.dayHeading('2026-12-05','2026-12-05'),'Today');assert.equal(t.dayHeading('2026-12-04','2026-12-05'),'Yesterday');
   assert.equal(t.dayHeading('2026-12-01','2026-12-05'),'Tuesday 1 December');
@@ -119,8 +147,8 @@ test('account subtitle only says what the name does not',async()=>{
 
 test('coverage line: nothing due, covered by one account or all, short',()=>{
   const base={count:2,covered:true,payer:'Barclays',availableMinor:174055n,shortMinor:0n};
-  assert.deepEqual(t.coverageLine(base,true),{tone:'ok',text:'All covered by Barclays, £1,740 available'});
-  assert.deepEqual(t.coverageLine({...base,payer:null},true),{tone:'ok',text:'All covered by your current accounts, £1,740 available'});
+  assert.deepEqual(t.coverageLine(base,true),{tone:'ok',text:'All covered by Barclays, £1,741 available'});
+  assert.deepEqual(t.coverageLine({...base,payer:null},true),{tone:'ok',text:'All covered by your current accounts, £1,741 available'});
   assert.deepEqual(t.coverageLine({...base,covered:false,shortMinor:2582n},true),{tone:'short',text:'Short by £25.82 before payday'});
   assert.deepEqual(t.coverageLine({...base,covered:false,shortMinor:2582n},false),{tone:'short',text:'Short by £25.82 in the next 30 days'});
   assert.deepEqual(t.coverageLine({...base,count:0},false),{tone:'ok',text:'Nothing due in the next 30 days'});

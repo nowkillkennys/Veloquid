@@ -8,7 +8,7 @@ import type { HomeAccount, HomeData } from "@/lib/home/types";
 import { budgetProgress, budgetWindow, type BudgetSet, type Progress } from "@/lib/budgets/model";
 import { accountTotals } from "@/lib/accounts/groups";
 import { kindLabels } from "@/lib/domain/accounts";
-import { billsCoverage, billsWindow, cadenceText, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, perDayAllowance, ringSlices, walletAccounts, walletLine, wholePounds as pounds, type CalendarDay, type GaugeTone } from "@/lib/home/tidy";
+import { billsCoverage, billsWindow, cadenceText, coverageSummary, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, perDayAllowance, ringSlices, walletAccounts, walletLine, wholePounds as pounds, type CalendarDay, type GaugeTone } from "@/lib/home/tidy";
 import { bankGradient, walletStyle } from "@/lib/ui/bank-style";
 import { presetSpendingCategory } from "@/components/spending/spending-screen";
 import { cn } from "@/lib/utils";
@@ -151,7 +151,8 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
 
   const { balance, windowPayday, month, last, gauge, perDay, coverage, totals } = view;
   const diff = month.totalMinor - last.totalMinor, abs = (v: bigint) => (v < 0n ? -v : v);
-  const gaugeLabel = `Left to spend after bills: ${formatMinor(balance.afterMinor)}.${gauge.tone === "negative" ? " Bills are more than you have." : ` About ${Math.round(gauge.fraction * 100)}% of your money since payday is left.`}${perDay !== null ? ` ${pounds(perDay)} a day is safe to spend.` : ""}${windowPayday ? ` Payday ${dayMonth(windowPayday.date)}.` : ""}`;
+  const summary = coverageSummary(coverage, !!windowPayday);
+  const gaugeLabel = `Left to spend after bills: ${formatMinor(balance.afterMinor)}.${gauge.tone === "negative" ? (coverage.count > 0 ? " Bills are more than you have." : " Your current accounts are overdrawn.") : ` About ${Math.round(gauge.fraction * 100)}% of your money since payday is left.`}${perDay !== null ? ` ${pounds(perDay)} a day is safe to spend.` : ""}${windowPayday ? ` Payday ${dayMonth(windowPayday.date)}.` : ""}`;
   const groups: { heading: string; rows: typeof view.recent }[] = [];
   for (const tx of view.recent) { const h = dayHeading(tx.date.slice(0, 10), view.t); const g = groups.at(-1); if (g && g.heading === h) g.rows.push(tx); else groups.push({ heading: h, rows: [tx] }); }
 
@@ -166,10 +167,8 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
         </div>
         <div className="min-w-0 text-center sm:text-left">
           {/* The gauge carries the amount; this is one calm line, not a second headline. */}
-          <h1 className={`m-0 max-w-[30ch] text-[22px] font-semibold leading-snug tracking-[-0.015em] ${balance.afterMinor >= 0n ? "" : "text-danger"}`}>
-            {balance.afterMinor >= 0n
-              ? <>Your bills {windowPayday ? "before payday" : "in the next 30 days"} are covered.</>
-              : <>Bills {windowPayday ? "before payday" : "in the next 30 days"} are {formatMinor(-balance.afterMinor)} more than you have.</>}
+          <h1 className={`m-0 max-w-[30ch] text-[22px] font-semibold leading-snug tracking-[-0.015em] ${summary.tone === "short" ? "text-danger" : ""}`}>
+            {summary.headline}
           </h1>
           <p className="m-0 mt-3 text-[13px] text-muted-foreground">
             {stale && <span role="status">Couldn&rsquo;t refresh, showing your last update. </span>}
