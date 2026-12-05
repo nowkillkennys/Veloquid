@@ -29,7 +29,7 @@ export function isLiveViaEndute(status: EnduteStatus | null | undefined, institu
   return (status.connections ?? []).some((c) => c.status === "linked" && (norm(c.institution) === want));
 }
 export function statusLabel(s: string | null | undefined) {
-  switch (s) { case "linked": return "Linked"; case "suspended": return "Suspended"; case "expired": return "Expired"; case "awaiting_auth": return "Waiting for you in Endute"; case "initiated": return "Starting"; case "rejected": return "Rejected"; case "error": return "Error"; default: return s ? s.replaceAll("_", " ") : "Unknown"; }
+  switch (s) { case "enabled": return "Active"; case "disabled": return "Turned off in Endute"; case "linked": return "Linked"; case "suspended": return "Suspended"; case "expired": return "Expired"; case "awaiting_auth": return "Waiting for you in Endute"; case "initiated": return "Starting"; case "rejected": return "Rejected"; case "error": return "Error"; default: { const t = s ? s.replaceAll("_", " ") : ""; return t ? t.charAt(0).toUpperCase() + t.slice(1) : "Unknown"; } }
 }
 export const renewalText = (due: string | null | undefined) => {
   if (!due) return null; const t = Date.parse(due); if (Number.isNaN(t)) return null;
