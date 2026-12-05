@@ -68,7 +68,11 @@ export async function runSetup({root,argv=[],prompt=hiddenInput,fetchImpl=fetch,
  let webhook=false;
  if(await exists(webhookPath)){await readPrivate(webhookPath,WEBHOOK_FORMAT,300);webhook=true;}
  else{const secret=(await prompt('Endute webhook signing secret (whsec_..., press Enter to skip)')).trim();if(secret){if(!WEBHOOK_FORMAT.test(secret))throw Error('That does not look like a webhook secret (whsec_...). Nothing else was saved.');await writeNew(webhookPath,secret+'\n');webhook=true;}}
- if(!await exists(markerPath)){
+ if(await exists(markerPath)){
+  // The webhook secret may have been placed after the first setup: keep the marker's flag in step with the file.
+  const marker=JSON.parse(await readPrivate(markerPath,/^\{[\s\S]*\}$/,2000));
+  if(Boolean(marker.webhook)!==webhook){marker.webhook=webhook;marker.updatedAt=new Date().toISOString();const f=await open(markerPath,constants.O_WRONLY|constants.O_TRUNC|constants.O_NOFOLLOW);try{await f.writeFile(JSON.stringify(marker)+'\n');await f.sync();}finally{await f.close();}log('Webhook setting updated. Run node scripts/endute-deployment.mjs enable to apply it.');}
+ }else{
   const owner=resolveOwner((await prompt('Veloquid username for the workspace Endute belongs to')).trim());
   await writeNew(markerPath,JSON.stringify({enabled:true,ownerId:owner,webhook,updatedAt:new Date().toISOString()})+'\n');
  }

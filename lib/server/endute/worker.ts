@@ -2,7 +2,7 @@ import {forOwner} from '../db';
 import {notifyAfterRefresh} from '../push/events';
 import {enduteOwner} from './configuration';
 import {dueJobs,endutePresent,finishJob,loadWorkspace} from './storage';
-import {refreshEndute,refreshSnapshot} from './sync';
+import {refreshEndute,refreshSnapshot,stampPoll} from './sync';
 export const POLL_EVERY_MS=2*3600_000;
 /** Processes durable webhook jobs (done only after a successful refresh; bounded retries with backoff) and, when due,
  * the 2-hour safety-net poll. Background work: never touches sessions. */
@@ -25,6 +25,7 @@ export async function runEnduteWorker(owner:string,at=Date.now()){
 export async function pollIfDue(owner:string,at=Date.now()){
  const ws=await forOwner(owner,c=>loadWorkspace(c,owner));
  if(!pollDue(ws.data,at))return {ran:false,imported:false};
+ await stampPoll(owner).catch(()=>{});
  try{const r=await refreshEndute(owner,{trigger:'poll'});return {ran:true,imported:'updated' in r&&r.updated&&r.imported>0};}catch{return {ran:true,imported:false};}
 }
 /** Poll pause conditions: nothing linked, disconnected, auto-refresh off, workspace paused (lapsed/invalid key) or not due yet. */

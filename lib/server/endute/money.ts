@@ -21,6 +21,7 @@ export function balanceMinor(value:string):RoundedMinor{
 /** Endute reports a card balance as negative when money is owed; Veloquid stores debt accounts as a positive amount owed. */
 export function storedBalance(accountType:string,signedMinor:string):string{
  const n=BigInt(signedMinor);
- if(accountType==='credit_card'||accountType==='loan')return (n<0n?-n:0n).toString();
+ // Negative = owed -> positive stored. An in-credit card/loan (positive from Endute) is stored negative, not hidden as 0.
+ if(accountType==='credit_card'||accountType==='loan')return (-n).toString();
  return n.toString();
 }

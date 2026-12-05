@@ -9,7 +9,8 @@ export class EnduteError extends Error {
 const MAX_BODY=2*1024*1024,TIMEOUT_MS=15000,MAX_RETRY_AFTER_MS=30000,MAX_RETRIES=2;
 const uuid=z.string().uuid();
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-export interface InvalidRow {index:number;id:string|null;reason:string}
+export interface InvalidRow {index:number;id:string|null;reason:string;date:string|null;description:string|null;amount:string|null}
+const brief=(v:unknown,max:number)=>{if(typeof v==='number')v=String(v);return typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,max)||null:null;};
 export interface TransactionRead {rows:EnduteTransaction[];invalid:InvalidRow[];pages:number;complete:boolean;duplicates:number}
 export interface ClientOptions {transport?:typeof fetch;sleep?:(ms:number)=>Promise<void>;timeoutMs?:number}
 function retryAfter(value:string|null,now=Date.now()):number|undefined{
@@ -74,7 +75,7 @@ export class EnduteClient {
    const page=pageSchema.safeParse(await this.get(url,options.signal));if(!page.success)throw new EnduteError('invalid_response');pages++;
    for(const raw of page.data.results){
     const parsed=transactionSchema.safeParse(raw);
-    if(!parsed.success){const id=(raw&&typeof raw==='object'&&typeof (raw as {id?:unknown}).id==='string'&&uuid.safeParse((raw as {id:string}).id).success)?(raw as {id:string}).id:null;invalid.push({index,id,reason:'schema'});}
+    if(!parsed.success){const id=(raw&&typeof raw==='object'&&typeof (raw as {id?:unknown}).id==='string'&&uuid.safeParse((raw as {id:string}).id).success)?(raw as {id:string}).id:null;{const r=(raw&&typeof raw==='object'?raw:{}) as Record<string,unknown>;invalid.push({index,id,reason:'schema',date:brief(r.booking_date,10),description:brief(r.description,80),amount:brief(r.amount,20)});}}
     else if(seenIds.has(parsed.data.id))duplicates++;
     else{seenIds.add(parsed.data.id);rows.push(parsed.data);}
     index++;

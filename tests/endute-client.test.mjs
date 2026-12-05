@@ -34,7 +34,7 @@ test('pagination follows next, de-duplicates, quarantines invalid rows and marks
  const c=client(async()=>{n++;return res({next:base+'?cursor='+n,results:[tx(n),tx(1),{id:T(900+n),booking_date:'bad',amount:'1',currency:'GBP'}]});});
  const r=await c.transactions(A,{from:'2026-10-01',to:'2026-11-02'},{maxPages:3});
  assert.equal(r.pages,3);assert.equal(r.complete,false);assert.equal(r.rows.length,3);assert.equal(r.invalid.length,3);assert.ok(r.duplicates>=2);
- assert.equal(r.invalid[0].id,T(901));
+ assert.equal(r.invalid[0].id,T(901));assert.equal(r.invalid[0].amount,'1');assert.equal(r.invalid[0].date,'bad');
 });
 test('error envelopes map to codes; lapsed and invalid key are distinct',async()=>{
  assert.equal(mapError(403,{error:{code:'subscription_lapsed',message:'x'}}).code,'subscription_lapsed');
@@ -58,7 +58,7 @@ test('transaction money is exact; balances round half up with provenance',()=>{
  for(const bad of ['1.234','abc','1e3','','--1','1.','12345678901'])assert.throws(()=>transactionMinor(bad),MoneyError,bad);
  assert.deepEqual({...balanceMinor('10.0050')},{minor:'1001',rounded:true,original:'10.0050'});
  assert.equal(balanceMinor('10.0049').minor,'1000');assert.equal(balanceMinor('-10.0050').minor,'-1001');assert.equal(balanceMinor('10.5000').rounded,false);assert.equal(balanceMinor('-250').minor,'-25000');
- assert.equal(storedBalance('credit_card','-25000'),'25000');assert.equal(storedBalance('credit_card','1000'),'0');assert.equal(storedBalance('current','-5000'),'-5000');
+ assert.equal(storedBalance('credit_card','-25000'),'25000');assert.equal(storedBalance('credit_card','1000'),'-1000','in-credit card is stored negative, not hidden');assert.equal(storedBalance('current','-5000'),'-5000');
 });
 test('webhook signature vectors, tamper, replay window and constant-time shape',()=>{
  const secret='whsec_testtesttesttest',body='{"id":"evt_1","type":"webhook.test","data":{}}',ts='1800000000';

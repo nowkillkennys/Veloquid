@@ -10,6 +10,8 @@ export function projectStatus(ws:Workspace,extra:{webhookSecret:boolean;verify:{
   connections:ws.connections,
   accounts:ws.accounts.map(a=>{const m=map.get(a.id),s=m&&ws.syncs.find(x=>x.endAccountId===a.id);return {id:a.id,institution:a.institution,name:a.name,maskedIdentifier:a.maskedIdentifier,type:a.type,status:a.status,sandbox:a.sandbox,lastSyncedAt:a.lastSyncedAt,consentRenewalDue:a.consentRenewalDue,linkedAccountId:m?.accountId??null,sync:s?{lastSuccessAt:s.lastSuccessAt,incomplete:s.incomplete,balance:s.balance?{asOf:s.balance.asOf,rounded:s.balance.rounded}:null}:null};}),
   quarantineCount:ws.quarantine.length,flagCount:ws.flags.length,
+  quarantine:ws.quarantine.slice(-50).map(q=>({key:q.key,endAccountId:q.endAccountId,reason:q.reason,date:q.date,description:q.description,amount:q.amount})),
+  flags:ws.flags.slice(-50).map(f=>({ledgerId:f.ledgerId,reason:f.reason,date:f.date,description:f.description,amountMinor:f.amountMinor})),
   webhook:{secretConfigured:extra.webhookSecret,verifyCode:extra.verify,lastEventAt:extra.lastEvent?.at??null,lastEventType:extra.lastEvent?.type??null,jobs:extra.jobs},
  };
 }

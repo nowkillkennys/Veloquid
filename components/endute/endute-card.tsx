@@ -4,7 +4,8 @@ import { ChevronRight, ExternalLink } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { btn, focus } from "@/components/settings/frame";
 import { ago } from "@/lib/monzo/model";
-import { DISCONNECT_NOTE, ENDUTE_PORTAL, SYNC_NOW_NOTE, incompleteText, pauseText, renewalText, statusLabel, type EnduteStatus } from "@/lib/endute/model";
+import { DISCONNECT_NOTE, ENDUTE_PORTAL, SYNC_NOW_NOTE, flagReason, incompleteText, pauseText, quarantineReason, renewalText, statusLabel, type EnduteStatus } from "@/lib/endute/model";
+import { cash } from "@/lib/monzo/model";
 import { enduteCommand, readEnduteStatus } from "@/lib/client/endute";
 const note = "text-xs text-muted-foreground";
 
@@ -36,14 +37,20 @@ export function EnduteCard({ userId, onNavigate, reload }: { userId: string; onN
       {status?.configured && status.ready && (<>
         {pauseText(status.pause) && <p role="alert" className="text-sm text-danger">{pauseText(status.pause)}</p>}
         {incomplete && <p role="alert" className="text-sm text-danger">{incomplete}</p>}
-        {(status.quarantineCount ?? 0) > 0 && <p className={note}>{status.quarantineCount} row(s) set aside for review (they never reach your history).</p>}
-        {(status.flagCount ?? 0) > 0 && <p className={note}>{status.flagCount} possible transfer(s) need a look; none were paired automatically.</p>}
+        {(status.quarantine ?? []).length > 0 && (<>
+          <h3 className="mt-2 text-sm font-semibold">Rows set aside</h3>
+          <p className={note}>These never reach your history. Dismissing one lets the account resume: an unreadable row is ignored from then on; a conflicting row keeps your saved version.</p>
+          <ul className="m-0 list-none p-0 text-sm">{status.quarantine!.map((q) => <li key={q.key} className="flex items-start justify-between gap-2 py-1"><span className="min-w-0">{q.date ?? "No date"} · {q.description ?? "No description"} · {q.amount ?? "no amount"}<small className="block text-xs text-muted-foreground">{quarantineReason(q.reason)}</small></span><button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { await enduteCommand(userId, "items", { action: "dismiss_quarantine", key: q.key }); })}>Dismiss</button></li>)}</ul></>)}
+        {(status.flags ?? []).length > 0 && (<>
+          <h3 className="mt-2 text-sm font-semibold">Possible transfers to check</h3>
+          <p className={note}>None were paired automatically. Accepting leaves the entry as it is. To treat one as a transfer, exclude it from reports in Spending.</p>
+          <ul className="m-0 list-none p-0 text-sm">{status.flags!.map((f) => <li key={f.ledgerId} className="flex items-start justify-between gap-2 py-1"><span className="min-w-0">{f.date ?? ""} · {f.description ?? "Entry"} · {f.amountMinor ? cash(f.amountMinor) : ""}<small className="block text-xs text-muted-foreground">{flagReason(f.reason)}</small></span><button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { await enduteCommand(userId, "items", { action: "accept_flag", ledgerId: f.ledgerId }); })}>Accept</button></li>)}</ul></>)}
         <h3 className="mt-2 text-sm font-semibold">Connections in Endute</h3>
         {(status.connections ?? []).length === 0 ? <p className={note}>None read yet. Use Review accounts &amp; import.</p> : (
           <ul className="m-0 list-none p-0 text-sm">{status.connections!.map((c) => <li key={c.id}>{c.institution} · {statusLabel(c.status)}{c.sandbox ? " · sandbox" : ""}</li>)}</ul>)}
         {linked.length > 0 && (<>
           <h3 className="mt-2 text-sm font-semibold">Linked accounts</h3>
-          <ul className="m-0 list-none p-0 text-sm">{linked.map((a) => <li key={a.id}>{a.institution} · {a.name}<small className="block text-xs text-muted-foreground">Last synced by Endute {ago(a.lastSyncedAt)} · read by Veloquid {ago(a.sync?.lastSuccessAt)}{a.sync?.balance?.asOf ? ` · balance as of ${ago(a.sync.balance.asOf)}${a.sync.balance.rounded ? " (rounded to pence)" : ""}` : ""}</small></li>)}</ul>
+          <ul className="m-0 list-none p-0 text-sm">{linked.map((a) => <li key={a.id}>{a.institution} · {a.name}<small className="block text-xs text-muted-foreground">Last synced by Endute {ago(a.lastSyncedAt)} · read by Veloquid {ago(a.sync?.lastSuccessAt)}{a.sync?.balance?.asOf ? ` · balance as of ${ago(a.sync.balance.asOf)}${a.sync.balance.rounded ? " (rounded to pence)" : ""}` : ""}</small><button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { await enduteCommand(userId, "items", { action: "unlink", endAccountId: a.id }); reload(); return "Unlinked. Saved history is kept and the account can now be edited or removed."; })}>Unlink {a.name}</button></li>)}</ul>
         </>)}
         {renewals.map((a) => <p key={a.id} className="mt-1 text-sm">{renewalText(a.consentRenewalDue)} · {a.institution}</p>)}
         <a href={ENDUTE_PORTAL} target="_blank" rel="noopener noreferrer" className={`mt-1 inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-primary ${focus}`}>Open Endute to link or renew a bank<ExternalLink className="h-4 w-4" aria-hidden /></a>
@@ -61,6 +68,7 @@ export function EnduteCard({ userId, onNavigate, reload }: { userId: string; onN
           <button type="button" className={btn} disabled={busy} onClick={() => onNavigate("#endute")}>Review accounts &amp; import<ChevronRight className="ml-1 inline h-4 w-4" aria-hidden /></button>
           {linked.length > 0 && status.phase !== "disconnected" && <button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { const r = await enduteCommand<{ skipped?: string; imported?: number }>(userId, "refresh"); reload(); return r.skipped ? "Nothing to read right now." : `Read from Endute. ${r.imported ?? 0} new transaction(s).`; })}>Sync now</button>}
           {linked.length > 0 && status.phase !== "disconnected" && <button type="button" className={btn} disabled={busy} onClick={() => setConfirmDisconnect(true)}>Disconnect</button>}
+          {status.phase === "disconnected" && <button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { await enduteCommand(userId, "settings", { resume: true }); return "Reading from Endute again."; })}>Reconnect</button>}
         </div>
       )}
       {linked.length > 0 && <p className={note}>{SYNC_NOW_NOTE}</p>}

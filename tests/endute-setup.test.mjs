@@ -67,3 +67,12 @@ test('consent reminders, live-via-Endute matching and security wording',()=>{
  assert.equal(m.isLiveViaEndute(st,'Barclays'),true);assert.equal(m.isLiveViaEndute(st,'Halifax'),false);assert.equal(m.isLiveViaEndute(st,'Lloyds'),false);assert.equal(m.isLiveViaEndute({...st,configured:false},'Barclays'),false);assert.equal(m.isLiveViaEndute({...st,phase:'disconnected'},'Barclays'),false);assert.equal(m.isLiveViaEndute(null,'Barclays'),false);
  assert.match(m.renewalText('2027-02-12'),/^Renew access in Endute by 12 Feb 2027$/);assert.match(m.enduteSecurityRow({configured:false,ready:false}),/Not configured/);
 });
+test('a webhook secret placed after setup flips the marker flag on the next run (and back if removed)',async()=>{
+ const root=await dir(),answers=[KEY,'','someone'];
+ await runSetup({root,prompt:async()=>answers.shift(),fetchImpl:fakeFetch(),resolveOwner:()=>OWNER,log:()=>{}});
+ const marker=join(root,'.local/endute-enabled.json');assert.equal(JSON.parse(await readFile(marker,'utf8')).webhook,false);
+ await writeFile(join(root,'.local/endute-webhook.key'),WH+'\n',{mode:0o600});
+ const out=collect();await runSetup({root,prompt:async()=>{throw new Error('should not prompt');},fetchImpl:fakeFetch(),log:out.log});
+ const m=JSON.parse(await readFile(marker,'utf8'));assert.equal(m.webhook,true);assert.equal(m.ownerId,OWNER);assert.equal((await stat(marker)).mode&0o777,0o600);assert.match(out.lines.join('\n'),/Webhook setting updated/);
+ await rm(root,{recursive:true});
+});

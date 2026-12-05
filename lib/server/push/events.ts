@@ -54,7 +54,7 @@ async function newTransactions(owner: string) {
     const baseline = await claimSent(c, owner, "tx-baseline");
     const fresh = [];
     for (const t of ledger.transactions) {
-      if (!imported.has(t.id) || t.date < since || t.transferId || t.bankMovement || t.excludeFromReports || t.affectsBalance === false || BigInt(t.amountMinor) === 0n) continue;
+      if (!imported.has(t.id) || t.date < since || t.transferId || t.bankMovement || t.excludeFromReports || BigInt(t.amountMinor) === 0n) continue;
       if (await claimSent(c, owner, "tx:" + t.id)) fresh.push(t);
     }
     await prunePushSent(c, owner);
@@ -112,7 +112,11 @@ export function dailyChecks(owner: string, now = new Date()) {
     const recurring = detectRecurring(data.ledger.transactions, data.planner.events.map((e) => e.name));
     const payday = effectivePayday(nextPayday({ today, events: data.planner.events, recurring, after: "tomorrow" }), prefs?.payday ?? null, today, "tomorrow");
     if (payday && payday.date === tomorrow) messages.push({ type: "payday", key: `payday:${tomorrow}`, message: hide ? { title: "Reminder for tomorrow", body: "Open Veloquid for details.", route: "#dashboard", tag: "payday" } : { title: "Payday tomorrow", body: "Your payday is expected tomorrow.", route: "#dashboard", tag: "payday" } });
-    const consent = await forOwner(owner, async (c) => ((await endutePresent(c)) ? (await loadWorkspace(c, owner)).data.accounts : []));
+    const consent = await forOwner(owner, async (c) => {
+      if (!(await endutePresent(c))) return [];
+      const ws = (await loadWorkspace(c, owner)).data, linked = new Set(ws.mappings.map((m) => m.endAccountId));
+      return ws.accounts.filter((a) => linked.has(a.id)); // reminders only for accounts Veloquid actually reads
+    });
     for (const r of consentReminders(consent, today)) messages.push({ type: "bankConsent", key: r.key, message: { title: "Bank access needs renewing", body: hide ? "Open Veloquid for details." : r.body, route: "#bankconnections", tag: "bankconsent" } });
     for (const m of messages) {
       // Claim only when allowed, so turning a type on later still sends today's reminder once.

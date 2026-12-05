@@ -86,14 +86,14 @@ export function EnduteScreen({ userId, reload, onNavigate }: Props) {
         <Card><CardTitle>Review before saving</CardTitle>
           {review.accounts.map((a) => (<div key={a.endAccountId} className="mb-2 rounded-xl border border-border p-3 text-sm"><strong>{a.name}</strong> · {a.newAccount ? "new account" : "matched account"} · {a.rows} transaction(s)
             {a.balance && <p className={note}>Opening balance from Endute {cash(a.balance.minor)}{a.balance.rounded ? " (rounded to pence)" : ""}{a.balance.asOf ? ` as of ${new Date(a.balance.asOf).toLocaleString("en-GB")}` : ""}</p>}
-            {!a.complete && <p role="alert" className="text-sm text-danger">{a.invalid ? `${a.invalid} row(s) could not be read and will be set aside.` : "History is incomplete."} The balance and checkpoint will not be advanced until a clean run.</p>}</div>))}
-          <p className={note}>{review.rows.length} transaction(s) in total. Transfers between your linked accounts are recognised and kept out of spending; anything ambiguous is flagged, never paired.</p>
+            {!a.complete && <p role="alert" className="text-sm text-danger">{a.invalid ? `${a.invalid} row(s) could not be read and will be set aside.` : "History is incomplete."} The account is still created with the balance Endute reports now, but the sync checkpoint and refreshed balance are held back until a clean run.</p>}</div>))}
+          <p className={note}>{review.rows.length} transaction(s) in total. Rows marked "transfer" below will be paired and kept out of spending; anything ambiguous is flagged, never paired.</p>
           <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-1" />I have reviewed these accounts and transactions and want to save them together.</label>
           <div className="flex gap-2"><button type="button" className={btn} disabled={busy} onClick={() => { setReview(null); setAck(false); }}>Back</button>
             <button type="button" className={primaryBtn} disabled={busy || !ack} onClick={() => void confirm()}>Save import</button></div>
         </Card>
         <Card aria-label="Transactions to import"><CardTitle>Transactions</CardTitle>
-          <ul className="m-0 max-h-[50vh] list-none overflow-y-auto p-0 text-sm">{review.rows.slice(0, 300).map((r) => <li key={r.rowId} className="flex justify-between gap-2 py-1"><span className="min-w-0 truncate">{r.date} · {r.description}</span><span className="tabular">{cash(r.amountMinor)}</span></li>)}</ul>
+          <ul className="m-0 max-h-[50vh] list-none overflow-y-auto p-0 text-sm">{review.rows.slice(0, 300).map((r) => <li key={r.rowId} className="flex justify-between gap-2 py-1"><span className="min-w-0 truncate">{r.date} · {r.description}{r.transfer ? " · transfer (kept out of spending)" : ""}</span><span className="tabular">{cash(r.amountMinor)}</span></li>)}</ul>
           {review.rows.length > 300 && <p className={note}>Showing the first 300 of {review.rows.length}.</p>}
         </Card>
       </>)}

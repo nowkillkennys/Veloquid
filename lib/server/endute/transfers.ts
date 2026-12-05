@@ -35,3 +35,10 @@ export function classifyTransfers(rows:TransferRow[]):TransferResult{
  }
  return {pairs,flags:[...flags].filter(([id])=>!used.has(id)).map(([ledgerId,reason])=>({ledgerId,reason}))};
 }
+/** True for rows that may be one leg of a transfer: transfer-like wording, or an opposite-amount candidate on another linked
+ * account within 3 days. Such rows are never given an Endute category, so a later run can still pair them. */
+export function looksLikeTransfer(a:TransferRow,rows:TransferRow[]):boolean{
+ if(COST.test(a.text))return false;
+ if(HINT.test(a.text))return true;
+ return rows.some(b=>b.ledgerId!==a.ledgerId&&b.endAccountId!==a.endAccountId&&!COST.test(b.text)&&BigInt(b.amountMinor)===-BigInt(a.amountMinor)&&BigInt(a.amountMinor)!==0n&&Math.abs(day(b.date)-day(a.date))<=3);
+}

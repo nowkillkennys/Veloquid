@@ -25,7 +25,7 @@ CREATE TABLE endute_jobs (
  event_id text NOT NULL CHECK(char_length(event_id)<=200),
  kind text NOT NULL CHECK(kind IN ('refresh','status')),
  payload jsonb NOT NULL CHECK(octet_length(payload::text)<=65536),
- status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','done','failed')),
+ status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','running','done','failed')),
  attempts integer NOT NULL DEFAULT 0 CHECK(attempts>=0),
  next_attempt_at timestamptz NOT NULL DEFAULT now(),
  created_at timestamptz NOT NULL DEFAULT now(),

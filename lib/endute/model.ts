@@ -2,18 +2,23 @@
 export const ENDUTE_PORTAL = "https://connect.endute.com";
 export interface EnduteIncomplete { reason: string; count: number; at: string }
 export interface EnduteAccountView { id: string; institution: string; name: string; maskedIdentifier: string | null; type: string; status: string | null; sandbox: boolean; lastSyncedAt: string | null; consentRenewalDue: string | null; linkedAccountId: string | null; sync: { lastSuccessAt: string | null; incomplete: EnduteIncomplete | null; balance: { asOf: string | null; rounded: boolean } | null } | null }
+export interface QuarantineItem { key: string; endAccountId: string; reason: string; date: string | null; description: string | null; amount: string | null }
+export interface FlagItem { ledgerId: string; reason: string; date: string | null; description: string | null; amountMinor: string | null }
+export const quarantineReason = (r: string) => r === "conflict" ? "Conflicts with your saved version" : r === "currency" ? "Not in GBP" : r === "bad_amount" ? "Unreadable amount" : "Unreadable row";
+export const flagReason = (r: string) => r === "one_sided" ? "Looks like a transfer but no matching leg was found" : "Several possible matches; not paired";
 export interface EnduteStatus {
   configured: boolean; ready: boolean; phase?: "active" | "disconnected"; pause?: string | null;
   settings?: { autoRefresh: boolean; useCategories: boolean; allowSandbox: boolean };
   snapshotAt?: string | null; hasReview?: boolean; lastRun?: { at: string; trigger: string; imported: number; transfers: number; ok: boolean; error: string | null } | null;
   connections?: { id: string; institution: string; status: string; expiresAt: string | null; sandbox: boolean }[];
   accounts?: EnduteAccountView[]; quarantineCount?: number; flagCount?: number;
+  quarantine?: QuarantineItem[]; flags?: FlagItem[];
   webhook?: { secretConfigured: boolean; verifyCode: { code: string; expiresAt: string } | null; lastEventAt: string | null; lastEventType: string | null; jobs: { queued: number; failed: number } };
 }
 export interface DiscoveryAccount { id: string; institution: string; name: string; maskedIdentifier: string | null; type: string; sandbox: boolean; eligible: boolean; reason: string | null; defaultAction: "create" | "skip"; duplicateOfDirect: boolean; linkedAccountId: string | null }
 export interface Discovery { version: number; accounts: DiscoveryAccount[]; localAccounts: { id: string; name: string; kind: string; version: number }[]; connections: { institution: string; status: string }[] }
 export interface ReviewAccount { endAccountId: string; action: "create" | "match"; name: string; type: string; newAccount: boolean; balance: { minor: string; asOf: string | null; rounded: boolean } | null; invalid: number; complete: boolean; rows: number }
-export interface Review { version: number; previewId: string; digest: string; useCategories: boolean; autoRefresh: boolean; accounts: ReviewAccount[]; rows: { rowId: string; endAccountId: string; date: string; description: string; amountMinor: string; category: string | null }[] }
+export interface Review { version: number; previewId: string; digest: string; useCategories: boolean; autoRefresh: boolean; accounts: ReviewAccount[]; rows: { rowId: string; endAccountId: string; date: string; description: string; amountMinor: string; category: string | null; transfer?: boolean }[] }
 
 const norm = (v: string) => v.normalize("NFKC").toLocaleLowerCase("en-GB").replace(/[^a-z0-9]+/g, " ").trim();
 /** "Live via Endute" only for institutions actually present in /v1/connections (never from marketing coverage). */

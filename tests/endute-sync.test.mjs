@@ -11,6 +11,8 @@ const stubs={
  'lib/server/balance-snapshots.ts':{captureBalanceSnapshot:async()=>{}},
  'lib/server/tags.ts':{loadTags:async()=>({rules:[],tags:[],version:0})},
  'lib/server/encryption.ts':{open:e=>e,seal:v=>v,fingerprint:v=>JSON.stringify(v)},
+ 'lib/server/monzo/imports.ts':{assertMonzoAccountUnlinked:async()=>{}},
+ 'lib/server/endute/guard.ts':{assertEnduteAccountUnlinked:async()=>{}},
  'lib/server/banking/service.ts':{assertAccountUnlinked:async()=>{}},
  'lib/server/banking/runtime-storage.ts':{bankLock:async()=>{}},
  'lib/server/monzo/storage.ts':{listMonzoStates:async()=>[],monzoSchemaReady:async()=>false},
@@ -40,9 +42,9 @@ test('import de-duplicates on the Endute id across runs and keeps manual edits',
 });
 test('incomplete run (invalid rows) quarantines, imports valid rows, holds checkpoint and balance',async()=>{
  const base=ws({syncs:[{endAccountId:E1,checkpoint:'2026-10-20',lastFullAt:null,lastRunAt:null,lastSuccessAt:null,incomplete:null,balance:{minor:'100',asOf:null,rounded:false,original:'1'}}]});
- const r=await run(base,[],[read(E1,[row(1,'-500','2026-11-02')],{bad:[{id:T(77),reason:'invalid_row'}],complete:false,balance:{minor:'999',asOf:null,rounded:false,original:'9.99'}})]);
+ const r=await run(base,[],[read(E1,[row(1,'-500','2026-11-02')],{bad:[{id:T(77),key:T(77),reason:'invalid_row',date:'2026-11-02',description:'junk',amount:'x'}],complete:true,balance:{minor:'999',asOf:null,rounded:false,original:'9.99'}})]);
  const s=r.data.syncs.find(x=>x.endAccountId===E1);
- assert.equal(r.imported,1);assert.equal(r.data.quarantine.length,1);assert.equal(r.data.quarantine[0].txId,T(77));
+ assert.equal(r.imported,1);assert.equal(r.data.quarantine.length,1);assert.equal(r.data.quarantine[0].txId,T(77));assert.equal(r.data.quarantine[0].description,'junk');
  assert.equal(s.checkpoint,'2026-10-20','checkpoint held');assert.equal(s.balance.minor,'100','balance held');assert.equal(s.incomplete.reason,'invalid_rows');assert.equal(r.data.lastRun.ok,false);
  const clean=await run(r.data,stored,[read(E1,[row(1,'-500','2026-11-02')],{balance:{minor:'999',asOf:null,rounded:false,original:'9.99'}})]);
  const c=clean.data.syncs.find(x=>x.endAccountId===E1);assert.equal(c.checkpoint,'2026-11-02');assert.equal(c.incomplete,null);assert.equal(clean.data.quarantine.length,0);
