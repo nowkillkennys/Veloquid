@@ -25,3 +25,11 @@ test('dark token blocks (.dark and prefers-color-scheme) stay identical',()=>{
   assert.ok(decls(cls).length>10);
   assert.deepEqual(decls(media),decls(cls));
 });
+
+test('layout breakpoints in theme.css match lib/ui/layout.ts',()=>{
+  const css=readFileSync('app/theme.css','utf8');
+  const {BREAKPOINTS,PANE_QUERY}=loadTs('lib/ui/layout.ts');
+  assert.equal(css.match(/--breakpoint-duo:\s*(\d+)px/)[1],String(BREAKPOINTS.duo));
+  assert.equal(css.match(/--breakpoint-pane:\s*(\d+)px/)[1],String(BREAKPOINTS.pane));
+  assert.equal(PANE_QUERY,'(min-width: 900px)');
+});

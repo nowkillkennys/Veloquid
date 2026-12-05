@@ -34,6 +34,15 @@ export function perDayAllowance(afterMinor: bigint, today: string, payday: strin
   return (afterMinor / BigInt(days) / 100n) * 100n;
 }
 
+/** The line under the gauge: "£70 a day is safe to spend", "Less than £1 a day until payday", or null when nothing is left or there is no payday ahead (the covered/short headline says the rest). */
+export function perDayText(afterMinor: bigint, today: string, payday: string | null | undefined): string | null {
+  if (afterMinor <= 0n) return null;
+  const perDay = perDayAllowance(afterMinor, today, payday);
+  if (perDay === null) return null;
+  if (perDay < 100n) return "Less than £1 a day until payday";
+  return `${wholePounds(perDay)} a day is safe to spend`;
+}
+
 /** Most recent payday on or before today: the last income matching a detected recurring income, else a month before the next payday, else the 1st of this month. */
 export function lastPayday(input: { today: string; transactions: LedgerTx[]; recurring: RecurringItem[]; nextPayday?: string | null }): string {
   const incomes = new Set(input.recurring.filter((r) => r.direction === "in").map((r) => normalName(r.name)));

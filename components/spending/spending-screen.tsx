@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildTransactionTags, bulkTagTargets, postLedgerCommand } from "@/lib/client/ledger-command";
@@ -12,7 +12,7 @@ import { monthSummary, signedText } from "@/lib/spending/tidy";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 import { Money } from "@/components/tidy/money";
 import { TxRow } from "@/components/tidy/tx-row";
-import { DayHeading, Failed, h1Cls, Loading, pageCls } from "@/components/tidy/section";
+import { DayHeading, Failed, h1Cls, Loading, pageCls, selectedRowCls } from "@/components/tidy/section";
 import { fieldCls, moreCls, quietCls, TidyLink, Toggle } from "@/components/tidy/link";
 import { cn } from "@/lib/utils";
 
@@ -25,15 +25,17 @@ export function presetSpendingCategory(category: string, month?: string) { lastS
 /** Opens Spending searching for a merchant/description (e.g. from the Spend report), optionally in a given month. */
 export function presetSpendingSearch(search: string, month?: string) { lastState.search = search; lastState.category = ""; lastState.accountId = ""; lastState.direction = "all"; if (month) lastState.month = month; else delete lastState.month; }
 let pendingNote = "";
-/** One-shot status note shown the next time Spending renders (e.g. after a detail was already removed). */
-export function setSpendingNote(message: string) { pendingNote = message; }
+let noteListener: ((message: string) => void) | null = null;
+/** One-shot status note shown the next time Spending renders (e.g. after a detail was already removed), or at once when the list is already showing beside the detail. */
+export function setSpendingNote(message: string) { if (noteListener) noteListener(message); else pendingNote = message; }
 const today = () => new Date().toLocaleDateString("en-CA");
 const DIRECTIONS = [["all", "All"], ["out", "Out"], ["in", "In"]] as const;
 const monthBtn = "inline-flex h-11 w-11 items-center justify-center rounded text-muted-foreground cursor-pointer hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30";
 
-export function SpendingScreen({ userId, data, state, error, stale = false, reload, onNavigate, onOpenTransaction }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
+export function SpendingScreen({ userId, data, state, error, stale = false, reload, onNavigate, onOpenTransaction, selectedId }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void; selectedId?: string | null }) {
   const [flash0] = useState(() => { const m = pendingNote; pendingNote = ""; return m; });
   const [saved, setSaved] = useState("");
+  useEffect(() => { noteListener = setSaved; return () => { if (noteListener === setSaved) noteListener = null; }; }, []);
   const [adding, setAdding] = useState<"transaction" | "transfer" | null>(null);
   const flash = saved || flash0;
   const [selecting, setSelecting] = useState(false);
@@ -166,7 +168,7 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
               {g.rows.map((r) => (
                 <li key={r.id} className="flex items-center gap-1">
                   {selecting && <label className="flex h-11 w-9 shrink-0 cursor-pointer items-center justify-start"><input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="h-5 w-5 accent-[var(--accent)]" /></label>}
-                  <TxRow data-tx-id={r.id} onClick={() => (selecting ? toggle(r.id) : onOpenTransaction(r.id))} name={r.name} amountMinor={r.amountMinor}
+                  <TxRow data-tx-id={r.id} aria-current={r.id === selectedId ? "true" : undefined} className={r.id === selectedId ? selectedRowCls : undefined} onClick={() => (selecting ? toggle(r.id) : onOpenTransaction(r.id))} name={r.name} amountMinor={r.amountMinor}
                     detail={[r.category, r.accountName, ...r.tags].filter(Boolean).join(", ")} />
                 </li>
               ))}

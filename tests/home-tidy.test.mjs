@@ -16,6 +16,18 @@ test('per-day allowance floors to whole pounds and needs a payday ahead',()=>{
   assert.equal(t.perDayAllowance(99n,'2026-12-05','2026-12-06'),0n);
 });
 
+test('per-day line: under £1 says so, nothing left or no payday omits it',()=>{
+  assert.equal(t.perDayText(148620n,'2026-12-05','2026-12-26'),'£70 a day is safe to spend');
+  assert.equal(t.perDayText(100n,'2026-12-05','2026-12-06'),'£1 a day is safe to spend');
+  assert.equal(t.perDayText(99n,'2026-12-05','2026-12-06'),'Less than £1 a day until payday');
+  assert.equal(t.perDayText(1999n,'2026-12-05','2026-12-26'),'Less than £1 a day until payday'); // £19.99 / 21 days
+  assert.equal(t.perDayText(0n,'2026-12-05','2026-12-26'),null);
+  assert.equal(t.perDayText(-500n,'2026-12-05','2026-12-26'),null);
+  assert.equal(t.perDayText(148620n,'2026-12-05',null),null);
+  assert.equal(t.perDayText(148620n,'2026-12-05','2026-12-05'),null);
+  assert.equal(t.perDayText(1234567n,'2026-12-05','2026-12-06'),'£12,345 a day is safe to spend');
+});
+
 test('calendar: Monday-first blanks, day totals follow the month spending rules, bills only today/future',()=>{
   const tags=tagMap([]),dashboardTagIds=['tag-2','tag-4','tag-5'];
   const transactions=[tx('a','2026-12-01',-1200),tx('b','2026-12-01',-300,'tag-5'),tx('c','2026-12-02',-5000,'tag-2',{excludeFromReports:true}),

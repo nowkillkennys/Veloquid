@@ -18,7 +18,7 @@ export function PillDock({ active, onNavigate, onAsk, highlights }: { highlights
   const AskIcon = ICONS.ask;
   const item = "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] text-muted-foreground cursor-pointer";
   return (
-    <div className="xl:hidden">
+    <div className="duo:hidden">
       {peek && <button tabIndex={-1} aria-label="Close menu" className="fixed inset-0 z-40 bg-overlay cursor-default" onClick={() => setOpen(null)} />}
       {peek && (
         <div role="group" aria-label={peek.label} className="fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 rounded-3xl bg-card px-5 py-2 text-card-foreground shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in-0">

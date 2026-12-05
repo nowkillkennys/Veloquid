@@ -9,7 +9,7 @@ import type { HomeAccount, HomeData } from "@/lib/home/types";
 import { budgetProgress, budgetWindow, type BudgetSet, type Progress } from "@/lib/budgets/model";
 import { accountTotals } from "@/lib/accounts/groups";
 import { kindLabels } from "@/lib/domain/accounts";
-import { billsCoverage, billsWindow, cadenceText, coverageSummary, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, perDayAllowance, ringSlices, walletAccounts, walletLine, wholePounds as pounds, type CalendarDay, type GaugeTone } from "@/lib/home/tidy";
+import { billsCoverage, billsWindow, cadenceText, coverageSummary, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, perDayText, ringSlices, walletAccounts, walletLine, wholePounds as pounds, type CalendarDay, type GaugeTone } from "@/lib/home/tidy";
 import { bankGradient, walletStyle } from "@/lib/ui/bank-style";
 import { presetSpendingCategory } from "@/components/spending/spending-screen";
 import { cn } from "@/lib/utils";
@@ -37,7 +37,7 @@ function Gauge({ afterMinor, fraction, tone, label }: { afterMinor: bigint; frac
   const pitch = SWEEP / SEGMENTS, pad = ((SW + 5) / (2 * Math.PI * R)) * 360;
   const colour = tone === "low" ? "var(--accent)" : "var(--money-in)";
   return (
-    <div role="img" aria-label={label} className="relative mx-auto w-[240px] max-w-full shrink-0">
+    <div role="img" aria-label={label} className="relative mx-auto w-[208px] max-w-full shrink-0 sm:w-[240px]">
       <svg viewBox="0 0 240 212" className="block w-full" aria-hidden>
         {Array.from({ length: SEGMENTS }, (_, i) => {
           const start = -SWEEP / 2 + i * pitch + pad / 2, end = -SWEEP / 2 + (i + 1) * pitch - pad / 2;
@@ -48,7 +48,7 @@ function Gauge({ afterMinor, fraction, tone, label }: { afterMinor: bigint; frac
       </svg>
       <div className="pointer-events-none absolute inset-x-0 top-[30%] text-center">
         <p className="m-0 text-sm text-muted-foreground">Left to spend</p>
-        <p className={cn("m-0 mt-0.5 text-[34px] font-semibold leading-none tracking-[-0.03em]", tone === "negative" && "text-danger")}><Money minor={afterMinor} /></p>
+        <p className={cn("m-0 mt-0.5 text-[30px] font-semibold sm:text-[34px] leading-none tracking-[-0.03em]", tone === "negative" && "text-danger")}><Money minor={afterMinor} /></p>
       </div>
     </div>
   );
@@ -130,7 +130,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
     return {
       t, thisMonth, month, last, windowPayday, until, balance, spentSince, budgetFor, recent, tags,
       gauge: gaugeState(balance.afterMinor, spentSince),
-      perDay: perDayAllowance(balance.afterMinor, t, windowPayday?.date),
+      perDay: perDayText(balance.afterMinor, t, windowPayday?.date),
       wallet: walletAccounts(data.accounts),
       totals: accountTotals(data.accounts),
       calendar: calendarMonth({ month: thisMonth, today: t, spend: spendingByDay({ ...base, month: thisMonth }), events: data.events }),
@@ -148,30 +148,30 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
     <div className="p-6 text-center"><p role="alert" className="mb-3 text-base">{error}</p>
       <button onClick={reload} className="rounded text-base text-accent cursor-pointer hover:underline underline-offset-4">Try again</button></div>
   );
-  if (!view) return <div role="status" aria-label="Loading your money summary" className="space-y-6 px-5 py-10 lg:px-16" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-24 max-w-xl animate-pulse rounded-2xl bg-muted motion-reduce:animate-none" />)}</div>;
+  if (!view) return <div role="status" aria-label="Loading your money summary" className="space-y-6 px-5 py-10 duo:px-8 xl:px-16" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-24 max-w-xl animate-pulse rounded-2xl bg-muted motion-reduce:animate-none" />)}</div>;
 
   const { balance, windowPayday, month, last, gauge, perDay, coverage, totals } = view;
   const diff = month.totalMinor - last.totalMinor, abs = (v: bigint) => (v < 0n ? -v : v);
   const summary = coverageSummary(coverage, !!windowPayday);
-  const gaugeLabel = `Left to spend after bills: ${formatMinor(balance.afterMinor)}.${gauge.tone === "negative" ? (coverage.count > 0 ? " Bills are more than you have." : " Your current accounts are overdrawn.") : ` About ${Math.round(gauge.fraction * 100)}% of your money since payday is left.`}${perDay !== null ? ` ${pounds(perDay)} a day is safe to spend.` : ""}${windowPayday ? ` Payday ${dayMonth(windowPayday.date)}.` : ""}`;
+  const gaugeLabel = `Left to spend after bills: ${formatMinor(balance.afterMinor)}.${gauge.tone === "negative" ? (coverage.count > 0 ? " Bills are more than you have." : " Your current accounts are overdrawn.") : ` About ${Math.round(gauge.fraction * 100)}% of your money since payday is left.`}${perDay ? ` ${perDay}.` : ""}${windowPayday ? ` Payday ${dayMonth(windowPayday.date)}.` : ""}`;
   const groups: { heading: string; rows: typeof view.recent }[] = [];
   for (const tx of view.recent) { const h = dayHeading(tx.date.slice(0, 10), view.t); const g = groups.at(-1); if (g && g.heading === h) g.rows.push(tx); else groups.push({ heading: h, rows: [tx] }); }
 
   return (
-    <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-x-[88px] px-5 pb-16 pt-8 lg:grid-cols-2 lg:px-16 lg:pt-14">
+    <div className="mx-auto grid max-w-[1240px] grid-cols-1 px-5 pb-16 pt-1 sm:max-w-[680px] sm:pt-6 duo:max-w-[1240px] duo:grid-cols-2 duo:gap-x-8 duo:px-8 duo:pt-10 lg:gap-x-16 lg:px-12 xl:gap-x-[88px] xl:px-16 xl:pt-14">
       {/* 1. Hero: safe-to-spend gauge with the sentence beside it */}
-      <header className="mb-14 flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-12 lg:col-span-2">
+      <header className="mb-8 flex flex-col items-center gap-3 sm:mb-14 sm:flex-row sm:items-center sm:gap-12 duo:col-span-2">
         <div className="flex flex-col items-center">
           <Gauge afterMinor={balance.afterMinor} fraction={gauge.fraction} tone={gauge.tone} label={gaugeLabel} />
-          {perDay !== null && <p aria-hidden className="m-0 -mt-6 text-base">{pounds(perDay)} a day is safe to spend</p>}
+          {perDay && <p aria-hidden className="m-0 -mt-5 text-base sm:-mt-6">{perDay}</p>}
           {windowPayday && <p aria-hidden className="m-0 mt-0.5 text-sm text-muted-foreground">Payday {dayMonth(windowPayday.date)}</p>}
         </div>
         <div className="min-w-0 text-center sm:text-left">
           {/* The gauge carries the amount; this is one calm line, not a second headline. */}
-          <h1 className={`m-0 max-w-[30ch] text-[22px] font-semibold leading-snug tracking-[-0.015em] ${summary.tone === "short" ? "text-danger" : ""}`}>
+          <h1 className={`m-0 max-w-[30ch] text-[20px] font-semibold sm:text-[22px] leading-snug tracking-[-0.015em] ${summary.tone === "short" ? "text-danger" : ""}`}>
             {summary.headline}
           </h1>
-          <p className="m-0 mt-3 text-[13px] text-muted-foreground">
+          <p className="m-0 mt-1.5 text-[13px] text-muted-foreground sm:mt-3">
             {stale && <span role="status">Couldn&rsquo;t refresh, showing your last update. </span>}
             {view.fresh && <>Balances updated {relativeTime(view.fresh, new Date())}</>}
           </p>
@@ -179,7 +179,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
       </header>
 
       {/* 2. Accounts */}
-      <section aria-labelledby="home-accounts" className="mb-14 min-w-0 lg:mb-16">
+      <section aria-labelledby="home-accounts" className="mb-14 min-w-0 xl:mb-16">
         <h2 id="home-accounts" className={h2}>Your accounts</h2>
         <Wallet accounts={view.wallet} onOpen={onOpenAccount} />
         <dl className="m-0 mt-1.5 flex flex-wrap gap-x-7 gap-y-2 text-[15px] text-muted-foreground">
@@ -190,7 +190,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
       </section>
 
       {/* 3. Calendar */}
-      <section aria-labelledby="home-month" className="mb-14 min-w-0 lg:mb-16">
+      <section aria-labelledby="home-month" className="mb-14 min-w-0 xl:mb-16">
         <h2 id="home-month" className={h2}>{monthName(view.thisMonth)}</h2>
         <p className={lede}>What each day cost. Outlined days have a bill due.</p>
         <Calendar days={view.calendar} label={`${monthName(view.thisMonth)} spending by day`} />
@@ -198,7 +198,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
       </section>
 
       {/* 4. Coming up */}
-      <section aria-labelledby="home-bills" className="mb-14 min-w-0 lg:mb-16">
+      <section aria-labelledby="home-bills" className="mb-14 min-w-0 xl:mb-16">
         <h2 id="home-bills" className={h2}>Coming up</h2>
         <CoverageLine coverage={coverage} hasPayday={!!windowPayday} className="mb-3.5 mt-3" />
         <ul className="m-0 list-none p-0">
@@ -220,7 +220,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
       </section>
 
       {/* 5. Where it went */}
-      <section aria-labelledby="home-where" className="mb-14 min-w-0 lg:mb-16">
+      <section aria-labelledby="home-where" className="mb-14 min-w-0 xl:mb-16">
         <h2 id="home-where" className={h2}>Where it went</h2>
         <p className={lede}>{monthName(view.thisMonth)} so far</p>
         {month.categories.length > 0
@@ -256,7 +256,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
       </section>
 
       {/* 6. Recent */}
-      <section aria-labelledby="home-recent" className="mb-14 min-w-0 lg:mb-16">
+      <section aria-labelledby="home-recent" className="mb-14 min-w-0 xl:mb-16">
         <h2 id="home-recent" className={h2}>Recent</h2>
         <p className={lede}>Across all your accounts</p>
         {groups.length === 0 && <p className="m-0 text-base text-muted-foreground">No transactions yet.</p>}

@@ -79,3 +79,10 @@
 }
 @utility bg-hero { background-image: linear-gradient(135deg, var(--hero-from), var(--hero-to)); }
 @utility tabular { font-variant-numeric: tabular-nums; }
+/* Layout breakpoints (keep in step with lib/ui/layout.ts):
+   duo  = side rail, no pill dock, Home in two columns (open iPhone Duo and up);
+   pane = list + detail side by side on Spending and Accounts. */
+@theme {
+  --breakpoint-duo: 720px;
+  --breakpoint-pane: 900px;
+}
