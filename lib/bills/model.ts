@@ -7,9 +7,9 @@ export type Frequency = "One-off" | "Daily" | "Weekly" | "Monthly" | "Yearly";
 export const FREQUENCIES: readonly Frequency[] = ["One-off", "Daily", "Weekly", "Monthly", "Yearly"];
 export type Scope = "one" | "following" | "all";
 export const SCOPES: readonly { value: Scope; label: string }[] = [
-  { value: "one", label: "Only this prediction" },
+  { value: "one", label: "Only this bill" },
   { value: "following", label: "This and all that follow" },
-  { value: "all", label: "All predictions in series" },
+  { value: "all", label: "All bills in the series" },
 ];
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 export const PROJECTION_DAYS = 30;
@@ -45,12 +45,12 @@ export function poundsText(minor: string): string {
 
 /** Returns a user message, or null when valid (limits mirror the server's create/update checks). */
 export function validatePrediction(input: PredictionInput, create: boolean, accountIds: Set<string>): string | null {
-  if (!input.name.trim() || input.name.length > 60) return "Enter a prediction name with 1–60 characters";
+  if (!input.name.trim() || input.name.length > 60) return "Enter a bill name with 1–60 characters";
   if (parseAmount(input.amount) === null) return AMOUNT_ERROR;
   if (!validDate(input.date)) return "Enter a valid date from 1900 to 9999";
   if (!input.account || !accountIds.has(input.account)) return "Choose an account";
   if (!create) return null;
-  if (!FREQUENCIES.includes(input.frequency)) return "Choose a prediction frequency";
+  if (!FREQUENCIES.includes(input.frequency)) return "Choose how often the bill repeats";
   if (!Number.isInteger(input.interval) || input.interval < 1 || input.interval > 12 || !Number.isInteger(input.count) || input.count < 1 || input.count > 24) return "Use an interval of 1–12 and 1–24 occurrences";
   if (input.end && !validDate(input.end)) return "Enter a valid date from 1900 to 9999";
   if (input.end && input.end < input.date) return "Series end must be on or after its start";

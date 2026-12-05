@@ -1,13 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { poundsFromMinor } from "@/lib/client/account-update";
 import { buildTransactionUpdate, postLedgerCommand, type TransactionChanges } from "@/lib/client/ledger-command";
 import type { HomeAccount, LedgerTx, TagLike } from "@/lib/home/types";
-import { lbl } from "@/components/settings/frame";
-
-const field = "min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator disabled:opacity-60";
-const check = "flex min-h-[44px] items-start gap-2 py-2 text-sm cursor-pointer";
+import { checkCls as check, fieldCls as field, labelCls as lbl, quietCls, solidCls } from "@/components/tidy/link";
 const AMOUNT = /^\d{1,7}(\.\d{1,2})?$/;
 
 function Form({ tx, ledgerVersion, userId, accounts, tags, onClose, onSaved, onConflict }: { tx: LedgerTx; ledgerVersion: number; userId: string; accounts: HomeAccount[]; tags: TagLike[]; onClose: () => void; onSaved: () => void; onConflict: () => void }) {
@@ -64,10 +62,10 @@ function Form({ tx, ledgerVersion, userId, accounts, tags, onClose, onSaved, onC
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-3" noValidate>
+    <form onSubmit={save} className="flex flex-col gap-4" noValidate>
       <div><label htmlFor="et-name" className={lbl}>Description</label>
         <input id="et-name" value={name} maxLength={80} onChange={(e) => set(setName)(e.target.value)} className={field} /></div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
         <div><label htmlFor="et-amount" className={lbl}>Amount (£)</label>
           <input id="et-amount" type="text" inputMode="decimal" value={amount} onChange={(e) => set(setAmount)(e.target.value)} className={field} /></div>
         <div><label htmlFor="et-direction" className={lbl}>Direction</label>
@@ -84,14 +82,14 @@ function Form({ tx, ledgerVersion, userId, accounts, tags, onClose, onSaved, onC
           {tags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
       <div><label htmlFor="et-notes" className={lbl}>Notes</label>
         <input id="et-notes" value={notes} maxLength={200} onChange={(e) => set(setNotes)(e.target.value)} className={field} /></div>
-      <label className={check}><input type="checkbox" checked={account ? affects : false} disabled={!account} onChange={(e) => set(setAffects)(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" /><span>Update the recorded account balance when not already included in a balance anchor</span></label>
-      <label className={check}><input type="checkbox" checked={exclude} onChange={(e) => set(setExclude)(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" /><span>Exclude from spending and income reports (for example, an internal transfer)</span></label>
-      <p className="text-xs text-muted-foreground">Leave the balance option off for historical statement entries already reflected in your recorded balance. Edits reverse the old posted effect before applying the new details; entries already in a reviewed statement or balance anchor are not counted twice.</p>
-      {changed && <p role="alert" className="text-sm text-danger">Transactions were updated while you were editing — saving will be refused so you can reload and re-apply your changes</p>}
+      <label className={check}><input type="checkbox" checked={account ? affects : false} disabled={!account} onChange={(e) => set(setAffects)(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" /><span>Update the recorded account balance when not already included in a balance anchor</span></label>
+      <label className={check}><input type="checkbox" checked={exclude} onChange={(e) => set(setExclude)(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" /><span>Exclude from spending and income reports (for example, an internal transfer)</span></label>
+      <p className="m-0 text-sm text-muted-foreground">Leave the balance option off for historical statement entries already reflected in your recorded balance. Edits reverse the old posted effect before applying the new details; entries already in a reviewed statement or balance anchor are not counted twice.</p>
+      {changed && <p role="alert" className="text-sm text-danger">Transactions were updated while you were editing. Saving will be refused so you can reload and re-apply your changes.</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <div className="flex gap-2">
-        <button type="button" onClick={onClose} className="min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Cancel</button>
-        <button type="submit" disabled={busy} className="min-h-[44px] flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">{busy ? "Saving…" : "Save transaction"}</button>
+      <div className="mt-1 flex items-center justify-end gap-6">
+        <button type="button" onClick={onClose} className={cn(quietCls, "text-base")}>Cancel</button>
+        <button type="submit" disabled={busy} className={solidCls}>{busy ? "Saving…" : "Save transaction"}</button>
       </div>
     </form>
   );
@@ -108,7 +106,7 @@ export function EditTransactionSheet({ tx, ledgerVersion, userId, accounts, tags
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>Edit transaction — {tx.name}</SheetTitle><SheetDescription>Changes are saved to your workspace</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle>Edit transaction</SheetTitle><SheetDescription>{tx.name}. Changes are saved to your workspace.</SheetDescription></SheetHeader>
         {open && <Form tx={tx} ledgerVersion={ledgerVersion} userId={userId} accounts={accounts} tags={tags} onClose={() => onOpenChange(false)} onSaved={onSaved} onConflict={onConflict} />}
       </SheetContent>
     </Sheet>

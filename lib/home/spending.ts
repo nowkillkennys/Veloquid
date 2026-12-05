@@ -53,6 +53,17 @@ export function spendingForMonth(input: SpendInput & { month: string }) {
 export function spendingBetween(input: SpendInput & { startDate: string; endDate: string }) {
   return summarise(input, (d) => { const day = d.slice(0, 10); return day >= input.startDate && day <= input.endDate; });
 }
+/** Spend per day ("YYYY-MM-DD" → pence) for one month ("YYYY-MM"), using exactly the same rules as spendingForMonth. */
+export function spendingByDay(input: SpendInput & { month: string }): Map<string, bigint> {
+  const names = new Set(input.dashboardTagIds.map((id) => input.tags.get(id)?.name).filter(Boolean) as string[]);
+  const days = new Map<string, bigint>();
+  for (const t of input.transactions) {
+    if (!t.date.startsWith(input.month)) continue;
+    const c = spendContribution(t, input.tags, names);
+    if (c) { const d = t.date.slice(0, 10); days.set(d, (days.get(d) ?? 0n) + c.spent); }
+  }
+  return days;
+}
 export function uncategorisedCount(transactions: LedgerTx[]): number {
   return transactions.filter((t) => t.tagId === "uncategorised" && !t.manualTag && !t.transferId && !t.bankMovement && !t.excludeFromReports).length;
 }

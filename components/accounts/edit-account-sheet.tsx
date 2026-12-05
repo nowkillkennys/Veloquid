@@ -4,7 +4,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { buildAccountUpdate, poundsFromMinor, postAccountCommand, type AccountChanges } from "@/lib/client/account-update";
 import { isDebt, type AccountKind } from "@/lib/domain/accounts";
 import type { HomeAccount } from "@/lib/home/types";
-import { lbl } from "@/components/settings/frame";
+import { checkCls as check, fieldCls as field, labelCls as lbl, quietCls, solidCls } from "@/components/tidy/link";
+import { cn } from "@/lib/utils";
 
 // Mirrors the server's allowed displayType values per kind (lib/server/account-commands.ts).
 const TYPE_OPTIONS: { kind: AccountKind; display: string }[] = [
@@ -14,9 +15,7 @@ const TYPE_OPTIONS: { kind: AccountKind; display: string }[] = [
   { kind: "loan", display: "Loan" }, { kind: "loan", display: "Other credit account" }, { kind: "mortgage", display: "Mortgage" },
 ];
 const optValue = (o: { kind: string; display: string }) => `${o.kind}|${o.display}`;
-const field = "min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator disabled:opacity-60";
-const check = "flex min-h-[44px] items-center gap-2 text-sm cursor-pointer";
-const hint = "mt-1 text-xs text-muted-foreground";
+const hint = "m-0 mt-1 text-sm text-muted-foreground";
 
 function initialType(a: HomeAccount): string {
   const match = TYPE_OPTIONS.find((o) => o.kind === a.kind && o.display === a.displayType) ?? TYPE_OPTIONS.find((o) => o.kind === a.kind) ?? TYPE_OPTIONS[0];
@@ -81,7 +80,7 @@ function Form({ account, userId, linked, onClose, onSaved, onConflict }: { accou
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-3" noValidate>
+    <form onSubmit={save} className="flex flex-col gap-4" noValidate>
       <div><label htmlFor="ea-name" className={lbl}>Name</label>
         <input id="ea-name" value={name} maxLength={80} onChange={(e) => set(setName)(e.target.value)} className={field} /></div>
       <div><label htmlFor="ea-provider" className={lbl}>Institution / provider (label only)</label>
@@ -95,17 +94,17 @@ function Form({ account, userId, linked, onClose, onSaved, onConflict }: { accou
         <p className={hint}>{flipped ? `Enter the balance as ${debt ? "amount owed" : "balance"} for the new type` : linked ? "Monzo refreshes overwrite this balance; change it only to correct a manual figure." : debt ? "Enter what you owe; a negative amount means the account is in credit." : "Changing this sets a new balance anchor."}</p></div>
       {canLimit(kind) && <div><label htmlFor="ea-limit" className={lbl}>{kind === "current" ? "Overdraft (£), optional" : "Credit limit (£), optional"}</label>
         <input id="ea-limit" type="text" inputMode="decimal" value={limit} onChange={(e) => set(setLimit)(e.target.value)} className={field} /></div>}
-      {debt && <div className="grid grid-cols-2 gap-2">
+      {debt && <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
         <div><label htmlFor="ea-payment" className={lbl}>Minimum payment (£)</label>
           <input id="ea-payment" type="text" inputMode="decimal" value={payment} onChange={(e) => set(setPayment)(e.target.value)} className={field} /></div>
         <div><label htmlFor="ea-due" className={lbl}>Payment due</label>
           <input id="ea-due" type="date" value={due} onChange={(e) => set(setDue)(e.target.value)} className={field} /></div></div>}
-      <label className={check}><input type="checkbox" checked={included} onChange={(e) => set(setIncluded)(e.target.checked)} className="h-5 w-5" />Include in totals</label>
-      {versionChanged && <p role="alert" className="text-sm text-danger">This account was updated while you were editing — saving will be refused so you can reload and re-apply your changes</p>}
+      <label className={check}><input type="checkbox" checked={included} onChange={(e) => set(setIncluded)(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" /><span>Include in totals</span></label>
+      {versionChanged && <p role="alert" className="text-sm text-danger">This account was updated while you were editing. Saving will be refused so you can reload and re-apply your changes.</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <div className="flex gap-2">
-        <button type="button" onClick={onClose} className="min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Cancel</button>
-        <button type="submit" disabled={busy} className="min-h-[44px] flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">{busy ? "Saving…" : "Save account"}</button>
+      <div className="mt-1 flex items-center justify-end gap-6">
+        <button type="button" onClick={onClose} className={cn(quietCls, "text-base")}>Cancel</button>
+        <button type="submit" disabled={busy} className={solidCls}>{busy ? "Saving…" : "Save account"}</button>
       </div>
     </form>
   );
@@ -117,7 +116,7 @@ export function EditAccountSheet({ account, userId, linked, open, onOpenChange, 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>Edit account — {account.name}</SheetTitle><SheetDescription>Changes are saved to your workspace</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle>Edit account</SheetTitle><SheetDescription>{account.name}. Changes are saved to your workspace.</SheetDescription></SheetHeader>
         {open && <Form account={account} userId={userId} linked={linked} onClose={() => onOpenChange(false)} onSaved={onSaved} onConflict={onConflict} />}
       </SheetContent>
     </Sheet>

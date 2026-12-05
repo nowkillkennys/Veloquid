@@ -1,27 +1,33 @@
 "use client";
+import { displayName } from "@/lib/ui/display-name";
 import { useMemo, useRef, useState } from "react";
-import { CalendarClock, Lightbulb, Plus } from "lucide-react";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PaydaySheet } from "@/components/bills/payday-sheet";
-import { effectivePayday } from "@/lib/bills/payday";
 import { PredictionSheet, SelectionSheet } from "@/components/bills/prediction-sheet";
-import { buildPaid, buildRemove, draftableTransactions, groupByDate, projection, SCOPES, transactionDraft, visibleEvents, type PredictionInput, type Scope } from "@/lib/bills/model";
+import { buildPaid, buildRemove, draftableTransactions, projection, SCOPES, transactionDraft, visibleEvents, type PredictionInput, type Scope } from "@/lib/bills/model";
+import { billDetail, billGroups, billsTotalText, paydayText } from "@/lib/bills/tidy";
 import { postPlanner } from "@/lib/client/planner-command";
-import { addDays, daysBetween, nextPayday } from "@/lib/home/bills";
+import { addDays } from "@/lib/home/bills";
 import { formatMinor } from "@/lib/home/money";
 import { detectRecurring } from "@/lib/home/recurring";
+import { billsCoverage, billsWindow } from "@/lib/home/tidy";
 import type { PlannerEvent } from "@/lib/home/types";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
-import { btn, focus } from "@/components/settings/frame";
+import { CoverageLine } from "@/components/tidy/coverage-line";
+import { Money } from "@/components/tidy/money";
+import { MerchantTile } from "@/components/tidy/tx-row";
+import { DayHeading, Failed, h1Cls, h2Cls, ledeCls, Loading, pageCls } from "@/components/tidy/section";
+import { dangerCls, fieldCls, labelCls, moreCls, quietCls } from "@/components/tidy/link";
+import { cn } from "@/lib/utils";
 
 const today = () => new Date().toLocaleDateString("en-CA");
-const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const dayMonth = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+const shortDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function Spark({ points }: { points: bigint[] }) {
   const nums = points.map(Number), min = Math.min(...nums), max = Math.max(...nums), span = max - min || 1;
   const path = nums.map((n, i) => `${(i / (nums.length - 1)) * 300},${46 - ((n - min) / span) * 42}`).join(" ");
-  return <svg viewBox="0 0 300 50" role="img" aria-label="Projected balance over the next 30 days" className="h-16 w-full"><polyline points={path} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" className="text-primary" /></svg>;
+  return <svg viewBox="0 0 300 50" role="img" aria-label="Projected balance over the next 30 days" className="h-16 w-full"><polyline points={path} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" className="text-accent" /></svg>;
 }
 
 export function BillsScreen({ userId, data, state, error, stale = false, reload, onNavigate }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
@@ -43,26 +49,21 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
     if (!data || !set) return null;
     const selected = set.selectedAccounts;
     const recurring = detectRecurring(data.transactions, data.events.map((e) => e.name));
+    const { payday, until } = billsWindow({ today: t, events: data.events, recurring, payday: data.payday ?? null });
     const rows = visibleEvents(data.events, selected, showAll);
     return {
-      groups: groupByDate(rows, t), count: rows.length, projection: projection(data.accounts, data.events, selected, t),
-      payday: effectivePayday(nextPayday({ today: t, events: data.events, recurring }), data.payday ?? null, t), toPlan: recurring.length,
+      groups: billGroups(rows, t, payday?.date ?? null), count: rows.length, projection: projection(data.accounts, data.events, selected, t),
+      payday, coverage: billsCoverage({ accounts: data.accounts, events: data.events, today: t, until }), toPlan: recurring.length,
       accountName: (id: string | null) => data.accounts.find((a) => a.id === id)?.name,
       orphans: data.events.filter((e) => e.account === null).length,
     };
   }, [data, set, showAll, t]);
 
-  if (state === "error") return (
-    <div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">{error}</p>
-      <button onClick={reload} className={`min-h-[44px] rounded-xl border border-border px-4 py-2 text-sm cursor-pointer ${focus}`}>Try again</button></div>
-  );
-  if (!data) return <div role="status" aria-label="Loading your bills" aria-busy="true" className="space-y-3 p-4">{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-3xl bg-muted motion-reduce:animate-none" />)}</div>;
-  if (!set || !view) return (
-    <div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">Couldn&rsquo;t load your planner. Try again.</p>
-      <button onClick={reload} className={`min-h-[44px] rounded-xl border border-border px-4 py-2 text-sm cursor-pointer ${focus}`}>Try again</button></div>
-  );
+  if (state === "error") return <Failed message={error} retry={reload} />;
+  if (!data) return <Loading label="Loading your bills" />;
+  if (!set || !view) return <Failed message="Couldn’t load your planner. Try again." retry={reload} />;
 
-  const conflict = () => setNote("Your planner changed elsewhere — showing the latest. Check and try again.");
+  const conflict = () => setNote("Your planner changed elsewhere, showing the latest. Check and try again.");
   const saved = (message: string) => () => { setNote(message); reload(); };
   async function run(body: Parameters<typeof postPlanner>[1], done: string, onFail?: (message: string) => void) {
     if (busy) return false;
@@ -82,68 +83,78 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
   const remove = async () => {
     if (!removing) return;
     setDialogError("");
-    if (await run(buildRemove(set, removing.id, removing.seriesId ? scope : "one"), "Predictions removed. Transactions and account balances were kept.", setDialogError)) setRemoving(null);
+    if (await run(buildRemove(set, removing.id, removing.seriesId ? scope : "one"), "Bills removed. Transactions and account balances were kept.", setDialogError)) setRemoving(null);
   };
-  const p = view.projection, days = view.payday ? daysBetween(t, view.payday.date) : null;
+  const p = view.projection, coverage = view.coverage;
   const start = (patch: PredictionInput | undefined) => { setDraft(patch); setEditing("new"); };
   const accountIds = data.accounts.map((a) => a.id);
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Bills</h1>
-        <button type="button" disabled={data.accounts.length === 0} onClick={() => start(undefined)} className={`${btn} gap-1 bg-primary text-primary-foreground hover:bg-primary`}><Plus className="h-4 w-4" aria-hidden />Add prediction</button>
+    <div className={pageCls}>
+      <header className="flex items-center justify-between gap-4">
+        <h1 className={h1Cls}>Bills</h1>
+        <button type="button" disabled={data.accounts.length === 0} onClick={() => start(undefined)} className={cn(moreCls, "font-medium")}>Add<span className="sr-only"> a bill</span></button>
+      </header>
+      {note && <p role="status" className="m-0 mt-2 text-sm text-muted-foreground">{note}</p>}
+      {stale && <p role="status" className="m-0 mt-2 text-sm text-muted-foreground">Couldn&rsquo;t refresh, showing your last update</p>}
+
+      {/* Calm line pair: what's due before payday, and whether it's covered (same line as Home's Coming up). */}
+      <div className="mt-6">
+        <p className="m-0 text-[17px]">{billsTotalText(coverage.dueMinor, coverage.count, view.payday?.date ?? null)}</p>
+        {coverage.count > 0 && <CoverageLine coverage={coverage} hasPayday={!!view.payday} className="mt-1.5" />}
+        <p className="m-0 mt-4 flex flex-wrap items-baseline gap-x-3 text-base text-muted-foreground">
+          <span>{view.payday ? paydayText(view.payday) : "No payday found yet. Set one, or add expected income."}</span>
+          <button type="button" onClick={() => setPaydayOpen(true)} className={quietCls}>{view.payday ? "Change" : "Set payday"}<span className="sr-only"> payday</span></button>
+        </p>
+        {view.toPlan > 0 && <button type="button" onClick={() => onNavigate("#suggestions")} className={cn(moreCls, "mt-1")}>{view.toPlan} repeating payment{view.toPlan === 1 ? "" : "s"} to plan</button>}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => onNavigate("#suggestions")} className={`${btn} gap-1`}><CalendarClock className="h-4 w-4" aria-hidden />Suggested{view.toPlan > 0 ? ` (${view.toPlan})` : ""}</button>
-        <button type="button" onClick={() => onNavigate("#insights")} className={`${btn} gap-1`}><Lightbulb className="h-4 w-4" aria-hidden />Insights &amp; debt planner</button>
-        <button type="button" onClick={() => setPicking(true)} className={btn}>From a transaction</button>
-        <button type="button" onClick={() => setSelecting(true)} className={btn}>Select accounts</button>
-      </div>
-      {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
-      {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
-      <Card aria-label="Next payday">
-        <div className="flex items-baseline justify-between gap-2"><CardTitle>Next payday</CardTitle>
-          <button type="button" onClick={() => setPaydayOpen(true)} className={`min-h-[44px] rounded-xl px-2 text-sm font-semibold text-primary cursor-pointer ${focus}`}>Set payday</button></div>
-        {view.payday ? (
-          <><p className="text-2xl font-semibold">{days === 0 ? "Today" : `In ${days} day${days === 1 ? "" : "s"}`}</p>
-            <p className="text-sm text-muted-foreground">{day(view.payday.date)} · {view.payday.name} ({view.payday.source === "manual" ? "set by you" : view.payday.source === "planner" ? "from your planner" : "detected from repeating income"})</p></>
-        ) : <p className="text-sm text-muted-foreground">No payday found yet. Add an incoming prediction or let more income history build up.</p>}
-      </Card>
-      <Card aria-label="30-day projection">
-        <CardTitle>Next 30 days · {day(p.base)} to {day(addDays(p.end, -1))}</CardTitle>
-        <Spark points={p.points} />
-        <div className="grid grid-cols-2 gap-2">
-          <div><p className="tabular text-lg font-semibold">{formatMinor(p.changeMinor)}</p><p className="text-xs text-muted-foreground">Predicted in / out (in {formatMinor(p.inMinor)}, out {formatMinor(p.outMinor)})</p></div>
-          <div><p className="tabular text-lg font-semibold">{formatMinor(p.closingMinor)}</p><p className="text-xs text-muted-foreground">Projected balance, from {formatMinor(p.openingMinor)}</p></div>
+
+      <section aria-labelledby="bills-upcoming" className="mt-10 min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 id="bills-upcoming" className={h2Cls}>{showAll ? "All bills and series" : "Upcoming"}</h2>
+          <button type="button" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)} className={quietCls}>{showAll ? "Selected accounts only" : `Show all${view.orphans > 0 ? ` (${view.orphans} unassigned)` : ""}`}</button>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Uses recorded balances of the selected accounts and unpaid predictions; overdue ones count on day one. It does not make payments or include interest or fees unless entered as predictions.</p>
-      </Card>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{showAll ? "All predictions and series" : "Upcoming"}</h2>
-        <button type="button" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)} className={`min-h-[44px] rounded-xl px-2 text-sm font-semibold text-primary cursor-pointer ${focus}`}>{showAll ? "Selected accounts only" : `Show all${view.orphans > 0 ? ` (${view.orphans} unassigned)` : ""}`}</button>
-      </div>
-      {view.count === 0 && <Card className="text-center"><p className="text-sm">{data.accounts.length === 0 ? "Add an account from Accounts before saving a prediction." : "No predictions in this view. Add one, or review suggestions from your transactions."}</p></Card>}
-      {view.groups.map((g) => (
-        <Card key={g.date} aria-label={day(g.date)}>
-          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.overdue && <span className="font-semibold text-danger">Overdue · </span>}{day(g.date)}</h3>
-            <span className="tabular text-xs text-muted-foreground">{g.inMinor > 0n ? `In ${formatMinor(g.inMinor)}` : ""}{g.inMinor > 0n && g.outMinor < 0n ? " · " : ""}{g.outMinor < 0n ? `Out ${formatMinor(-g.outMinor)}` : ""}</span>
+        {view.count === 0 && <p className="m-0 mt-2 text-base text-muted-foreground">{data.accounts.length === 0 ? "Add an account from Accounts before saving a bill." : "Nothing planned in this view. Add a bill, or look at repeating payments found in your transactions."}</p>}
+        {view.groups.map((g, i) => (
+          <div key={g.key} role="group" aria-label={g.heading}>
+            <DayHeading first={i === 0} total={g.outMinor > 0n ? formatMinor(-g.outMinor) : undefined}>{g.heading}</DayHeading>
+            <ul className="m-0 list-none p-0">
+              {g.rows.map((e) => {
+                const detail = billDetail(e, t, view.accountName(e.account)), amount = BigInt(e.amountMinor);
+                return (
+                  <li key={e.id} className="flex items-center gap-3">
+                    <button type="button" title={`Edit ${displayName(e.name)}`} onClick={() => setEditing(e)} className={cn("grid min-w-0 flex-1 grid-cols-[40px_minmax(0,1fr)] items-center gap-3.5 rounded py-2.5 text-left cursor-pointer", e.paid && "opacity-60")}>
+                      <MerchantTile name={e.name} />
+                      <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{displayName(e.name)}</span>
+                        <span className={cn("block truncate text-sm", detail.tone === "danger" ? "text-danger" : "text-muted-foreground")}>{detail.text}</span></span>
+                    </button>
+                    <span className="flex shrink-0 flex-col items-end">
+                      <span className={cn("whitespace-nowrap text-[17px] leading-tight", amount > 0n && "text-money-in", e.paid && "opacity-60")}><Money minor={amount} sign /></span>
+                      <button type="button" disabled={busy} aria-label={`${e.paid ? "Undo paid marker for" : "Mark paid:"} ${e.name}`} onClick={() => togglePaid(e)} className={cn(quietCls, "min-h-[44px] text-[13px]")}>{e.paid ? "Undo" : "Mark paid"}</button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-          <ul className="m-0 list-none p-0">
-            {g.rows.map((e) => (
-              <li key={e.id} className={`flex items-center justify-between gap-2 py-1.5 ${e.paid ? "opacity-60" : ""}`}>
-                <button type="button" title={`Edit ${e.name}`} onClick={() => setEditing(e)} className={`min-h-[44px] min-w-0 flex-1 rounded-xl text-left text-sm cursor-pointer ${focus}`}>
-                  <span className="block truncate">{e.name}</span>
-                  <span className="block text-xs text-muted-foreground">{e.paid ? "Paid" : e.frequency ?? "One-off"}{e.seriesId ? " · Series" : ""}{view.accountName(e.account) ? ` · ${view.accountName(e.account)}` : " · Account removed — edit to assign another"}</span>
-                </button>
-                <span className="tabular shrink-0 text-sm font-semibold">{formatMinor(e.amountMinor)}</span>
-                <button type="button" disabled={busy} aria-label={`${e.paid ? "Undo paid marker for" : "Mark paid:"} ${e.name}`} onClick={() => togglePaid(e)} className={`${btn} shrink-0`}>{e.paid ? "Undo" : "Mark paid"}</button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ))}
-      <p className="text-xs text-muted-foreground">Predictions, series, paid markers and account selections are saved. No transactions are posted and no payments are made.</p>
+        ))}
+      </section>
+
+      <section aria-labelledby="bills-projection" className="mt-12 min-w-0">
+        <h2 id="bills-projection" className={h2Cls}>Next 30 days</h2>
+        <p className={cn(ledeCls, "mb-2")}>{shortDay(p.base)} to {shortDay(addDays(p.end, -1))}, for your selected accounts</p>
+        <Spark points={p.points} />
+        <p className="m-0 mt-3 text-[17px]">Projected balance <b className="font-semibold"><Money minor={p.closingMinor} /></b>, from <Money minor={p.openingMinor} /> today.</p>
+        <p className="m-0 mt-1 text-base text-muted-foreground">Predicted in and out {formatMinor(p.changeMinor)}: in {formatMinor(p.inMinor)}, out {formatMinor(p.outMinor)}.</p>
+        <p className="m-0 mt-3 text-sm text-muted-foreground">Uses recorded balances of the selected accounts and unpaid bills; overdue ones count on day one. It does not make payments or include interest or fees unless entered as bills.</p>
+      </section>
+
+      <section aria-label="More bill options" className="mt-10 flex flex-wrap gap-x-6">
+        <button type="button" onClick={() => setPicking(true)} className={quietCls}>Add from a transaction</button>
+        <button type="button" onClick={() => setSelecting(true)} className={quietCls}>Select accounts</button>
+        <button type="button" onClick={() => onNavigate("#suggestions")} className={quietCls}>Suggested repeating payments</button>
+        <button type="button" onClick={() => onNavigate("#insights")} className={quietCls}>Insights and debt planner</button>
+      </section>
+      <p className="m-0 mt-4 text-sm text-muted-foreground">Bills, series, paid markers and account selections are saved. No transactions are posted and no payments are made.</p>
 
       <PaydaySheet userId={userId} current={data.payday ?? null} open={paydayOpen} onOpenChange={setPaydayOpen} onSaved={saved("Payday saved.")} />
       <PredictionSheet userId={userId} set={set} accounts={data.accounts} open={editing !== null} onOpenChange={(o) => { if (!o) { setEditing(null); setDraft(undefined); } }}
@@ -152,28 +163,29 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
       <SelectionSheet userId={userId} set={set} accounts={data.accounts} open={selecting} onOpenChange={setSelecting} onSaved={saved("Account selection saved.")} onConflict={conflict} />
       <Dialog open={picking} onOpenChange={setPicking}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add from a transaction</DialogTitle><DialogDescription>Copies the description and amount into a prediction draft. The transaction is never posted again.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Add from a transaction</DialogTitle><DialogDescription>Copies the description and amount into a new bill. The transaction is never posted again.</DialogDescription></DialogHeader>
           <ul className="m-0 max-h-72 list-none overflow-y-auto p-0">
             {draftableTransactions(data.transactions).map((x) => (
-              <li key={x.id}><button type="button" onClick={() => { setPicking(false); start(transactionDraft(x, t, accountIds)); }} className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-sm cursor-pointer hover:bg-muted ${focus}`}>
-                <span className="min-w-0"><span className="block truncate">{x.name}</span><span className="text-xs text-muted-foreground">{day(x.date)}</span></span><span className="tabular shrink-0">{formatMinor(x.amountMinor)}</span></button></li>
+              <li key={x.id}><button type="button" onClick={() => { setPicking(false); start(transactionDraft(x, t, accountIds)); }} className="grid min-h-[44px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded py-2 text-left cursor-pointer">
+                <span className="min-w-0"><span className="block truncate text-base">{displayName(x.name)}</span><span className="block text-sm text-muted-foreground">{dayMonth(x.date.slice(0, 10))}</span></span>
+                <span className={cn("whitespace-nowrap text-base", BigInt(x.amountMinor) > 0n && "text-money-in")}><Money minor={BigInt(x.amountMinor)} sign /></span></button></li>
             ))}
-            {data.transactions.length === 0 && <li className="p-2 text-sm text-muted-foreground">No transactions yet.</li>}
+            {data.transactions.length === 0 && <li className="py-2 text-base text-muted-foreground">No transactions yet.</li>}
           </ul>
-          <DialogFooter><button type="button" onClick={() => setPicking(false)} className={btn}>Close</button></DialogFooter>
+          <DialogFooter className="justify-end"><button type="button" onClick={() => setPicking(false)} className={cn(quietCls, "text-base")}>Close</button></DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog open={removing !== null} onOpenChange={(o) => { if (!o && !busy) setRemoving(null); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Delete {removing?.name}?</DialogTitle><DialogDescription>Deletion is permanent. Transactions and account balances will be kept.</DialogDescription></DialogHeader>
           {removing?.seriesId && (
-            <div><label htmlFor="rm-scope" className="mb-1 block text-xs text-muted-foreground">Delete</label>
-              <select id="rm-scope" value={scope} onChange={(e) => setScope(e.target.value as Scope)} className={`min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`}>{SCOPES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></div>
+            <div><label htmlFor="rm-scope" className={labelCls}>Delete</label>
+              <select id="rm-scope" value={scope} onChange={(e) => setScope(e.target.value as Scope)} className={fieldCls}>{SCOPES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></div>
           )}
           {dialogError && <p role="alert" className="text-sm text-danger">{dialogError}</p>}
-          <DialogFooter>
-            <button type="button" onClick={() => setRemoving(null)} disabled={busy} className={btn}>Cancel</button>
-            <button type="button" onClick={remove} disabled={busy} className={`${btn} border-transparent bg-danger text-danger-foreground hover:bg-danger`}>{busy ? "Deleting…" : "Delete predictions"}</button>
+          <DialogFooter className="items-center justify-end gap-6">
+            <button type="button" onClick={() => setRemoving(null)} disabled={busy} className={cn(quietCls, "text-base")}>Cancel</button>
+            <button type="button" onClick={remove} disabled={busy} className={dangerCls}>{busy ? "Deleting…" : "Delete bills"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

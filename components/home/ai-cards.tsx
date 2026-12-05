@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Sparkles } from "lucide-react";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Sparkles } from "lucide-react";
 import { aiProblem, loadAiCards, type AiProblem } from "@/lib/client/ai-api";
 import type { AiCard } from "@/lib/ai/routes";
 
@@ -20,29 +19,31 @@ export function AiCards({ userId, onNavigate }: { userId: string; onNavigate: (h
     finally { if (!signal?.aborted) setBusy(false); }
   }, [userId]);
   useEffect(() => { const c = new AbortController(); void load(false, c.signal); return () => c.abort(); }, [load]);
-  if (view.kind === "loading") return <div role="status" aria-label="Loading AI insights" aria-busy="true" className="h-20 animate-pulse rounded-3xl bg-muted motion-reduce:animate-none xl:col-span-2" />;
+  if (view.kind === "loading") return <div role="status" aria-label="Loading AI insights" aria-busy="true" className="mb-14 h-20 animate-pulse rounded-2xl bg-muted motion-reduce:animate-none" />;
   if (view.kind === "problem") {
     if (view.problem === "unconfigured") return null;
     return (
-      <p role="status" className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground xl:col-span-2"><Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden />
-        {view.problem === "off" ? <>Automatic AI is off — <button type="button" onClick={() => onNavigate("#aisettings")} className="font-semibold text-primary underline-offset-2 hover:underline cursor-pointer">turn on in Insights &amp; AI</button></> : "AI insights are unavailable right now."}</p>
+      <p role="status" className="mb-14 flex flex-wrap items-center gap-x-1 self-start text-sm text-muted-foreground"><Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden />
+        {view.problem === "off" ? <>Automatic AI is off. <button type="button" onClick={() => onNavigate("#aisettings")} className="rounded text-accent underline-offset-4 hover:underline cursor-pointer">Turn it on in Insights &amp; AI</button></> : "AI insights are unavailable right now."}</p>
     );
   }
   return (
-    <Card role="region" aria-label="AI insights" className="xl:col-span-2">
-      <div className="flex items-center justify-between gap-2"><CardTitle className="mb-0"><span className="text-ask"><span aria-hidden>✦</span> AI</span> insights</CardTitle>
-        {view.canRefresh && <button type="button" disabled={busy} onClick={() => void load(true)} className="min-h-[44px] rounded-xl px-2 text-sm font-semibold text-primary cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">{busy ? "Refreshing…" : "Refresh"}</button>}</div>
-      <ul className="m-0 flex list-none flex-col p-0">
+    <section role="region" aria-labelledby="home-ai" className="mb-14 min-w-0 lg:mb-16">
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <h2 id="home-ai" className="m-0 text-[22px] font-semibold tracking-[-0.015em]">AI insights</h2>
+        {view.canRefresh && <button type="button" disabled={busy} onClick={() => void load(true)} className="min-h-[44px] rounded px-1 text-base text-accent cursor-pointer disabled:opacity-60">{busy ? "Refreshing…" : "Refresh"}</button>}
+      </div>
+      <p className="m-0 mb-4 text-base text-muted-foreground">Suggestions from AI based on your saved data, not financial advice.</p>
+      <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {view.cards.map((c) => (
-          <li key={c.title + c.body} className="py-2 text-sm">
+          <li key={c.title + c.body} className="text-base">
             {c.route
-              ? <button type="button" onClick={() => onNavigate(c.route!)} className="flex w-full items-start gap-2 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator"><span className="min-w-0 flex-1"><span className="block font-semibold">{c.title}</span><span className="block text-muted-foreground">{c.body}</span></span><ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /></button>
-              : <><span className="block font-semibold">{c.title}</span><span className="block text-muted-foreground">{c.body}</span></>}
+              ? <button type="button" onClick={() => onNavigate(c.route!)} className="block w-full rounded text-left cursor-pointer group"><span className="block text-[17px] font-medium group-hover:underline underline-offset-4">{c.title}</span><span className="block text-muted-foreground">{c.body}</span></button>
+              : <><span className="block text-[17px] font-medium">{c.title}</span><span className="block text-muted-foreground">{c.body}</span></>}
           </li>
         ))}
       </ul>
-      {view.profileUpdated && <p className="text-xs text-muted-foreground"><span aria-hidden className="text-ask">✦</span> AI updated your money profile · <button type="button" onClick={() => onNavigate("#aisettings")} className="font-semibold text-primary underline-offset-2 hover:underline cursor-pointer">Review</button></p>}
-      <p className="text-xs text-muted-foreground">Suggestions from AI based on your saved data, not financial advice.</p>
-    </Card>
+      {view.profileUpdated && <p className="m-0 mt-4 text-sm text-muted-foreground">AI updated your money profile. <button type="button" onClick={() => onNavigate("#aisettings")} className="rounded text-accent underline-offset-4 hover:underline cursor-pointer">Review it</button></p>}
+    </section>
   );
 }

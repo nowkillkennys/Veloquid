@@ -4,7 +4,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { blankInput, buildCreate, buildSelection, buildUpdate, FREQUENCIES, inputFromEvent, SCOPES, validatePrediction, WEEKDAYS, type Frequency, type PlannerBody, type PlannerSet, type PredictionInput, type Scope } from "@/lib/bills/model";
 import { postPlanner } from "@/lib/client/planner-command";
 import type { HomeAccount, PlannerEvent } from "@/lib/home/types";
-import { field, focus, lbl } from "@/components/settings/frame";
+import { checkCls, fieldCls as field, labelCls as lbl, quietCls, solidCls } from "@/components/tidy/link";
+import { cn } from "@/lib/utils";
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
@@ -37,11 +38,12 @@ function useSaver(userId: string, initialVersion: number, version: number, onSav
   return { error, setError, busy, changed, submit };
 }
 const buttons = (busy: boolean, label: string, onClose: () => void) => (
-  <div className="flex gap-2">
-    <button type="button" onClick={onClose} className={`min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer ${focus}`}>Cancel</button>
-    <button type="submit" disabled={busy} className={`min-h-[44px] flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground cursor-pointer disabled:opacity-60 ${focus}`}>{busy ? "Saving…" : label}</button>
+  <div className="mt-1 flex items-center justify-end gap-6">
+    <button type="button" onClick={onClose} className={cn(quietCls, "text-base")}>Cancel</button>
+    <button type="submit" disabled={busy} className={solidCls}>{busy ? "Saving…" : label}</button>
   </div>
 );
+const hint = "m-0 text-sm text-muted-foreground";
 
 interface Common { userId: string; set: PlannerSet; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void; onConflict: () => void }
 
@@ -61,17 +63,17 @@ function PredictionForm({ userId, set, accounts, event, draft, onClose, onSaved,
   }
   const toggleDay = (d: number) => up({ weekdays: v.weekdays.includes(d) ? v.weekdays.filter((x) => x !== d) : [...v.weekdays, d] });
   return (
-    <form onSubmit={save} className="flex flex-col gap-3" noValidate>
-      {accounts.length === 0 && <p className="text-sm text-muted-foreground">Add an account from Accounts before saving a prediction.</p>}
+    <form onSubmit={save} className="flex flex-col gap-4" noValidate>
+      {accounts.length === 0 && <p className={hint}>Add an account from Accounts before saving a bill.</p>}
       <div><label htmlFor="pr-name" className={lbl}>Description</label>
         <input id="pr-name" value={v.name} maxLength={60} onChange={(e) => up({ name: e.target.value })} className={field} /></div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
         <div><label htmlFor="pr-amount" className={lbl}>Amount (£)</label>
           <input id="pr-amount" type="text" inputMode="decimal" value={v.amount} onChange={(e) => up({ amount: e.target.value })} className={field} /></div>
         <div><label htmlFor="pr-direction" className={lbl}>Type</label>
           <select id="pr-direction" value={v.direction} onChange={(e) => up({ direction: e.target.value as "in" | "out" })} className={field}><option value="out">Outgoing</option><option value="in">Incoming</option></select></div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
         <div><label htmlFor="pr-date" className={lbl}>{create ? "First date" : "Date"}</label>
           <input id="pr-date" type="date" min="1900-01-01" max="9999-12-31" value={v.date} onChange={(e) => up({ date: e.target.value })} className={field} /></div>
         <div><label htmlFor="pr-account" className={lbl}>Account</label>
@@ -82,8 +84,8 @@ function PredictionForm({ userId, set, accounts, event, draft, onClose, onSaved,
       </div>
       {create ? (
         <>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="col-span-3 sm:col-span-1"><label htmlFor="pr-frequency" className={lbl}>Repeats</label>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div className="col-span-2 sm:col-span-1"><label htmlFor="pr-frequency" className={lbl}>Repeats</label>
               <select id="pr-frequency" value={v.frequency} onChange={(e) => up({ frequency: e.target.value as Frequency })} className={field}>{FREQUENCIES.map((f) => <option key={f}>{f}</option>)}</select></div>
             {v.frequency !== "One-off" && <>
               <div><label htmlFor="pr-interval" className={lbl}>Every (1–12)</label>
@@ -96,11 +98,11 @@ function PredictionForm({ userId, set, accounts, event, draft, onClose, onSaved,
             <input id="pr-end" type="date" min="1900-01-01" max="9999-12-31" value={v.end} onChange={(e) => up({ end: e.target.value })} className={field} /></div>}
           {v.frequency === "Weekly" && (
             <fieldset className="m-0 min-w-0 border-0 p-0"><legend className={lbl}>Repeat on days (leave empty to use the first date&rsquo;s weekday)</legend>
-              <div className="flex flex-wrap gap-1">{WEEKDAYS.map((d, i) => (
-                <label key={d} className="flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-border px-3 text-sm"><input type="checkbox" checked={v.weekdays.includes(i)} onChange={() => toggleDay(i)} className="h-4 w-4" />{d}</label>
+              <div className="flex flex-wrap gap-x-4">{WEEKDAYS.map((d, i) => (
+                <label key={d} className="flex min-h-[44px] cursor-pointer items-center gap-1.5 text-base"><input type="checkbox" checked={v.weekdays.includes(i)} onChange={() => toggleDay(i)} className="h-5 w-5 accent-[var(--accent)]" />{d}</label>
               ))}</div></fieldset>
           )}
-          <p className="text-xs text-muted-foreground">Up to 24 occurrences per series, with monthly dates clamped to the last valid day. Predictions do not post transactions or change balances.</p>
+          <p className={hint}>Up to 24 occurrences per series, with monthly dates clamped to the last valid day. Bills here do not post transactions or change balances.</p>
         </>
       ) : (
         <>
@@ -108,14 +110,14 @@ function PredictionForm({ userId, set, accounts, event, draft, onClose, onSaved,
             <div><label htmlFor="pr-scope" className={lbl}>Apply changes to</label>
               <select id="pr-scope" value={scope} onChange={(e) => setScope(e.target.value as Scope)} className={field}>{SCOPES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></div>
           )}
-          <p className="text-xs text-muted-foreground">Changes to a series move its saved dates by the same number of days. No payment is made.</p>
-          {!event.account && <p className="text-xs text-muted-foreground">Account removed — choose another account to assign it.</p>}
+          <p className={hint}>Changes to a series move its saved dates by the same number of days. No payment is made.</p>
+          {!event.account && <p className={hint}>Account removed — choose another account to assign it.</p>}
         </>
       )}
       {changed && <p role="alert" className="text-sm text-danger">Your planner changed. Close and reopen this editor before saving.</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      {buttons(busy, create ? "Save prediction" : "Save changes", onClose)}
-      {onRemove && <button type="button" onClick={onRemove} className={`min-h-[44px] rounded-xl text-sm font-medium text-danger cursor-pointer ${focus}`}>Delete prediction</button>}
+      {buttons(busy, create ? "Save bill" : "Save changes", onClose)}
+      {onRemove && <button type="button" onClick={onRemove} className="inline-flex min-h-[44px] items-center self-start rounded text-base text-danger cursor-pointer underline-offset-4 hover:underline">Delete bill</button>}
     </form>
   );
 }
@@ -125,7 +127,7 @@ export function PredictionSheet({ open, onOpenChange, accounts, event, draft, on
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>{event ? "Edit prediction" : "Add prediction"}</SheetTitle><SheetDescription>Saved to your workspace. No payment is made.</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle>{event ? "Edit bill" : "Add bill"}</SheetTitle><SheetDescription>Saved to your workspace. No payment is made.</SheetDescription></SheetHeader>
         {open && <PredictionForm {...rest} accounts={accounts} event={event} draft={draft} onRemove={onRemove} onClose={() => onOpenChange(false)} />}
       </SheetContent>
     </Sheet>
@@ -138,10 +140,10 @@ function SelectionForm({ userId, set, accounts, onClose, onSaved, onConflict }: 
   const { error, busy, changed, submit } = useSaver(userId, init.version, set.version, onSaved, onConflict, onClose);
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void submit(buildSelection(set, chosen)); }} className="flex flex-col gap-3" noValidate>
+    <form onSubmit={(e) => { e.preventDefault(); void submit(buildSelection(set, chosen)); }} className="flex flex-col gap-4" noValidate>
       <fieldset className="m-0 min-w-0 border-0 p-0"><legend className={lbl}>Accounts included in your cash-flow view</legend>
         <div className="max-h-72 overflow-y-auto">{accounts.map((a) => (
-          <label key={a.id} className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={chosen.includes(a.id)} onChange={() => toggle(a.id)} className="h-5 w-5 shrink-0" />{a.name}</label>
+          <label key={a.id} className={checkCls}><input type="checkbox" checked={chosen.includes(a.id)} onChange={() => toggle(a.id)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" />{a.name}</label>
         ))}</div>
       </fieldset>
       {changed && <p role="alert" className="text-sm text-danger">Your planner changed. Close and reopen this editor before saving.</p>}

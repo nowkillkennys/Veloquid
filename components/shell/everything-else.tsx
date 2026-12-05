@@ -3,7 +3,8 @@ import { useState } from "react";
 import { EVERYTHING_ELSE } from "@/lib/ui/nav-model";
 import { themeCookie, type ThemePreference } from "@/lib/ui/theme";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
+import { LinkGroup } from "@/components/tidy/link-list";
+import { Toggle } from "@/components/tidy/link";
 import { ICONS } from "./icons";
 import { signOut as signOutRequest } from "@/lib/client/auth";
 
@@ -14,6 +15,7 @@ function applyTheme(pref: ThemePreference) {
   if (pref !== "system") root.classList.add(pref);
   root.dataset.themePreference = pref;
 }
+const THEMES = [["system", "System"], ["dark", "Dark"], ["light", "Light"]] as const;
 
 export function EverythingElse({ open, onOpenChange, onNavigate, userId }: { open: boolean; onOpenChange: (v: boolean) => void; onNavigate: (hash: string) => void; userId: string }) {
   const [theme, setTheme] = useState<ThemePreference>(() =>
@@ -27,32 +29,27 @@ export function EverythingElse({ open, onOpenChange, onNavigate, userId }: { ope
     const res = await signOutRequest(userId);
     if (!res.ok) { setError(res.message); setBusy(false); }
   }
+  const links = EVERYTHING_ELSE.filter((l) => l.icon !== "signout");
+  const groups = [...new Set(links.map((l) => l.group ?? ""))];
+  const out = EVERYTHING_ELSE.find((l) => l.icon === "signout");
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="xl:inset-y-0 xl:right-auto xl:left-60 xl:bottom-auto xl:h-full xl:w-80 xl:rounded-none xl:border-r">
-        <SheetHeader><SheetTitle>Everything else</SheetTitle><SheetDescription>Veloquid · demo</SheetDescription></SheetHeader>
-        <div className="flex flex-col">
-          {EVERYTHING_ELSE.map((link) => {
-            const Icon = ICONS[link.icon ?? "menu"];
-            const out = link.icon === "signout";
-            return (
-              <button key={link.label} disabled={out && busy} onClick={() => { if (out) void signOut(); else { onOpenChange(false); onNavigate(link.hash); } }}
-                className={cn("flex items-center gap-3 rounded-xl px-2 py-3 text-left text-sm hover:bg-muted cursor-pointer", out && "text-danger")}>
-                <Icon className="h-5 w-5 text-muted-foreground" aria-hidden />{link.label}
-              </button>
-            );
-          })}
+      <SheetContent side="bottom" className="gap-6 xl:inset-y-0 xl:right-auto xl:left-[200px] xl:bottom-auto xl:h-full xl:max-h-none xl:w-80 xl:rounded-none xl:border-r">
+        <SheetHeader><SheetTitle>Everything else</SheetTitle><SheetDescription>Veloquid demo</SheetDescription></SheetHeader>
+        {groups.map((g, i) => (
+          <LinkGroup key={g || i} id={`more-group-${i}`} title={g || undefined} compact
+            links={links.filter((l) => (l.group ?? "") === g).map((l) => ({ key: l.label, label: l.label, hint: l.hint, icon: ICONS[l.icon ?? "menu"], onClick: () => { onOpenChange(false); onNavigate(l.hash); } }))} />
+        ))}
+        <div>
+          <h2 id="more-appearance" className="m-0 text-sm font-normal text-muted-foreground">Appearance</h2>
+          <Toggle label="Appearance" value={theme} options={THEMES} onChange={(p) => { setTheme(p); applyTheme(p); }} />
         </div>
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-          <legend className="mb-1 p-0 text-xs uppercase tracking-wide text-muted-foreground">Appearance</legend>
-          <div className="flex gap-1 rounded-xl bg-muted p-1">
-            {(["system", "dark", "light"] as const).map((p) => (
-              <button key={p} aria-pressed={theme === p} onClick={() => { setTheme(p); applyTheme(p); }}
-                className={cn("flex-1 rounded-lg py-1.5 text-sm capitalize cursor-pointer", theme === p ? "bg-card font-semibold shadow" : "text-muted-foreground")}>{p}</button>
-            ))}
+        {out && (
+          <div>
+            <LinkGroup id="more-signout" compact links={[{ key: "signout", label: busy ? "Signing out…" : out.label, icon: ICONS.signout, danger: true, disabled: busy, onClick: () => void signOut() }]} />
+            {error && <p role="alert" className="m-0 text-sm text-danger">{error}</p>}
           </div>
-        </fieldset>
+        )}
       </SheetContent>
     </Sheet>
   );

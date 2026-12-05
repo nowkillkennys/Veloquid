@@ -1,30 +1,34 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EditAccountSheet } from "@/components/accounts/edit-account-sheet";
 import { RatesSheet } from "@/components/accounts/rates-sheet";
-import { buildAccountRemove, postAccountCommand } from "@/lib/client/account-update";
+import { buildAccountRemove, buildAccountUpdate, postAccountCommand } from "@/lib/client/account-update";
 import { takeRatesProposal, type RatesProposal } from "@/lib/ai/rates-proposal";
-import { describeRate, } from "@/lib/domain/account-rates";
+import { describeRate } from "@/lib/domain/account-rates";
 import { isDebt, kindLabels, type AccountKind } from "@/lib/domain/accounts";
+import { balanceWording } from "@/lib/accounts/tidy";
 import { formatMinor, relativeTime } from "@/lib/home/money";
+import { categoryOf, tagMap } from "@/lib/home/spending";
+import { accountSubtitle, dayHeading, walletLine } from "@/lib/home/tidy";
 import type { HomeAccount } from "@/lib/home/types";
 import { accountTransactions } from "@/lib/spending/list";
-import { institutionLogo } from "@/lib/ui/institution-logos";
 import { presetSpendingAccount } from "@/components/spending/spending-screen";
 import { SYNC_RESULT } from "@/lib/monzo/model";
-import { EnduteAccountCard } from "@/components/endute/endute-account-card";
+import { EnduteAccountFeed, useEnduteLink } from "@/components/endute/endute-account-card";
 import { checkSession, isSignedOut, postMonzo } from "@/lib/client/monzo";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
-import { focus } from "@/components/settings/frame";
+import { TxRow } from "@/components/tidy/tx-row";
+import { WalletCard } from "@/components/tidy/wallet-card";
+import { BackLink, DayHeading, Failed, Loading, pageCls, Section } from "@/components/tidy/section";
+import { dangerCls, moreCls, quietCls, TidyLink } from "@/components/tidy/link";
+import { cn } from "@/lib/utils";
 
-const btn = `inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-muted ${focus}`;
-const signed = (m: string) => (BigInt(m) > 0n ? `+${formatMinor(m)}` : formatMinor(m));
 const day = (d: string) => { const x = new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + "T12:00:00Z" : d); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
 const labelFor = (kind: string) => (kindLabels as Record<string, string>)[kind] ?? kind;
 const syncErrors: Record<string, string> = { permission: "Monzo needs you to re-approve access", review_required: "Some Monzo changes need your review", rate_limit: "Monzo asked us to slow down; sync will retry", provider_unavailable: "Monzo is unavailable right now; sync will retry" };
+const today = () => new Date().toLocaleDateString("en-CA");
+const action = cn(quietCls, "text-base");
 
 export function AccountDetailScreen({ accountId, data, state, error, stale = false, userId, reload, onNavigate, onOpenTransaction }: { accountId: string | null; userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
   const [editing, setEditing] = useState(false);
@@ -37,25 +41,35 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
   const [note, setNote] = useState("");
   const [syncing, setSyncing] = useState(false);
   const removeKey = useRef<string | null>(null);
+  const [totalsBusy, setTotalsBusy] = useState(false);
+  const totalsKey = useRef<string | null>(null);
   const account = data?.accounts.find((a) => a.id === accountId);
+  // A retry key belongs to one account at one version; a different account or a newer version needs a fresh one.
+  useEffect(() => { totalsKey.current = null; }, [accountId, account?.version]);
   const parent = account?.parentAccountId ? data?.accounts.find((a) => a.id === account.parentAccountId) : undefined;
   const recent = useMemo(() => (data && account ? accountTransactions(data.transactions, account.id, 20) : []), [data, account]);
   const potRows = useMemo(() => (data && account?.parentAccountId ? data.transactions.filter((t) => t.bankMovement?.potAccountId === account.id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)) : []), [data, account]);
 
-  const back = <button type="button" onClick={() => onNavigate("#accounts")} className={`inline-flex min-h-[44px] items-center gap-1 self-start rounded-xl px-1 text-sm font-semibold text-primary cursor-pointer ${focus}`}><ChevronLeft className="h-4 w-4" aria-hidden />Accounts</button>;
-  if (state === "error") return (
-    <div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">{error}</p>
-      <button onClick={reload} className={`min-h-[44px] rounded-xl border border-border px-4 py-2 text-sm cursor-pointer ${focus}`}>Try again</button></div>
-  );
-  if (!data) return <div role="status" aria-label="Loading account" aria-busy="true" className="space-y-3 p-4">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-3xl bg-muted motion-reduce:animate-none" />)}</div>;
-  if (!account) return <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">{back}<Card className="text-center"><p role="status" className="text-sm">Account not found — it may have been removed.</p></Card></div>;
+  const endute = useEnduteLink(userId, accountId ?? "");
+  const recentGroups = useMemo(() => {
+    if (!data) return [];
+    const tags = tagMap(data.customTags), t = today(), out: { heading: string; rows: { id: string; name: string; detail: string; amountMinor: string }[] }[] = [];
+    for (const tx of recent) {
+      const h = dayHeading(tx.date.slice(0, 10), t), row = { id: tx.id, name: tx.name, detail: tx.transferId ? "Transfer" : categoryOf(tx, tags), amountMinor: tx.amountMinor };
+      const g = out.at(-1); if (g && g.heading === h) g.rows.push(row); else out.push({ heading: h, rows: [row] });
+    }
+    return out;
+  }, [data, recent]);
+
+  const back = <BackLink label="Accounts" onClick={() => onNavigate("#accounts")} />;
+  if (state === "error") return <Failed message={error} retry={reload} />;
+  if (!data) return <Loading label="Loading account" />;
+  if (!account) return <div className={pageCls}>{back}<p role="status" className="m-0 text-base">Account not found. It may have been removed.</p></div>;
 
   const a: HomeAccount = account;
   const kind = a.kind as AccountKind;
   const debt = isDebt(kind);
-  const logo = institutionLogo(a.provider) ?? institutionLogo(a.name) ?? "/assets/account-balance.svg";
   const type = a.displayType ?? labelFor(a.kind);
-  const credit = debt && BigInt(a.signedMinor) > 0n;
   const link = data.monzo?.connections.find((c) => c.accountIds.includes(a.id) && !["disconnected", "cancelled", "revocation_uncertain"].includes(c.phase));
   const sync = link?.sync;
   const rates = debt ? a.rates ?? [] : [];
@@ -66,7 +80,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
     ...(a.due ? [["Payment due", day(a.due)] as [string, string]] : []),
     ...(a.statementAsOf ? [["Statement closing anchor", day(a.statementAsOf)] as [string, string]] : []),
   ];
-  const conflict = () => setNote("This account changed elsewhere — reloaded the latest details. Check them and try again.");
+  const conflict = () => setNote("This account changed elsewhere, so you're seeing the latest details. Check them and try again.");
 
   async function syncNow() {
     if (!link || syncing) return;
@@ -88,101 +102,119 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
     setBusy(false);
     if (res.ok) { removeKey.current = null; setRemoving(false); reload(); onNavigate("#accounts"); return; }
     if (res.status === 400 || res.status === 401 || res.status === 409) removeKey.current = null;
-    if (res.status === 409) { setRemoving(false); reload(); setNote(link ? "Couldn't remove — this account is linked to Monzo. Disconnect it in Manage Monzo first, or the account changed elsewhere." : "This account changed elsewhere — reloaded the latest details. Check them and try again."); return; }
+    if (res.status === 409) { setRemoving(false); reload(); setNote(link ? "Couldn't remove: this account is linked to Monzo. Disconnect it in Manage Monzo first, or the account changed elsewhere." : "This account changed elsewhere, so you're seeing the latest details. Check them and try again."); return; }
     setRemoveError(res.message);
+  }
+  async function toggleTotals() {
+    if (totalsBusy) return;
+    setTotalsBusy(true); setNote("");
+    const key = totalsKey.current ?? crypto.randomUUID();
+    totalsKey.current = key; // reused on network error/5xx: the first attempt may have committed
+    const included = a.included === false;
+    const res = await postAccountCommand(userId, buildAccountUpdate(a, { included }), key);
+    setTotalsBusy(false);
+    if (res.ok) { totalsKey.current = null; setNote(included ? "Now counted in your totals." : "Now left out of your totals."); reload(); return; }
+    if (res.status === 400 || res.status === 401 || res.status === 409) totalsKey.current = null;
+    if (res.status === 409) { reload(); conflict(); return; }
+    setNote(res.message);
   }
   const viewAll = () => { presetSpendingAccount(a.id); onNavigate("#transactions"); };
 
+  const { line, minor } = walletLine(a, type);
+  const sub = accountSubtitle(a.name, a.provider, type, parent?.name);
+  const row = (k: string, v: React.ReactNode) => <div key={k} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] items-baseline gap-4 py-1.5"><dt className="text-base text-muted-foreground">{k}</dt><dd className="m-0 min-w-0 break-words text-[17px]">{v}</dd></div>;
+  const parentName = parent?.name ?? "current account";
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
+    <div className={pageCls}>
       {back}
-      {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
-      {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
-      <Card aria-label="Summary">
-        <div className="flex items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl object-contain" />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-semibold">{a.name}</h1>
-            <p className="truncate text-xs text-muted-foreground">{a.provider} · {type}{parent ? ` · Pot of ${parent.name}` : ""}</p>
-          </div>
-        </div>
-        <p className="tabular mt-3 text-3xl font-semibold">{formatMinor(a.signedMinor)}</p>
-        <p className="text-xs text-muted-foreground">
-          {credit ? "In credit · " : debt ? "Amount owed · " : ""}{a.balanceObservedAt ? `Updated ${relativeTime(a.balanceObservedAt, new Date())}` : "No balance update time recorded"}
-          {a.included === false ? " · Not in totals" : ""}
-        </p>
-      </Card>
+      {stale && <p role="status" className="m-0 mb-2 text-[13px] text-muted-foreground">Couldn&rsquo;t refresh, showing your last update.</p>}
+      {note && <p role="status" className="m-0 mb-3 text-base text-muted-foreground">{note}</p>}
+      <WalletCard kind={a.kind} provider={a.provider} name={a.name} line={line} minor={minor} label={`${a.name}, ${balanceWording(a).toLowerCase()} ${formatMinor(debt && minor < 0n ? -minor : minor)}`} />
+      <div aria-label="Summary" role="group" className="mt-4">
+        {sub && <p className="m-0 text-base">{sub}</p>}
+        <p className="m-0 text-sm text-muted-foreground">{a.balanceObservedAt ? `Updated ${relativeTime(a.balanceObservedAt, new Date())}` : "No balance update time recorded"}</p>
+        <p className="m-0 text-sm text-muted-foreground">{debt ? `${balanceWording(a)}. ` : ""}{a.included === false ? "Not in your totals." : "Counted in your totals."}</p>
+      </div>
 
       {details.length > 0 && (
-        <Card aria-label="Details"><CardTitle>Details</CardTitle>
-          <dl className="m-0 text-sm">{details.map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1"><dt className="text-muted-foreground">{k}</dt><dd className="tabular m-0 font-medium">{v}</dd></div>)}</dl>
-          {a.statementAsOf && <p className="mt-1 text-xs text-muted-foreground">Entries already included in a balance anchor are not counted twice; history-only imports do not post to the balance.</p>}
-        </Card>
+        <section aria-label="Details" className="mt-8">
+          <dl className="m-0 max-w-[560px]">{details.map(([k, v]) => row(k, v))}</dl>
+          {a.statementAsOf && <p className="m-0 mt-2 max-w-[60ch] text-sm text-muted-foreground">Entries already included in a balance anchor are not counted twice; history-only imports do not post to the balance.</p>}
+        </section>
       )}
 
       {debt && (
-        <Card aria-label="Rates and fees"><CardTitle>Rates &amp; fees</CardTitle>
-          {rates.length > 0 ? (<div className="text-sm">
-            {rates.map((r, i) => <p key={i} className="py-0.5">{describeRate(r)}</p>)}
-            {a.ratesSource && <p className="text-xs text-muted-foreground">From {a.ratesSource}{a.ratesConfirmedAt ? ` · confirmed ${relativeTime(a.ratesConfirmedAt, new Date())}` : ""}</p>}
-          </div>) : <p className="text-sm text-muted-foreground">No rates saved — add them from your statement</p>}
-          <button type="button" onClick={() => { setNote(""); setRatesOpen(true); }} className={`mt-1 inline-flex min-h-[44px] items-center rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Edit rates<span className="sr-only"> for {a.name}</span></button>
-        </Card>
+        <Section id="acc-rates" title="Rates" className="mt-12">
+          {rates.length > 0 ? (<>
+            {rates.map((r, i) => <p key={i} className="m-0 py-0.5 text-[17px]">{describeRate(r)}</p>)}
+            {a.ratesSource && <p className="m-0 mt-1 text-sm text-muted-foreground">From {a.ratesSource}{a.ratesConfirmedAt ? `, confirmed ${relativeTime(a.ratesConfirmedAt, new Date())}` : ""}</p>}
+          </>) : <p className="m-0 text-base text-muted-foreground">No rates saved yet. Add them from your statement.</p>}
+          <button type="button" onClick={() => { setNote(""); setRatesOpen(true); }} className={moreCls}>Edit rates<span className="sr-only"> for {a.name}</span></button>
+        </Section>
       )}
 
-      {link ? (
-        <Card aria-label="Monzo"><CardTitle>Monzo</CardTitle>
-          <p className="text-sm font-medium">{link.phase === "reconnect" ? "Reconnect needed" : link.phase === "connected" ? "Linked · Live" : "Linked"}</p>
-          <p className="text-xs text-muted-foreground">{sync?.lastSuccessAt ? `Last synced ${relativeTime(sync.lastSuccessAt, new Date())}` : "Combined import not yet confirmed"}{sync ? ` · Auto-sync ${sync.enabled ? "on" : "off"}` : ""}</p>
-          {sync?.error && <p role="alert" className="mt-1 text-xs text-danger">{syncErrors[sync.error] ?? "Sync needs attention"}</p>}
-          <button type="button" onClick={() => onNavigate("#monzodirect")} className={`mt-1 flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>{sync ? "Manage Monzo" : "Finish Monzo import"}<ChevronRight className="h-4 w-4" aria-hidden /></button>
-          {sync && link.phase === "connected" && <button type="button" disabled={syncing} onClick={() => void syncNow()} className={`${btn} mt-1`}>{syncing ? "Syncing…" : "Sync now"}</button>}
-        </Card>
-      ) : (
-        <Card aria-label="Bank feed"><p className="text-sm text-muted-foreground">Manual account · No active bank feed</p>
-          <button type="button" onClick={() => onNavigate("#monzodirect")} className={`flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Connect a bank account<ChevronRight className="h-4 w-4" aria-hidden /></button></Card>
-      )}
-
-      <EnduteAccountCard userId={userId} accountId={a.id} onNavigate={onNavigate} />
+      <Section id="acc-feed" title="Bank feed" className={debt ? undefined : "mt-12"}>
+        {link ? (
+          <div aria-label="Monzo" role="group">
+            <p className="m-0 text-base">{link.phase === "reconnect" ? "Monzo, reconnect needed" : link.phase === "connected" ? "Linked to Monzo, live" : "Linked to Monzo"}</p>
+            <p className="m-0 text-sm text-muted-foreground">{sync?.lastSuccessAt ? `Last synced ${relativeTime(sync.lastSuccessAt, new Date())}` : "Combined import not yet confirmed"}{sync ? `, auto-sync ${sync.enabled ? "on" : "off"}` : ""}</p>
+            {sync?.error && <p role="alert" className="m-0 mt-1 text-sm text-danger">{syncErrors[sync.error] ?? "Sync needs attention"}</p>}
+            <div className="flex flex-wrap gap-x-6">
+              {sync && link.phase === "connected" && <TidyLink disabled={syncing} onClick={() => void syncNow()}>{syncing ? "Syncing…" : "Sync now"}</TidyLink>}
+              <button type="button" onClick={() => onNavigate("#monzodirect")} className={action}>{sync ? "Manage Monzo" : "Finish Monzo import"}</button>
+            </div>
+          </div>
+        ) : !endute.account && (
+          <div aria-label="Bank feed status" role="group">
+            <p className="m-0 text-base text-muted-foreground">Manual account, no active bank feed.</p>
+            <button type="button" onClick={() => onNavigate("#bankconnections")} className={action}>Connect a bank account</button>
+          </div>
+        )}
+        <EnduteAccountFeed status={endute.status} account={endute.account} onNavigate={onNavigate} />
+      </Section>
 
       {a.parentAccountId && (
-        <Card aria-label="Pot activity"><CardTitle>Pot activity</CardTitle>
-          {potRows.length === 0 ? <p className="text-sm text-muted-foreground">No pot movements in the saved Monzo history yet.</p> : (<>
-            <p className="mb-1 text-xs text-muted-foreground">Built from {parent?.name ?? "current account"} movements, so nothing is counted twice.</p>
+        <Section id="acc-pot" title="Pot activity" lede={potRows.length ? `Built from ${parentName} movements, so nothing is counted twice.` : undefined}>
+          {potRows.length === 0 ? <p className="m-0 text-base text-muted-foreground">No pot movements in the saved Monzo history yet.</p> : (<>
             <ul className="m-0 list-none p-0">{potRows.slice(0, 30).map((t) => { const into = BigInt(t.amountMinor) < 0n; return (
-              <li key={t.id} className="flex items-center justify-between gap-3 py-1.5 text-sm"><span className="min-w-0 truncate">{day(t.date)} · {into ? `Added from ${parent?.name ?? "current account"}` : `Moved to ${parent?.name ?? "current account"}`}</span><span className="tabular shrink-0 font-semibold">{into ? "+" : "−"}{formatMinor(into ? -BigInt(t.amountMinor) : BigInt(t.amountMinor))}</span></li>); })}</ul>
-            {potRows.length > 30 && <p className="text-xs text-muted-foreground">Showing the latest 30 of {potRows.length}.</p>}
+              <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 py-1.5">
+                <span className="min-w-0"><span className="block truncate text-[17px]">{into ? `Added from ${parentName}` : `Moved to ${parentName}`}</span><span className="block text-sm text-muted-foreground">{day(t.date)}</span></span>
+                <span className={cn("whitespace-nowrap text-[17px]", into && "text-money-in")}>{into ? "+" : "−"}{formatMinor(into ? -BigInt(t.amountMinor) : BigInt(t.amountMinor))}</span></li>); })}</ul>
+            {potRows.length > 30 && <p className="m-0 mt-2 text-sm text-muted-foreground">Showing the latest 30 of {potRows.length}.</p>}
           </>)}
-        </Card>
+        </Section>
       )}
 
-      <Card aria-label="Recent transactions"><CardTitle>Recent transactions</CardTitle>
-        {recent.length === 0 ? <p className="text-sm text-muted-foreground">No transactions for this account yet</p> : (
-          <ul className="m-0 list-none p-0">{recent.map((t) => (
-            <li key={t.id}><button type="button" onClick={() => onOpenTransaction(t.id)} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted ${focus}`}>
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{t.name}</span><span className="block text-xs text-muted-foreground">{day(t.date)}</span></span>
-              <span className="tabular shrink-0 text-sm font-semibold">{signed(t.amountMinor)}</span></button></li>))}</ul>)}
-        <button type="button" onClick={viewAll} className={`mt-1 inline-flex min-h-[44px] items-center rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>View in Spending</button>
-      </Card>
+      <Section id="acc-recent" title="Recent activity">
+        {recentGroups.length === 0 ? <p className="m-0 text-base text-muted-foreground">No transactions for this account yet.</p> : recentGroups.map((g, gi) => (
+          <div key={g.heading}>
+            <DayHeading first={gi === 0}>{g.heading}</DayHeading>
+            <ul className="m-0 list-none p-0">{g.rows.map((r) => <li key={r.id}><TxRow data-transaction-id={r.id} onClick={() => onOpenTransaction(r.id)} name={r.name} detail={r.detail} amountMinor={r.amountMinor} /></li>)}</ul>
+          </div>
+        ))}
+        <button type="button" onClick={viewAll} className={cn(moreCls, "mt-2")}>View in Spending</button>
+      </Section>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Account actions">
-        <button type="button" onClick={() => { setNote(""); setEditing(true); }} className={btn}>Edit account</button>
-        <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={btn}>Statements</button>
-        <button type="button" onClick={() => { setRemoveError(""); removeKey.current = null; setRemoving(true); }} className={`${btn} text-danger`}>Remove account</button>
-      </div>
+      <Section id="acc-settings" title="Settings">
+        <div className="flex flex-col items-start" role="group" aria-label="Account actions">
+          <button type="button" onClick={() => { setNote(""); setEditing(true); }} className={action}>Edit account</button>
+          <button type="button" disabled={totalsBusy} onClick={() => void toggleTotals()} className={action}>{totalsBusy ? "Saving…" : a.included === false ? "Include in totals" : "Leave out of totals"}</button>
+          <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={action}>Statements</button>
+          <button type="button" onClick={() => { setRemoveError(""); removeKey.current = null; setRemoving(true); }} className={cn(action, "text-danger hover:text-danger")}>Remove account</button>
+        </div>
+      </Section>
 
       <EditAccountSheet account={a} userId={userId} linked={!!link} open={editing} onOpenChange={setEditing} onSaved={reload} onConflict={conflict} />
       {debt && <RatesSheet account={a} userId={userId} proposal={proposal ?? undefined} open={ratesOpen} onOpenChange={(o) => { setRatesOpen(o); if (!o) setProposal(null); }} onSaved={reload} onConflict={conflict} />}
       <Dialog open={removing} onOpenChange={(o) => { if (!busy) setRemoving(o); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Remove {a.name}?</DialogTitle>
-            <DialogDescription>Linked predictions and transactions are kept unassigned, and reviewed statements are kept as history. This cannot be undone.</DialogDescription></DialogHeader>
-          <p className="text-xs text-muted-foreground">Removal may be refused for bank-linked accounts until they are disconnected (Manage Monzo).</p>
+            <DialogDescription>Linked bills and transactions are kept unassigned, and reviewed statements are kept as history. This cannot be undone.</DialogDescription></DialogHeader>
+          <p className="m-0 text-sm text-muted-foreground">Removal may be refused for bank-linked accounts until they are disconnected (Manage Monzo).</p>
           {removeError && <p role="alert" className="text-sm text-danger">{removeError}</p>}
           <DialogFooter>
-            <button type="button" disabled={busy} onClick={() => setRemoving(false)} className={`min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer disabled:opacity-60 ${focus}`}>Cancel</button>
-            <button type="button" disabled={busy} onClick={remove} className={`min-h-[44px] flex-1 rounded-xl bg-danger text-sm font-semibold text-danger-foreground cursor-pointer disabled:opacity-60 ${focus}`}>{busy ? "Removing…" : "Remove account"}</button>
+            <TidyLink tone="muted" className="text-base" disabled={busy} onClick={() => setRemoving(false)}>Cancel</TidyLink>
+            <button type="button" disabled={busy} onClick={remove} className={dangerCls}>{busy ? "Removing…" : "Remove account"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -51,7 +51,7 @@ test('usage counts entries, rules, budgets and children; delete warning names th
   const s=set([tag('a','Alpha'),tag('c','Child',{parent:'Alpha'})],{rules:[{id:'r1',merchant:'Foo',tagId:'a',enabled:true},{id:'r2',merchant:'Bar',tagId:'a',enabled:true},{id:'r3',merchant:'Baz',tagId:'tag-2',enabled:true}]});
   const u=m.tagUsage(s,'a',[tx('1','x','a',-100),tx('2','y','tag-2',-5),tx('3','z','a',-3)],[['a','tag-1'],['tag-2']]);
   assert.deepEqual(u,{entries:2,rules:2,budgets:1,children:1});
-  assert.equal(m.usageText(u),'2 entries · 2 rules · 1 budget');
+  assert.equal(m.usageText(u),'2 entries, 2 rules, 1 budget');
   assert.match(m.deleteWarning(u),/move to Uncategorised/);assert.match(m.deleteWarning(u),/2 automatic tagging rules that target it will also be removed/);
   assert.doesNotMatch(m.deleteWarning({entries:1,rules:0,budgets:0,children:0}),/rules?\b.*removed/);
   assert.equal(m.usageText(m.tagUsage(s,'tag-1',[],[])),'0 entries');

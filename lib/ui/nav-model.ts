@@ -5,7 +5,7 @@ export type IconKey =
   | "home" | "accounts" | "spending" | "bills" | "ask" | "menu" | "search"
   | "connections" | "statements" | "tags" | "merchants" | "insights"
   | "settings" | "help" | "signout";
-export interface NavLink { label: string; hash: string; icon?: IconKey }
+export interface NavLink { label: string; hash: string; icon?: IconKey; hint?: string; group?: string }
 export interface Tab { key: TabKey; label: string; icon: IconKey; hash: string; peek: NavLink[] }
 
 export const TABS: readonly Tab[] = [
@@ -29,16 +29,16 @@ export const TABS: readonly Tab[] = [
 ];
 
 export const EVERYTHING_ELSE: readonly NavLink[] = [
-  { label: "Search transactions", hash: "#transactions", icon: "search" },
-  { label: "Bank connections & Monzo", hash: "#bankconnections", icon: "connections" },
-  { label: "Statements", hash: "#statementplaceholder", icon: "statements" },
-  { label: "Tags & rules", hash: "#tags", icon: "tags" },
-  { label: "Merchants", hash: "#merchants", icon: "merchants" },
-  { label: "Insights & AI", hash: "#aisettings", icon: "insights" },
-  { label: "Settings & security", hash: "#settings", icon: "settings" },
-  { label: "Profile questions", hash: "#profilewizard", icon: "settings" },
-  { label: "Quick tips", hash: "#help", icon: "help" },
-  { label: "Feedback & support", hash: "#support", icon: "help" },
+  { label: "Search transactions", hash: "#transactions", icon: "search", group: "Money", hint: "Find any saved payment" },
+  { label: "Statements", hash: "#statementplaceholder", icon: "statements", group: "Money", hint: "Import a PDF and review it before saving" },
+  { label: "Tags & rules", hash: "#tags", icon: "tags", group: "Money", hint: "Categories and automatic tagging" },
+  { label: "Merchants", hash: "#merchants", icon: "merchants", group: "Money", hint: "Where your money goes, by name" },
+  { label: "Bank connections & Monzo", hash: "#bankconnections", icon: "connections", group: "Connections", hint: "Monzo and bank feed status" },
+  { label: "Insights & AI", hash: "#aisettings", icon: "insights", group: "You", hint: "Automatic AI switch and what is sent" },
+  { label: "Settings & security", hash: "#settings", icon: "settings", group: "You", hint: "Profile, notifications, password and sessions" },
+  { label: "Profile questions", hash: "#profilewizard", icon: "settings", group: "You", hint: "Four optional questions" },
+  { label: "Quick tips", hash: "#help", icon: "help", group: "Help", hint: "Short guides to each screen" },
+  { label: "Feedback & support", hash: "#support", icon: "help", group: "Help", hint: "Keep a private feedback draft" },
   { label: "Sign out", hash: "", icon: "signout" },
 ];
 
@@ -60,7 +60,7 @@ export const APPROVED_REMOVALS: readonly string[] = ["onboarding", "feedbackprev
 
 const REDIRECTS: Record<string, { hash: string; openMenu: boolean }> = {
   more: { hash: "#dashboard", openMenu: true },
-  // Quick View's figures now live on Home (six-month average and budgets).
+  // Quick View redirects to Home (budget progress shows under Where it went; six-month figures are in the Spend report).
   quickview: { hash: "#dashboard", openMenu: false },
   onboarding: { hash: "#dashboard", openMenu: false },
   feedbackpreview: { hash: "#dashboard", openMenu: false },

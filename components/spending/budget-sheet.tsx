@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { buildBudgetCreate, buildBudgetPeriod, buildBudgetUpdate, DURATIONS, poundsText, validateBudget, type Budget, type BudgetBody, type BudgetSet } from "@/lib/budgets/model";
 import { postBudgets } from "@/lib/client/budget-command";
 import type { TagLike } from "@/lib/home/types";
-import { field, focus, lbl } from "@/components/settings/frame";
+import { checkCls, fieldCls as field, labelCls as lbl, quietCls, solidCls } from "@/components/tidy/link";
 
 export interface BudgetPreset { name: string; limit: string; tagIds: string[] }
 
@@ -38,9 +39,9 @@ function useSaver(userId: string, initialVersion: number, version: number, onSav
 }
 
 const buttons = (busy: boolean, label: string, onClose: () => void) => (
-  <div className="flex gap-2">
-    <button type="button" onClick={onClose} className={`min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer ${focus}`}>Cancel</button>
-    <button type="submit" disabled={busy} className={`min-h-[44px] flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground cursor-pointer disabled:opacity-60 ${focus}`}>{busy ? "Saving…" : label}</button>
+  <div className="mt-1 flex items-center justify-end gap-6">
+    <button type="button" onClick={onClose} className={cn(quietCls, "text-base")}>Cancel</button>
+    <button type="submit" disabled={busy} className={solidCls}>{busy ? "Saving…" : label}</button>
   </div>
 );
 
@@ -61,7 +62,7 @@ function BudgetForm({ userId, set, budget, preset, tags, onClose, onSaved, onCon
   }
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   return (
-    <form onSubmit={save} className="flex flex-col gap-3" noValidate>
+    <form onSubmit={save} className="flex flex-col gap-4" noValidate>
       <div><label htmlFor="bg-name" className={lbl}>Budget name</label>
         <input id="bg-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className={field} /></div>
       <div><label htmlFor="bg-limit" className={lbl}>Target per period (£)</label>
@@ -70,15 +71,15 @@ function BudgetForm({ userId, set, budget, preset, tags, onClose, onSaved, onCon
         <legend className={lbl}>Tags tracked in this budget</legend>
         <div className="max-h-56 overflow-y-auto">
           {tags.map((t) => (
-            <label key={t.id} className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" checked={chosen.includes(t.id)} onChange={() => toggle(t.id)} className="h-5 w-5 shrink-0" />
+            <label key={t.id} className={cn(checkCls, "items-center py-0")}>
+              <input type="checkbox" checked={chosen.includes(t.id)} onChange={() => toggle(t.id)} className="h-5 w-5 shrink-0 accent-[var(--accent)]" />
               <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.color }} /><span>{t.name}</span>
             </label>
           ))}
         </div>
-        {missing > 0 && <p className="text-xs text-muted-foreground">{missing} tracked tag{missing === 1 ? " is" : "s are"} no longer available and will be dropped when you save.</p>}
+        {missing > 0 && <p className="m-0 text-sm text-muted-foreground">{missing} tracked tag{missing === 1 ? " is" : "s are"} no longer available and will be dropped when you save.</p>}
       </fieldset>
-      <p className="text-xs text-muted-foreground">Spending counts saved outgoing transactions with these tags in the current budget period. Refunds reduce it; transfers and entries excluded from reports are ignored.</p>
+      <p className="m-0 text-sm text-muted-foreground">Spending counts saved outgoing transactions with these tags in the current budget period. Refunds reduce it; transfers and entries excluded from reports are ignored.</p>
       {changed && <p role="alert" className="text-sm text-danger">Budgets changed. Close and reopen this editor before saving.</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {buttons(busy, "Save budget", onClose)}
@@ -99,12 +100,12 @@ function PeriodForm({ userId, set, onClose, onSaved, onConflict }: { userId: str
     void submit(buildBudgetPeriod(set, duration, start));
   }
   return (
-    <form onSubmit={save} className="flex flex-col gap-3" noValidate>
+    <form onSubmit={save} className="flex flex-col gap-4" noValidate>
       <div><label htmlFor="bp-duration" className={lbl}>Duration</label>
         <select id="bp-duration" value={duration} onChange={(e) => setDuration(e.target.value)} className={field}>{DURATIONS.map((d) => <option key={d} value={d}>{d}</option>)}</select></div>
       <div><label htmlFor="bp-start" className={lbl}>Period starts</label>
         <input id="bp-start" type="date" min="1900-01-01" max="9998-12-31" value={start} onChange={(e) => setStart(e.target.value)} className={field} /></div>
-      <p className="text-xs text-muted-foreground">Budget periods repeat from this date. The period containing today is shown; earlier periods are not recalculated.</p>
+      <p className="m-0 text-sm text-muted-foreground">Budget periods repeat from this date. The period containing today is shown; earlier periods are not recalculated.</p>
       {changed && <p role="alert" className="text-sm text-danger">Budgets changed. Close and reopen this editor before saving.</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {buttons(busy, "Save settings", onClose)}
@@ -118,7 +119,7 @@ export function BudgetSheet({ budget, preset, tags, open, onOpenChange, ...rest 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>{budget ? `Edit budget — ${budget.name}` : preset ? `Add budget — ${preset.name}` : "Add budget"}</SheetTitle><SheetDescription>{preset && !budget ? "Example budget — review the target and tags, then save" : "Saved to your workspace"}</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle>{budget ? "Edit budget" : "Add budget"}</SheetTitle><SheetDescription>{budget ? `${budget.name}. Saved to your workspace.` : preset ? `Example: ${preset.name}. Review the target and tags, then save.` : "Saved to your workspace."}</SheetDescription></SheetHeader>
         {open && <BudgetForm {...rest} budget={budget} preset={preset} tags={tags} onClose={() => onOpenChange(false)} />}
       </SheetContent>
     </Sheet>
@@ -129,7 +130,7 @@ export function PeriodSheet({ open, onOpenChange, ...rest }: Common) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>Budget period</SheetTitle><SheetDescription>How often budgets reset</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle>Budget period</SheetTitle><SheetDescription>How often budgets reset.</SheetDescription></SheetHeader>
         {open && <PeriodForm {...rest} onClose={() => onOpenChange(false)} />}
       </SheetContent>
     </Sheet>

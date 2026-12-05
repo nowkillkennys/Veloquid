@@ -5,11 +5,23 @@
 @import "tw-animate-css";
 @import "./theme.css";
 @layer base {
-  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; font-optical-sizing: auto; }
+  :focus-visible { outline: 2px solid var(--indicator); outline-offset: 3px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes vq-chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @keyframes vq-chart-fade { from { opacity: 0; } to { opacity: 1; } }
   .vq-chart-draw { stroke-dasharray: 1; animation: vq-chart-draw 900ms cubic-bezier(.22,.8,.3,1) both; }
   .vq-chart-fade { animation: vq-chart-fade 700ms ease-out 500ms both; }
+}
+
+/* Home wallet: the one place card shapes are used, because they are cards. */
+.vq-wallet { --card-h: 150px; --step: var(--step-c, 62px); display: grid; grid-template-columns: minmax(0, 1fr); max-width: 520px; height: calc(var(--card-h) + (var(--n, 1) - 1) * var(--step)); transition: height .35s cubic-bezier(.2,.7,.2,1); }
+.vq-wallet.open { --step: calc(var(--card-h) + 16px); }
+.vq-wallet-card { grid-area: 1 / 1; width: 100%; min-width: 0; height: var(--card-h); border-radius: 22px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; color: #fff; text-align: left; transform: translateY(calc(var(--i) * var(--step))); transition: transform .35s cubic-bezier(.2,.7,.2,1); box-shadow: 0 -1px 0 rgba(255,255,255,.18) inset, 0 -6px 18px rgba(0,0,0,.18); }
+@media (max-width: 639px) { .vq-wallet { --card-h: 132px; } .vq-wallet-card { padding: 16px 18px; } }
+@media (prefers-reduced-motion: reduce) { .vq-wallet, .vq-wallet-card { transition: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes vq-seg-in { from { stroke: var(--faint); } }
+  .vq-seg { animation: vq-seg-in 260ms ease-out both; animation-delay: calc(var(--i) * 28ms); }
 }

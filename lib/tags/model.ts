@@ -100,7 +100,7 @@ export function usageText(u: Usage): string {
   const parts = [plural(u.entries, "entry", "entries")];
   if (u.rules) parts.push(plural(u.rules, "rule", "rules"));
   if (u.budgets) parts.push(plural(u.budgets, "budget", "budgets"));
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 /** Legacy delete wording, plus what the server will do to this tag's rules and budgets. */
 export function deleteWarning(u: Usage): string {
