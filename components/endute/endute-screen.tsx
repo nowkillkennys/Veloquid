@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Card, CardTitle } from "@/components/ui/card";
-import { Frame, btn, field, primaryBtn } from "@/components/settings/frame";
+import { checkCls, fieldCls as field, labelCls as lbl, quietCls, solidCls } from "@/components/tidy/link";
+import { BackLink, h1Cls, h2Cls, pageCls } from "@/components/tidy/section";
+import { cn } from "@/lib/utils";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
-import { cash } from "@/lib/monzo/model";
+import { formatMinor } from "@/lib/home/money";
 import { discoverEndute, enduteCommand, stageEndute } from "@/lib/client/endute";
 import type { Discovery, Review } from "@/lib/endute/model";
-const note = "text-xs text-muted-foreground";
+const note = "m-0 text-sm text-muted-foreground";
+const box = "mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]";
 interface Props { userId: string; data?: WorkspaceData; state: "loading" | "ready" | "error"; error?: string; stale?: boolean; reload: () => void; onNavigate: (hash: string) => void }
 type Choice = { action: "create" | "match" | "skip"; accountId: string; name: string; allowDuplicate: boolean };
 
@@ -55,54 +57,71 @@ export function EnduteScreen({ userId, reload, onNavigate }: Props) {
   const picked = found ? found.accounts.filter((a) => a.eligible && choices[a.id]?.action !== "skip") : [];
   const ready = picked.length > 0 && picked.every((a) => choices[a.id].action !== "match" || choices[a.id].accountId);
   return (
-    <Frame title="Endute accounts" back="#bankconnections" backLabel="Bank connections" onNavigate={onNavigate}>
-      <div aria-live="polite">{busy && <p role="status" className="text-sm">Working…</p>}{msg && <p role="alert" className="text-sm text-danger">{msg}</p>}{done && <p role="status" className="text-sm">{done}</p>}</div>
+    <div className={pageCls}>
+      <BackLink label="Bank connections" onClick={() => onNavigate("#bankconnections")} />
+      <h1 className={h1Cls}>Endute accounts</h1>
+      <div aria-live="polite" className="mt-2">{busy && <p role="status" className="m-0 text-base">Working…</p>}{msg && <p role="alert" className="m-0 text-base text-danger">{msg}</p>}{done && <p role="status" className="m-0 text-base">{done}</p>}</div>
       {!found && !review && (
-        <Card><CardTitle>Read your accounts from Endute</CardTitle>
-          <p className="text-sm text-muted-foreground">This reads the connections and accounts Endute already holds. Nothing is saved to your history until you confirm one review.</p>
-          <button type="button" className={primaryBtn} disabled={busy} onClick={() => void discover()}>Read accounts from Endute</button></Card>)}
+        <section aria-labelledby="en-read" className="mt-6">
+          <h2 id="en-read" className={h2Cls}>Read your accounts from Endute</h2>
+          <p className="m-0 mb-3 max-w-[60ch] text-base text-muted-foreground">This reads the connections and accounts Endute already holds. Nothing is saved to your history until you confirm one review.</p>
+          <button type="button" className={solidCls} disabled={busy} onClick={() => void discover()}>Read accounts from Endute</button>
+        </section>)}
       {found && !review && (
-        <Card><CardTitle>Choose what to import</CardTitle>
-          {found.accounts.length === 0 && <p className="text-sm text-muted-foreground">Endute has no accounts yet. Link a bank in Endute first.</p>}
-          {found.accounts.map((a) => { const c = choices[a.id]; return (
-            <div key={a.id} className="mb-2 rounded-xl border border-border p-3 text-sm">
-              <strong>{a.institution}</strong> · {a.name} {a.maskedIdentifier ?? ""} <span className={note}>({a.type.replace("_", " ")}{a.sandbox ? ", sandbox" : ""})</span>
+        <section aria-labelledby="en-choose" className="mt-6">
+          <h2 id="en-choose" className={h2Cls}>Choose what to import</h2>
+          {found.accounts.length === 0 && <p className="m-0 text-base text-muted-foreground">Endute has no accounts yet. Link a bank in Endute first.</p>}
+          <ul className="m-0 list-none p-0">{found.accounts.map((a) => { const c = choices[a.id]; return (
+            <li key={a.id} className="mt-6 max-w-[560px]">
+              <p className="m-0 text-[17px] font-medium">{a.institution}, {a.name} {a.maskedIdentifier ?? ""}</p>
+              <p className={note}>{a.type.replace("_", " ")}{a.sandbox ? ", sandbox (synthetic test data)" : ""}</p>
               {a.eligible && a.estimatedRows?.["730"] != null && <p className={note}>About {a.estimatedRows["730"]} transactions in 730 days, {a.estimatedRows["90"] ?? "?"} in the last 90.</p>}
               {a.duplicateOfDirect && <p className={note}>Already connected directly. Skipped by default so it is not counted twice.</p>}
-              {!a.eligible ? <p className={note}>{a.reason}</p> : (<>
-                <label htmlFor={`ea-${a.id}`} className="mt-1 block text-xs font-medium">What to do</label>
-                <select id={`ea-${a.id}`} className={field} value={c.action} onChange={(e) => set(a.id, { action: e.target.value as Choice["action"] })}>
-                  <option value="create">Create a new Veloquid account</option><option value="match">Match an existing account</option><option value="skip">Skip</option></select>
+              {!a.eligible ? <p className={note}>{a.reason}</p> : (<div className="mt-2 flex flex-col gap-3">
+                <div><label htmlFor={`ea-${a.id}`} className={lbl}>What to do</label>
+                  <select id={`ea-${a.id}`} className={field} value={c.action} onChange={(e) => set(a.id, { action: e.target.value as Choice["action"] })}>
+                    <option value="create">Create a new Veloquid account</option><option value="match">Match an existing account</option><option value="skip">Skip</option></select></div>
                 {c.action === "create" && <input aria-label={`Name for ${a.name}`} className={field} value={c.name} maxLength={80} onChange={(e) => set(a.id, { name: e.target.value })} />}
                 {c.action === "match" && <select aria-label={`Existing account for ${a.name}`} className={field} value={c.accountId} onChange={(e) => set(a.id, { accountId: e.target.value })}><option value="">Choose an account</option>{found.localAccounts.filter((l) => l.kind === a.type).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}
-                {a.duplicateOfDirect && c.action !== "skip" && <label className="mt-1 flex items-center gap-2 text-xs"><input type="checkbox" checked={c.allowDuplicate} onChange={(e) => set(a.id, { allowDuplicate: e.target.checked })} />Count it twice anyway</label>}
-              </>)}
-            </div>); })}
-          <label className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={useCategories} onChange={(e) => setUseCategories(e.target.checked)} />Use Endute&apos;s categories for new transactions</label>
-          <p className={note}>Only new imports, only when no merchant rule matches, and only when Endute is confident. Anything else stays Uncategorised.</p>
-          <label className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />Refresh automatically</label>
-          <button type="button" className={primaryBtn} disabled={busy || !ready} onClick={() => void stage()}>Read history and review</button>
-          <p className={note}>Veloquid keeps up to 1,000 transactions in total. It reads up to 730 days and starts with the longest history that fits; you can change it in the review.</p>
-        </Card>)}
+                {a.duplicateOfDirect && c.action !== "skip" && <label className={checkCls}><input type="checkbox" className={box} checked={c.allowDuplicate} onChange={(e) => set(a.id, { allowDuplicate: e.target.checked })} /><span>Count it twice anyway</span></label>}
+              </div>)}
+            </li>); })}</ul>
+          <div className="mt-8 flex max-w-[560px] flex-col gap-1">
+            <label className={checkCls}><input type="checkbox" className={box} checked={useCategories} onChange={(e) => setUseCategories(e.target.checked)} /><span>Use Endute&apos;s categories for new transactions</span></label>
+            <p className={note}>Only new imports, only when no merchant rule matches, and only when Endute is confident. Anything else stays Uncategorised.</p>
+            <label className={checkCls}><input type="checkbox" className={box} checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} /><span>Refresh automatically</span></label>
+            <div className="mt-2"><button type="button" className={solidCls} disabled={busy || !ready} onClick={() => void stage()}>Read history and review</button></div>
+            <p className={cn(note, "mt-1")}>Veloquid keeps up to 1,000 transactions in total. It reads up to 730 days and starts with the longest history that fits; you can change it in the review.</p>
+          </div>
+        </section>)}
       {review && (<>
-        <Card><CardTitle>Review before saving</CardTitle>
-          {review.accounts.map((a) => (<div key={a.endAccountId} className="mb-2 rounded-xl border border-border p-3 text-sm"><strong>{a.name}</strong> · {a.newAccount ? "new account" : "matched account"} · {a.rows} transaction(s)
-            {a.balance && <p className={note}>Opening balance from Endute {cash(a.balance.minor)}{a.balance.rounded ? " (rounded to pence)" : ""}{a.balance.asOf ? ` as of ${new Date(a.balance.asOf).toLocaleString("en-GB")}` : ""}</p>}
-            {!a.complete && <p role="alert" className="text-sm text-danger">{a.invalid ? `${a.invalid} row(s) could not be read and will be set aside.` : "History is incomplete."} The account is still created with the balance Endute reports now, but the sync checkpoint and refreshed balance are held back until a clean run.</p>}</div>))}
-          <label htmlFor="eh-days" className="mt-1 block text-xs font-medium">History to import</label>
-          <select id="eh-days" className={field} value={review.historyDays} disabled={busy} onChange={(e) => void stage(Number(e.target.value))}>
-            {[...new Set([...review.windows.map((w) => w.days), review.historyDays])].sort((a, b) => b - a).map((d) => { const w = review.windows.find((x) => x.days === d); return <option key={d} value={d}>{d} days{w ? ` · about ${w.rows} transactions` : ""}</option>; })}
-          </select>
-          <p className={note}>{review.rows.length} transaction(s) in total. Rows marked "transfer" below will be paired and kept out of spending; anything ambiguous is flagged, never paired.</p>
-          <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-1" />I have reviewed these accounts and transactions and want to save them together.</label>
-          <div className="flex gap-2"><button type="button" className={btn} disabled={busy} onClick={() => { setReview(null); setAck(false); }}>Back</button>
-            <button type="button" className={primaryBtn} disabled={busy || !ack} onClick={() => void confirm()}>Save import</button></div>
-        </Card>
-        <Card aria-label="Transactions to import"><CardTitle>Transactions</CardTitle>
-          <ul className="m-0 max-h-[50vh] list-none overflow-y-auto p-0 text-sm">{review.rows.slice(0, 300).map((r) => <li key={r.rowId} className="flex justify-between gap-2 py-1"><span className="min-w-0 truncate">{r.date} · {r.description}{r.transfer ? " · transfer (kept out of spending)" : ""}</span><span className="tabular">{cash(r.amountMinor)}</span></li>)}</ul>
-          {review.rows.length > 300 && <p className={note}>Showing the first 300 of {review.rows.length}.</p>}
-        </Card>
+        <section aria-labelledby="en-review" className="mt-6">
+          <h2 id="en-review" className={h2Cls}>Review before saving</h2>
+          <ul className="m-0 list-none p-0">{review.accounts.map((a) => (<li key={a.endAccountId} className="py-2">
+            <p className="m-0 text-[17px]">{a.name}</p>
+            <p className={note}>{a.newAccount ? "New account" : "Matched account"}, {a.rows} transaction(s)</p>
+            {a.balance && <p className={note}>Opening balance from Endute {formatMinor(a.balance.minor)}{a.balance.rounded ? " (rounded to pence)" : ""}{a.balance.asOf ? ` as of ${new Date(a.balance.asOf).toLocaleString("en-GB")}` : ""}</p>}
+            {!a.complete && <p role="alert" className="m-0 mt-1 text-sm text-danger">{a.invalid ? `${a.invalid} row(s) could not be read and will be set aside.` : "History is incomplete."} The account is still created with the balance Endute reports now, but the sync checkpoint and refreshed balance are held back until a clean run.</p>}</li>))}</ul>
+          <div className="mt-4 flex max-w-[560px] flex-col gap-2">
+            <div><label htmlFor="eh-days" className={lbl}>History to import</label>
+              <select id="eh-days" className={field} value={review.historyDays} disabled={busy} onChange={(e) => void stage(Number(e.target.value))}>
+                {[...new Set([...review.windows.map((w) => w.days), review.historyDays])].sort((a, b) => b - a).map((d) => { const w = review.windows.find((x) => x.days === d); return <option key={d} value={d}>{d} days{w ? `, about ${w.rows} transactions` : ""}</option>; })}
+              </select></div>
+            <p className={note}>{review.rows.length} transaction(s) in total. Rows marked &ldquo;transfer&rdquo; below will be paired and kept out of spending; anything ambiguous is flagged, never paired.</p>
+            <label className={checkCls}><input type="checkbox" className={box} checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>I have reviewed these accounts and transactions and want to save them together.</span></label>
+            <div className="flex items-center gap-6"><button type="button" className={cn(quietCls, "text-base")} disabled={busy} onClick={() => { setReview(null); setAck(false); }}>Back</button>
+              <button type="button" className={solidCls} disabled={busy || !ack} onClick={() => void confirm()}>Save import</button></div>
+          </div>
+        </section>
+        <section aria-label="Transactions to import" className="mt-12">
+          <h2 className={h2Cls}>Transactions</h2>
+          <ul className="m-0 max-h-[50vh] list-none overflow-y-auto p-0">{review.rows.slice(0, 300).map((r) => (
+            <li key={r.rowId} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 py-1.5">
+              <span className="min-w-0"><span className="block truncate text-base">{r.description}</span><span className="block text-sm text-muted-foreground">{r.date}{r.transfer ? ", transfer (kept out of spending)" : ""}</span></span>
+              <span className={cn("whitespace-nowrap text-base", BigInt(r.amountMinor) > 0n && "text-money-in")}>{BigInt(r.amountMinor) > 0n ? "+" : ""}{formatMinor(r.amountMinor)}</span></li>))}</ul>
+          {review.rows.length > 300 && <p className={cn(note, "mt-2")}>Showing the first 300 of {review.rows.length}.</p>}
+        </section>
       </>)}
-    </Frame>
+    </div>
   );
 }

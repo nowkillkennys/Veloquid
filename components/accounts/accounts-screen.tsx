@@ -1,55 +1,54 @@
 "use client";
 import { useMemo, useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
-import { Card, CardTitle } from "@/components/ui/card";
 import { accountTotals, groupAccounts } from "@/lib/accounts/groups";
+import { accountStatusLine, debtFacts } from "@/lib/accounts/tidy";
 import { kindLabels } from "@/lib/domain/accounts";
 import { formatMinor, relativeTime } from "@/lib/home/money";
+import { accountSubtitle } from "@/lib/home/tidy";
 import type { HomeAccount } from "@/lib/home/types";
 import { describeRate } from "@/lib/domain/account-rates";
 import { RatesSheet } from "@/components/accounts/rates-sheet";
-import { institutionLogo } from "@/lib/ui/institution-logos";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
+import { Money } from "@/components/tidy/money";
+import { BankTile } from "@/components/tidy/wallet-card";
+import { Failed, h1Cls, h2Cls, Loading, pageCls } from "@/components/tidy/section";
+import { moreCls, quietCls } from "@/components/tidy/link";
+import { cn } from "@/lib/utils";
 
 const labelFor = (kind: string) => (kindLabels as Record<string, string>)[kind] ?? kind;
 const syncErrors: Record<string, string> = { permission: "Monzo needs you to re-approve access", review_required: "Some Monzo changes need your review", rate_limit: "Monzo asked us to slow down; sync will retry", provider_unavailable: "Monzo is unavailable right now; sync will retry" };
-const shortDate = (d: string) => { const x = new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + "T12:00:00Z" : d); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }); };
 
-function AccountRow({ account: a, pot = false, debt = false, onOpen, onEditRates }: { account: HomeAccount; pot?: boolean; debt?: boolean; onOpen: (id: string) => void; onEditRates?: (a: HomeAccount) => void }) {
-  const logo = institutionLogo(a.provider) ?? institutionLogo(a.name) ?? "/assets/account-balance.svg";
+/** One account: bank tile, name, what the name doesn't say, when it was updated, balance on the right (owed is negative). */
+function AccountRow({ account: a, parentName, pot = false, now, onOpen }: { account: HomeAccount; parentName?: string; pot?: boolean; now: Date; onOpen: (id: string) => void }) {
   const type = a.displayType ?? labelFor(a.kind);
-  const debtBits = debt ? [a.limitMinor != null ? `limit ${formatMinor(a.limitMinor)}` : null, a.paymentMinor != null ? `min ${formatMinor(a.paymentMinor)}` : null, a.due ? `due ${shortDate(a.due)}` : null].filter(Boolean) : [];
-  const credit = debt && BigInt(a.signedMinor) > 0n;
-  const rates = debt ? a.rates ?? [] : [];
-  const main = (
+  const sub = pot ? ["Pot", accountSubtitle(a.name, a.provider, "", null)].filter(Boolean).join(", ") : accountSubtitle(a.name, a.provider, type, parentName);
+  const status = accountStatusLine(a, now);
+  return (
     <button type="button" data-account-id={a.id} onClick={() => onOpen(a.id)}
-      className={"flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator " + (pot ? "pl-6" : "")}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={logo} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain" />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-sm font-medium"><span className="truncate">{a.name}</span>
-          {pot && <span className="shrink-0 rounded-md bg-muted px-1.5 text-[11px] text-muted-foreground">Pot</span>}
-          {credit && <span className="shrink-0 rounded-md bg-muted px-1.5 text-[11px] text-muted-foreground">In credit</span>}
-          {a.included === false && <span className="shrink-0 rounded-md bg-muted px-1.5 text-[11px] text-muted-foreground">Not in totals</span>}</span>
-        <span className="block truncate text-xs text-muted-foreground">{type}{a.balanceObservedAt ? ` · Updated ${relativeTime(a.balanceObservedAt, new Date())}` : ""}</span>
-        {debtBits.length > 0 && <span className="block truncate text-xs text-muted-foreground">{debtBits.join(" · ")}</span>}
+      className={cn("grid w-full items-center gap-3.5 rounded py-2.5 text-left cursor-pointer", pot ? "grid-cols-[32px_minmax(0,1fr)_auto] pl-[54px]" : "grid-cols-[40px_minmax(0,1fr)_auto]")}>
+      <BankTile kind={a.kind} provider={a.provider} name={a.name} size={pot ? 32 : 40} />
+      <span className="min-w-0">
+        <span className="block truncate text-[17px] leading-tight">{a.name}</span>
+        {sub && <span className="block truncate text-sm text-muted-foreground">{sub}</span>}
+        {status && <span className="block truncate text-[13px] text-muted-foreground">{status}</span>}
       </span>
-      <span className="tabular shrink-0 text-sm font-semibold">{formatMinor(a.signedMinor)}</span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="whitespace-nowrap text-right text-[17px]"><Money minor={BigInt(a.signedMinor)} /></span>
     </button>
   );
-  if (!debt) return main;
+}
+
+/** Under a card or loan: limit/minimum/due, saved rates and a quiet amber "Edit rates". */
+function DebtNotes({ account: a, onEditRates }: { account: HomeAccount; onEditRates: (a: HomeAccount) => void }) {
+  const facts = debtFacts(a), rates = a.rates ?? [];
   return (
-    <div>
-      {main}
-      <div className="pb-1 pl-11 text-xs text-muted-foreground">
-        {rates.length > 0 ? (<>
-          {rates.slice(0, 3).map((r, i) => <p key={i}>{describeRate(r)}</p>)}
-          {rates.length > 3 && <p>+{rates.length - 3} more</p>}
-          {a.ratesSource && <p>From {a.ratesSource}{a.ratesConfirmedAt ? ` · confirmed ${relativeTime(a.ratesConfirmedAt, new Date())}` : ""}</p>}
-        </>) : <p>No rates saved — add them from your statement</p>}
-        {onEditRates && <button type="button" onClick={() => onEditRates(a)} className="inline-flex min-h-[44px] items-center rounded-xl text-sm font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Edit rates<span className="sr-only"> for {a.name}</span></button>}
-      </div>
+    <div className="pb-2 pl-[54px] text-sm text-muted-foreground">
+      {facts && <p className="m-0">{facts}</p>}
+      {rates.length > 0 ? (<>
+        {rates.slice(0, 3).map((r, i) => <p key={i} className="m-0">{describeRate(r)}</p>)}
+        {rates.length > 3 && <p className="m-0">and {rates.length - 3} more</p>}
+        {a.ratesSource && <p className="m-0">From {a.ratesSource}{a.ratesConfirmedAt ? `, confirmed ${relativeTime(a.ratesConfirmedAt, new Date())}` : ""}</p>}
+      </>) : <p className="m-0">No rates saved yet. Add them from your statement.</p>}
+      <button type="button" onClick={() => onEditRates(a)} className={cn(moreCls, "min-h-[36px] text-sm")}>{rates.length ? "Edit rates" : "Add rates"}<span className="sr-only"> for {a.name}</span></button>
     </div>
   );
 }
@@ -58,58 +57,72 @@ export function AccountsScreen({ data, state, error, stale = false, userId, relo
   const [editing, setEditing] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const view = useMemo(() => (data ? { groups: groupAccounts(data.accounts), totals: accountTotals(data.accounts) } : null), [data]);
-  if (state === "error") return (
-    <div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">{error}</p>
-      <button onClick={reload} className="min-h-[44px] rounded-xl border border-border px-4 py-2 text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Try again</button></div>
-  );
-  if (!data || !view) return <div role="status" aria-label="Loading your accounts" aria-busy="true" className="space-y-3 p-4">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-3xl bg-muted motion-reduce:animate-none" />)}</div>;
+  if (state === "error") return <Failed message={error} retry={reload} />;
+  if (!data || !view) return <Loading label="Loading your accounts" />;
 
   const { groups, totals } = view;
-  const addBtn = <button type="button" onClick={() => onNavigate("#bankstart")} className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator"><Plus className="h-4 w-4" aria-hidden />Add account</button>;
+  const now = new Date();
   const monzo = data.monzo?.connections.find((c) => !["disconnected", "cancelled", "revocation_uncertain"].includes(c.phase));
   const sync = monzo?.phase === "connected" ? monzo.sync : undefined;
   const open = onOpenAccount;
+  const editRates = (x: HomeAccount) => { setConflict(false); setEditing(x.id); };
   const editingAccount = editing ? data.accounts.find((a) => a.id === editing) : undefined;
+  const group = (id: string, title: string, children: React.ReactNode) => (
+    <section aria-labelledby={id} className="mt-10 min-w-0">
+      <h2 id={id} className={h2Cls}>{title}</h2>
+      <ul className="m-0 list-none p-0">{children}</ul>
+    </section>
+  );
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4 xl:grid xl:grid-cols-2 xl:items-start">
-      <div className="flex items-center justify-between xl:col-span-2"><h1 className="text-lg font-semibold">Accounts</h1>{addBtn}</div>
-      {conflict && <p role="status" className="text-xs text-muted-foreground xl:col-span-2">Rates changed elsewhere — reopen to see the latest</p>}
-      {stale && <p role="status" className="text-xs text-muted-foreground xl:col-span-2">Couldn&rsquo;t refresh — showing your last update</p>}
+    <div className={pageCls}>
+      <header className="flex items-center justify-between gap-4">
+        <h1 className={h1Cls}>Accounts</h1>
+        <button type="button" onClick={() => onNavigate("#bankstart")} className={cn(moreCls, "font-medium")}>Add<span className="sr-only"> an account</span></button>
+      </header>
+      <nav aria-label="Account tools" className="mt-1 flex flex-wrap items-center gap-x-5">
+        <button type="button" onClick={() => onNavigate("#bankconnections")} className={quietCls}>Bank connections</button>
+        <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={quietCls}>Import statement</button>
+      </nav>
+      {conflict && <p role="status" className="m-0 mt-2 text-base text-muted-foreground">Rates changed elsewhere. Reopen them to see the latest.</p>}
+      {stale && <p role="status" className="m-0 mt-2 text-[13px] text-muted-foreground">Couldn&rsquo;t refresh, showing your last update.</p>}
+
       {data.accounts.length === 0 ? (
-        <Card className="text-center xl:col-span-2"><p className="mb-3 text-sm">No accounts yet — add your first account</p>{addBtn}</Card>
+        <div className="mt-8">
+          <p className="m-0 text-base text-muted-foreground">No accounts yet. Add your first one to get started.</p>
+          <button type="button" onClick={() => onNavigate("#bankstart")} className={moreCls}>Add an account</button>
+        </div>
       ) : (<>
-        <Card aria-label="Totals" className="xl:col-span-2">
-          <div className="grid grid-cols-3 gap-2">
-            <div><p className="text-xs text-muted-foreground">You have</p><p className="tabular text-lg font-semibold">{formatMinor(totals.positiveMinor)}</p></div>
-            <div><p className="text-xs text-muted-foreground">You owe</p><p className="tabular text-lg font-semibold">{totals.negativeMinor < 0n ? `−${formatMinor(-totals.negativeMinor)}` : formatMinor(0n)}</p></div>
-            <div><p className="text-xs text-muted-foreground">Net</p><p className="tabular text-lg font-semibold">{formatMinor(totals.netMinor)}</p></div>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">Accounts marked &lsquo;not in totals&rsquo; are excluded</p>
-        </Card>
+        <dl aria-label="Totals" className="m-0 mt-5 flex flex-wrap gap-x-7 gap-y-2 text-[15px] text-muted-foreground">
+          <div><dt>You have</dt><dd className="m-0 text-[17px] font-medium text-foreground">{formatMinor(totals.positiveMinor)}</dd></div>
+          <div><dt>You owe</dt><dd className="m-0 text-[17px] font-medium text-foreground">{formatMinor(-totals.negativeMinor)}</dd></div>
+          <div><dt>Net</dt><dd className="m-0 text-[17px] font-medium text-foreground">{formatMinor(totals.netMinor)}</dd></div>
+        </dl>
+        <p className="m-0 mt-1.5 text-[13px] text-muted-foreground">Accounts marked not in totals are left out.</p>
+
         {monzo && (
-          <Card aria-label="Monzo" className="xl:col-span-2">
-            <div className="flex items-center justify-between"><p className="text-sm font-semibold">{monzo.phase === "reconnect" ? "Monzo · Reconnect needed" : "Monzo · Live"}</p>
-              {sync && <p className="text-xs text-muted-foreground">Auto-sync {sync.enabled ? "on" : "off"}</p>}</div>
-            {sync?.lastSuccessAt && <p className="text-xs text-muted-foreground">Last synced {relativeTime(sync.lastSuccessAt, new Date())}</p>}
-            {sync?.error && <p role="alert" className="mt-1 text-xs text-danger">{syncErrors[sync.error] ?? "Sync needs attention"}</p>}
-            <button type="button" onClick={() => onNavigate("#monzodirect")} className="mt-2 flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">Manage Monzo<ChevronRight className="h-4 w-4" aria-hidden /></button>
-          </Card>
+          <div aria-label="Monzo" role="group" className="mt-6">
+            <p className="m-0 text-base">{monzo.phase === "reconnect" ? "Monzo needs reconnecting" : "Monzo is live"}{sync ? `, auto-sync ${sync.enabled ? "on" : "off"}` : ""}</p>
+            {sync?.lastSuccessAt && <p className="m-0 text-sm text-muted-foreground">Last synced {relativeTime(sync.lastSuccessAt, now)}</p>}
+            {sync?.error && <p role="alert" className="m-0 mt-1 text-sm text-danger">{syncErrors[sync.error] ?? "Sync needs attention"}</p>}
+            <button type="button" onClick={() => onNavigate("#monzodirect")} className={quietCls}>Manage Monzo</button>
+          </div>
         )}
-        {groups.current.length > 0 && (
-          <Card aria-label="Current accounts">
-            <CardTitle>Current accounts</CardTitle>
-            {groups.current.map((g) => (
-              <div key={g.account.id}>
-                <AccountRow account={g.account} onOpen={open} />
-                {g.pots.map((p) => <AccountRow key={p.id} account={p} pot onOpen={open} />)}
-                {g.pots.length > 0 && <p className="pl-6 text-xs text-muted-foreground">With {g.pots.length} pot{g.pots.length === 1 ? "" : "s"}: <span className="tabular">{formatMinor(BigInt(g.account.signedMinor) + g.potsMinor)}</span> in total</p>}
-              </div>
-            ))}
-          </Card>
-        )}
-        {groups.savings.length > 0 && <Card aria-label="Savings"><CardTitle>Savings</CardTitle>{groups.savings.map((a) => <AccountRow key={a.id} account={a} onOpen={open} />)}</Card>}
-        {groups.debts.length > 0 && <Card aria-label="Cards and loans"><CardTitle>Cards &amp; loans</CardTitle>{groups.debts.map((a) => <AccountRow key={a.id} account={a} debt onOpen={open} onEditRates={(x) => { setConflict(false); setEditing(x.id); }} />)}</Card>}
-        {groups.other.length > 0 && <Card aria-label="Other"><CardTitle>Other</CardTitle>{groups.other.map((a) => <AccountRow key={a.id} account={a} onOpen={open} />)}</Card>}
+
+        {groups.current.length > 0 && group("acc-current", "Current accounts", groups.current.map((g) => (
+          <li key={g.account.id}>
+            <AccountRow account={g.account} now={now} onOpen={open} />
+            {g.pots.length > 0 && <ul className="m-0 list-none p-0">{g.pots.map((p) => <li key={p.id}><AccountRow account={p} pot now={now} onOpen={open} /></li>)}</ul>}
+            {g.pots.length > 0 && <p className="m-0 pb-2 pl-[54px] text-sm text-muted-foreground">With {g.pots.length} pot{g.pots.length === 1 ? "" : "s"}, {formatMinor(BigInt(g.account.signedMinor) + g.potsMinor)} in total</p>}
+          </li>
+        )))}
+        {groups.savings.length > 0 && group("acc-savings", "Savings", groups.savings.map((a) => {
+          const parent = a.parentAccountId ? data.accounts.find((x) => x.id === a.parentAccountId)?.name : undefined;
+          return <li key={a.id}><AccountRow account={a} parentName={parent} now={now} onOpen={open} /></li>;
+        }))}
+        {groups.debts.length > 0 && group("acc-debts", "Cards and loans", groups.debts.map((a) => (
+          <li key={a.id}><AccountRow account={a} now={now} onOpen={open} /><DebtNotes account={a} onEditRates={editRates} /></li>
+        )))}
+        {groups.other.length > 0 && group("acc-other", "Other", groups.other.map((a) => <li key={a.id}><AccountRow account={a} now={now} onOpen={open} /></li>))}
       </>)}
       {editingAccount && <RatesSheet account={editingAccount} userId={userId} open onOpenChange={(o) => { if (!o) setEditing(null); }} onSaved={reload} onConflict={() => setConflict(true)} />}
     </div>

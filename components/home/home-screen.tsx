@@ -11,13 +11,13 @@ import { accountTotals } from "@/lib/accounts/groups";
 import { kindLabels } from "@/lib/domain/accounts";
 import { billsCoverage, cadenceText, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, perDayAllowance, ringSlices, splitMoney, walletAccounts, walletLine, wholePounds as pounds, type CalendarDay, type GaugeTone } from "@/lib/home/tidy";
 import { bankGradient, walletStyle } from "@/lib/ui/bank-style";
-import { institutionLogo } from "@/lib/ui/institution-logos";
 import { presetSpendingCategory } from "@/components/spending/spending-screen";
 import { cn } from "@/lib/utils";
 import { AiCards } from "./ai-cards";
 import { Money } from "@/components/tidy/money";
 import { arc as arcR, Ring } from "@/components/tidy/ring";
 import { MerchantTile, TxRow } from "@/components/tidy/tx-row";
+import { logoFor, WalletCardFace } from "@/components/tidy/wallet-card";
 import { h2Cls as h2, ledeCls as lede } from "@/components/tidy/section";
 
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
@@ -68,16 +68,12 @@ function Wallet({ accounts, onOpen }: { accounts: HomeAccount[]; onOpen: (id: st
       <div id="vq-wallet" className={cn("vq-wallet", open && "open")} style={{ ["--n" as string]: n, ["--step-c" as string]: `${step}px` }}
         onClick={() => { if (!open) setOpen(true); }}>
         {accounts.map((a, i) => {
-          const { line, minor } = walletLine(a, kindLabel(a.kind)), style = walletStyle(a.kind, a.provider, a.name), logo = institutionLogo(a.provider) ?? institutionLogo(a.name);
+          const { line, minor } = walletLine(a, kindLabel(a.kind)), style = walletStyle(a.kind, a.provider, a.name), logo = logoFor(a.provider, a.name);
           return (
             <button key={a.id} type="button" tabIndex={open ? 0 : -1} data-account-id={a.id} aria-label={`${a.name}, ${line}, ${formatMinor(minor)}${open ? "" : ". Spread the stack to open"}`}
               onClick={(e) => { if (!open) return; e.stopPropagation(); onOpen(a.id); }}
               className="vq-wallet-card cursor-pointer" style={{ ["--i" as string]: i, background: bankGradient(style) }}>
-              <span className="flex min-w-0 items-center gap-3">
-                {logo && <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white p-1.5 shadow-sm"><img src={logo} alt="" className="h-full w-full object-contain" /></span>}
-                <span className="min-w-0"><span className="block truncate text-lg font-[650] tracking-[-0.01em] sm:text-xl">{a.name}</span><span className="mt-0.5 block text-[13px] opacity-85">{line}</span></span>
-              </span>
-              <span className="shrink-0 text-[22px] font-semibold tracking-[-0.02em] sm:text-[26px]"><Money minor={minor} pence="text-[15px] font-medium opacity-85" /></span>
+              <WalletCardFace name={a.name} line={line} minor={minor} logo={logo} />
             </button>
           );
         })}

@@ -32,7 +32,7 @@ export function pickConnection(status: MonzoStatusFull | null, selectedId: strin
 export function syncErrorText(error: string): string {
   if (error === "permission") return "Monzo needs you to re-approve access (this happens roughly every 90 days). Use Authorise with Monzo, then approve in the Monzo app.";
   if (error === "rate_limit") return "Monzo asked us to slow down; sync will retry later.";
-  if (error === "review_required") return "Some changes need your review. Open More options → Review accounts & import.";
+  if (error === "review_required") return "Some changes need your review. Open More options, then Review accounts & import.";
   return error.replaceAll("_", " ");
 }
 /** Replaces (or adds) one connection in a status snapshot. */

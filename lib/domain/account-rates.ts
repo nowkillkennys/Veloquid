@@ -142,7 +142,7 @@ export function describeRate(rate: AccountRate): string {
         : `${name} ${percent(rate.annualRateBps)}`;
   }
   if (rate.feeBps !== undefined) {
-    text += ` · ${percent(rate.feeBps)} fee`;
+    text += `, ${percent(rate.feeBps)} fee`;
     if (rate.feeMinMinor !== undefined) text += ` (min ${formatMinor(rate.feeMinMinor)})`;
   }
   return text;
