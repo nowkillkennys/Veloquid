@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { presetSpendingCategory, presetSpendingSearch } from "@/components/spending/spending-screen";
 import { Callouts, SpendLineChart } from "@/components/spending/smart-chart";
 import { saveReportGrouping } from "@/lib/client/tag-rules";
@@ -24,7 +25,7 @@ const today = () => new Date().toLocaleDateString("en-CA");
 const percent = (permille: number) => `${(permille / 10).toFixed(1)}%`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const shortMonth = (m: string) => new Date(m + "-01T12:00:00Z").toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
-const monthBtn = "inline-flex h-11 w-11 items-center justify-center rounded text-2xl leading-none text-muted-foreground cursor-pointer hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30";
+const monthBtn = "inline-flex h-11 w-11 items-center justify-center rounded text-muted-foreground cursor-pointer hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30";
 const rowBtn = "grid w-full grid-cols-[14px_minmax(0,1fr)_auto_auto] items-center gap-3 rounded py-2 text-left text-[17px] cursor-pointer";
 
 export function ReportScreen({ data, state, error, stale = false, userId, reload, onNavigate }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void }) {
@@ -70,9 +71,9 @@ export function ReportScreen({ data, state, error, stale = false, userId, reload
       {note && <p role="alert" className="m-0 mt-2 text-base">{note}</p>}
 
       <div className="mt-5 flex items-center gap-1">
-        <button type="button" aria-label="Previous month" onClick={() => move(-1)} className={monthBtn}><span aria-hidden>‹</span></button>
+        <button type="button" aria-label="Previous month" onClick={() => move(-1)} className={monthBtn}><ChevronLeft aria-hidden className="h-5 w-5" /></button>
         <p aria-live="polite" className="m-0 min-w-0 text-center text-[17px] font-medium">{range}</p>
-        <button type="button" aria-label="Next month" disabled={month >= current} onClick={() => move(1)} className={monthBtn}><span aria-hidden>›</span></button>
+        <button type="button" aria-label="Next month" disabled={month >= current} onClick={() => move(1)} className={monthBtn}><ChevronRight aria-hidden className="h-5 w-5" /></button>
       </div>
       <div className="mt-3 max-w-[260px]">
         <label htmlFor="rp-period" className={labelCls}>Period</label>

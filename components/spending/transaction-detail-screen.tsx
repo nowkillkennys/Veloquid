@@ -110,7 +110,7 @@ export function TransactionDetailScreen({ transactionId, data, state, error, sta
       <div className="mt-4 flex flex-wrap gap-x-6" role="group" aria-label="Transaction actions">
         <TidyLink onClick={() => { setNote(""); setDialogError(""); tagKey.current = null; setTagging(true); }}>Change tag</TidyLink>
         <TidyLink disabled={isTransfer || isPot} aria-describedby={isTransfer || isPot ? "tx-edit-reason" : undefined} onClick={() => { setNote(""); setEditing(true); }}>Edit transaction</TidyLink>
-        <button type="button" onClick={() => { setNote(""); setDialogError(""); removeKey.current = null; setRemoving(true); }} className={`${quietCls} text-base text-danger hover:text-danger`}>{isTransfer ? "Delete both sides of transfer" : "Remove transaction"}</button>
+        <button type="button" onClick={() => { setNote(""); setDialogError(""); removeKey.current = null; setRemoving(true); }} className={cn(quietCls, "text-base text-danger hover:text-danger")}>{isTransfer ? "Delete both sides of transfer" : "Remove transaction"}</button>
       </div>
       {ruleEligible && (
         <section aria-labelledby="tx-auto" className="mt-12">

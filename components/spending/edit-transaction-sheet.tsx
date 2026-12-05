@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { poundsFromMinor } from "@/lib/client/account-update";
 import { buildTransactionUpdate, postLedgerCommand, type TransactionChanges } from "@/lib/client/ledger-command";
@@ -87,7 +88,7 @@ function Form({ tx, ledgerVersion, userId, accounts, tags, onClose, onSaved, onC
       {changed && <p role="alert" className="text-sm text-danger">Transactions were updated while you were editing. Saving will be refused so you can reload and re-apply your changes.</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="mt-1 flex items-center justify-end gap-6">
-        <button type="button" onClick={onClose} className={`${quietCls} text-base`}>Cancel</button>
+        <button type="button" onClick={onClose} className={cn(quietCls, "text-base")}>Cancel</button>
         <button type="submit" disabled={busy} className={solidCls}>{busy ? "Saving…" : "Save transaction"}</button>
       </div>
     </form>

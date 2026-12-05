@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildTransactionTags, bulkTagTargets, postLedgerCommand } from "@/lib/client/ledger-command";
 import { AddTransactionSheet } from "@/components/spending/add-transaction-sheet";
@@ -28,7 +29,7 @@ let pendingNote = "";
 export function setSpendingNote(message: string) { pendingNote = message; }
 const today = () => new Date().toLocaleDateString("en-CA");
 const DIRECTIONS = [["all", "All"], ["out", "Out"], ["in", "In"]] as const;
-const monthBtn = "inline-flex h-11 w-11 items-center justify-center rounded text-2xl leading-none text-muted-foreground cursor-pointer hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30";
+const monthBtn = "inline-flex h-11 w-11 items-center justify-center rounded text-muted-foreground cursor-pointer hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30";
 
 export function SpendingScreen({ userId, data, state, error, stale = false, reload, onNavigate, onOpenTransaction }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
   const [flash0] = useState(() => { const m = pendingNote; pendingNote = ""; return m; });
@@ -120,9 +121,9 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
       {stale && <p role="status" className="m-0 mt-2 text-[13px] text-muted-foreground">Couldn&rsquo;t refresh, showing your last update.</p>}
 
       <div className="mt-6 flex items-center gap-1">
-        <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)} className={monthBtn}><span aria-hidden>‹</span></button>
+        <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)} className={monthBtn}><ChevronLeft aria-hidden className="h-5 w-5" /></button>
         <p aria-live="polite" className="m-0 min-w-0 text-center text-[17px] font-medium">{monthLabel(month)}</p>
-        <button type="button" aria-label="Next month" disabled={month >= current} onClick={() => changeMonth(1)} className={monthBtn}><span aria-hidden>›</span></button>
+        <button type="button" aria-label="Next month" disabled={month >= current} onClick={() => changeMonth(1)} className={monthBtn}><ChevronRight aria-hidden className="h-5 w-5" /></button>
       </div>
       <p className="m-0 mt-2 max-w-[40ch] text-[17px] leading-snug">{monthSummary(month, spend.totalMinor, prev.totalMinor)}</p>
       <dl className="m-0 mt-3 flex flex-wrap gap-x-7 gap-y-2 text-[15px] text-muted-foreground">

@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { buildTransactionTags, postLedgerCommand } from "@/lib/client/ledger-command";
 import { aiProblem, loadSortSuggestions, PROBLEM_TEXT } from "@/lib/client/ai-api";
 import { useAiAllowed } from "@/components/ai/use-ai-allowed";
@@ -61,7 +62,7 @@ function MerchantGroup({ group, tags, busy, onSubmit, suggestion, onSkip }: { gr
         ) : (
           <label className={`${checkCls} mt-2`}><input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" />Always tag this merchant</label>
         )}
-        <details className="text-base text-muted-foreground"><summary className={`${quietCls} text-base`}>Show the {n} {n === 1 ? "entry" : "entries"}</summary>
+        <details className="text-base text-muted-foreground"><summary className={cn(quietCls, "text-base")}>Show the {n} {n === 1 ? "entry" : "entries"}</summary>
           <ul className="m-0 mb-2 list-none p-0">{group.rows.slice(0, 20).map((r) => <li key={r.id} className="flex justify-between gap-3 py-1 text-sm"><span className="min-w-0 truncate">{dateLabel(r.date)}, {r.name}</span><span className="shrink-0">{signed(r.amountMinor)}</span></li>)}{n > 20 && <li className="py-1 text-sm">and {n - 20} more</li>}</ul></details>
         <button type="submit" disabled={busy || !ready} className={`${solidCls} mt-2`}>Tag {n}</button>
       </fieldset>
@@ -141,7 +142,7 @@ export function QuickTagScreen({ data, state, error, stale = false, userId, relo
       <p role={failure ? "alert" : "status"} className={`m-0 mt-2 min-h-6 text-base ${failure ? "text-danger" : ""}`}>{failure || message || (busy ? "Working…" : "")}</p>
       {shown.length > 0 && ai === "ready" && (
         <div className="mb-6 flex flex-wrap items-center gap-x-4">
-          <button type="button" disabled={asking || busy} onClick={() => void suggest()} className={`${quietCls} text-base text-foreground`}><span aria-hidden className="mr-1 text-ask">✦</span>{asking ? "Asking AI…" : "Suggest tags"}</button>
+          <button type="button" disabled={asking || busy} onClick={() => void suggest()} className={cn(quietCls, "text-base text-foreground")}><span aria-hidden className="mr-1 text-ask">✦</span>{asking ? "Asking AI…" : "Suggest tags"}</button>
           <span className="text-sm text-muted-foreground">Sends merchant names and amounts from these groups to AI. It only suggests.</span>
         </div>
       )}

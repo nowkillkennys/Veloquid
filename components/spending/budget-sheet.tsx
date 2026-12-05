@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { buildBudgetCreate, buildBudgetPeriod, buildBudgetUpdate, DURATIONS, poundsText, validateBudget, type Budget, type BudgetBody, type BudgetSet } from "@/lib/budgets/model";
 import { postBudgets } from "@/lib/client/budget-command";
@@ -39,7 +40,7 @@ function useSaver(userId: string, initialVersion: number, version: number, onSav
 
 const buttons = (busy: boolean, label: string, onClose: () => void) => (
   <div className="mt-1 flex items-center justify-end gap-6">
-    <button type="button" onClick={onClose} className={`${quietCls} text-base`}>Cancel</button>
+    <button type="button" onClick={onClose} className={cn(quietCls, "text-base")}>Cancel</button>
     <button type="submit" disabled={busy} className={solidCls}>{busy ? "Saving…" : label}</button>
   </div>
 );
@@ -70,7 +71,7 @@ function BudgetForm({ userId, set, budget, preset, tags, onClose, onSaved, onCon
         <legend className={lbl}>Tags tracked in this budget</legend>
         <div className="max-h-56 overflow-y-auto">
           {tags.map((t) => (
-            <label key={t.id} className={`${checkCls} items-center py-0`}>
+            <label key={t.id} className={cn(checkCls, "items-center py-0")}>
               <input type="checkbox" checked={chosen.includes(t.id)} onChange={() => toggle(t.id)} className="h-5 w-5 shrink-0 accent-[var(--accent)]" />
               <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.color }} /><span>{t.name}</span>
             </label>

@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BudgetSheet } from "@/components/spending/budget-sheet";
 import { setBudgetsNote } from "@/components/spending/budgets-screen";
@@ -75,7 +76,7 @@ export function BudgetDetailScreen({ userId, budgetId, data, state, error, stale
       {b.tagIds.length !== names.length && <p className="m-0 text-sm text-muted-foreground">Some tracked tags are unavailable.</p>}
       <div className="mt-1 flex flex-wrap gap-x-5">
         <TidyLink onClick={() => setEditing(true)}>Edit budget</TidyLink>
-        <button type="button" onClick={() => { setDialogError(""); setRemoving(true); }} className={`${quietCls} text-base text-danger hover:text-danger`}>Delete budget</button>
+        <button type="button" onClick={() => { setDialogError(""); setRemoving(true); }} className={cn(quietCls, "text-base text-danger hover:text-danger")}>Delete budget</button>
       </div>
 
       <section aria-labelledby="budget-tx" className="mt-12">
