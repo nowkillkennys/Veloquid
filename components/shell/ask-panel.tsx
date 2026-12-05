@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { askAi, aiProblem, PROBLEM_TEXT, type AiProblem } from "@/lib/client/ai-api";
 import { isAiRoute, type AiSuggestion } from "@/lib/ai/routes";
@@ -57,12 +57,13 @@ function AskBody({ userId, hash, onNavigate, onClose }: { userId: string; hash: 
   );
 }
 
-export function AskPanel({ open, onOpenChange, desktopOpen, userId, hash, onNavigate }: { open: boolean; onOpenChange: (v: boolean) => void; desktopOpen: boolean; userId: string; hash: string | null; onNavigate: (hash: string) => void }) {
+export function AskPanel({ open, onOpenChange, desktopOpen, onDesktopClose, userId, hash, onNavigate }: { open: boolean; onOpenChange: (v: boolean) => void; desktopOpen: boolean; onDesktopClose: () => void; userId: string; hash: string | null; onNavigate: (hash: string) => void }) {
   return (
     <>
       {desktopOpen && (
         <aside aria-label="Ask" className="hidden xl:flex w-80 shrink-0 flex-col border-l border-border bg-glass backdrop-blur-xl">
-          <div className="flex items-center gap-2 border-b border-border p-4 font-semibold"><Sparkles className="h-4 w-4 text-ask" aria-hidden />Ask</div>
+          <div className="flex items-center gap-2 border-b border-border p-4 font-semibold"><Sparkles className="h-4 w-4 text-ask" aria-hidden /><span className="flex-1">Ask</span>
+            <button type="button" aria-label="Close Ask panel" onClick={onDesktopClose} className={`rounded-lg p-1.5 text-muted-foreground hover:text-foreground cursor-pointer ${focus}`}><X className="h-4 w-4" aria-hidden /></button></div>
           <AskBody userId={userId} hash={hash} onNavigate={onNavigate} />
         </aside>
       )}

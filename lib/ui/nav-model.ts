@@ -60,7 +60,7 @@ export const APPROVED_REMOVALS: readonly string[] = ["onboarding", "feedbackprev
 
 const REDIRECTS: Record<string, { hash: string; openMenu: boolean }> = {
   more: { hash: "#dashboard", openMenu: true },
-  // Quick View's figures now live on Home (six-month average and budgets).
+  // Quick View redirects to Home (budget progress shows under Where it went; six-month figures are in the Spend report).
   quickview: { hash: "#dashboard", openMenu: false },
   onboarding: { hash: "#dashboard", openMenu: false },
   feedbackpreview: { hash: "#dashboard", openMenu: false },

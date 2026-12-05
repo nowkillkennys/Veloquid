@@ -19,3 +19,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+Bricolage Grotesque (public/fonts/BricolageGrotesque-latin.woff2)
+Copyright 2022 The Bricolage Grotesque Project Authors
+(https://github.com/ateliertriay/bricolage). Latin subset as served by Google
+Fonts, self-hosted. Licensed under the SIL Open Font License, Version 1.1; the
+full licence text is in public/fonts/BricolageGrotesque-OFL.txt.

@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { TABS, type TabKey } from "@/lib/ui/nav-model";
 import { cn } from "@/lib/utils";
 import type { PeekHighlights } from "@/lib/ui/peek-highlights";
 import { ICONS } from "./icons";
 
+/** Mobile floating pill tab bar. Tabs with sub-pages open a small sheet of links above the bar. */
 export function PillDock({ active, onNavigate, onAsk, highlights }: { highlights?: PeekHighlights; active: TabKey | null; onNavigate: (hash: string) => void; onAsk: () => void }) {
   const [open, setOpen] = useState<TabKey | null>(null);
   useEffect(() => {
@@ -16,39 +16,38 @@ export function PillDock({ active, onNavigate, onAsk, highlights }: { highlights
   }, [open]);
   const peek = TABS.find((t) => t.key === open);
   const AskIcon = ICONS.ask;
+  const item = "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] text-muted-foreground cursor-pointer";
   return (
     <div className="xl:hidden">
       {peek && <button tabIndex={-1} aria-label="Close menu" className="fixed inset-0 z-40 bg-overlay cursor-default" onClick={() => setOpen(null)} />}
       {peek && (
-        <div role="group" aria-label={peek.label} className="fixed inset-x-2 bottom-[84px] z-50 rounded-3xl border border-border bg-card px-4 py-1 text-card-foreground shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in-0">
+        <div role="group" aria-label={peek.label} className="fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 rounded-3xl bg-card px-5 py-2 text-card-foreground shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in-0">
           {(highlights?.[peek.key as keyof PeekHighlights] ?? []).length > 0 && (
-            <ul className="m-0 list-none border-b border-border p-0">
-              {highlights![peek.key as keyof PeekHighlights].map((h) => <li key={h.label}><div className="flex items-baseline justify-between gap-3 py-2"><span className="min-w-0 truncate text-xs text-muted-foreground">{h.label}</span><span className={cn("tabular shrink-0 text-sm font-semibold", h.tone === "danger" && "text-danger")}>{h.tone === "danger" && <span className="sr-only">Overdue </span>}{h.value}</span></div></li>)}
+            <ul className="m-0 mb-1 list-none p-0">
+              {highlights![peek.key as keyof PeekHighlights].map((h) => <li key={h.label}><div className="flex items-baseline justify-between gap-3 py-1.5"><span className="min-w-0 truncate text-sm text-muted-foreground">{h.label}</span><span className={cn("shrink-0 text-base", h.tone === "danger" && "text-danger")}>{h.tone === "danger" && <span className="sr-only">Overdue </span>}{h.value}</span></div></li>)}
             </ul>
           )}
           {peek.peek.map((link, i) => (
             <button key={link.hash} onClick={() => { setOpen(null); onNavigate(link.hash); }}
-              className={cn("flex w-full items-center justify-between py-3 text-left text-sm cursor-pointer", i > 0 && "border-t border-border", i === 0 && "font-semibold text-primary")}>
-              <span>{link.label}</span><ChevronRight className="h-4 w-4 text-muted-foreground" />
+              className={cn("block w-full rounded py-2.5 text-left text-base cursor-pointer", i === 0 ? "text-accent" : "text-foreground")}>
+              {link.label}
             </button>
           ))}
         </div>
       )}
-      <div role="navigation" aria-label="Sections" className="fixed inset-x-2 bottom-2 z-50 flex gap-1 rounded-[26px] border border-border bg-glass p-1.5 backdrop-blur-xl pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div role="navigation" aria-label="Sections" className="fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md gap-1 rounded-full bg-glass p-1.5 shadow-[0_8px_30px_rgba(0,0,0,.3)] backdrop-blur-[14px]">
         {TABS.map((tab) => {
           const Icon = ICONS[tab.icon];
           const lit = active === tab.key;
           return (
             <button key={tab.key} aria-current={lit ? "page" : undefined} aria-expanded={tab.peek.length ? open === tab.key : undefined}
               onClick={() => { if (!tab.peek.length) { setOpen(null); onNavigate(tab.hash); } else setOpen(open === tab.key ? null : tab.key); }}
-              className={cn("relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10px] text-muted-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator", lit && "font-semibold text-foreground")}>
-              {lit && <span aria-hidden className="absolute -top-1.5 left-1/4 right-1/4 h-0.5 rounded-full bg-indicator" />}
-              <Icon className="h-5 w-5" strokeWidth={lit ? 2.3 : 1.7} aria-hidden />{tab.label}
+              className={cn(item, lit && "bg-foreground/12 text-foreground")}>
+              <Icon className="h-5 w-5" strokeWidth={lit ? 2.2 : 1.7} aria-hidden />{tab.label}
             </button>
           );
         })}
-        <button onClick={() => { setOpen(null); onAsk(); }}
-          className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl bg-ask py-1.5 text-[10px] font-bold text-ask-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator">
+        <button onClick={() => { setOpen(null); onAsk(); }} className={cn(item, "text-accent")}>
           <AskIcon className="h-5 w-5" aria-hidden />Ask
         </button>
       </div>

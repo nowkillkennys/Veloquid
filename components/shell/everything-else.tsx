@@ -29,7 +29,7 @@ export function EverythingElse({ open, onOpenChange, onNavigate, userId }: { ope
   }
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="xl:inset-y-0 xl:right-auto xl:left-60 xl:bottom-auto xl:h-full xl:w-80 xl:rounded-none xl:border-r">
+      <SheetContent side="bottom" className="xl:inset-y-0 xl:right-auto xl:left-[200px] xl:bottom-auto xl:h-full xl:w-80 xl:rounded-none xl:border-r">
         <SheetHeader><SheetTitle>Everything else</SheetTitle><SheetDescription>Veloquid · demo</SheetDescription></SheetHeader>
         <div className="flex flex-col">
           {EVERYTHING_ELSE.map((link) => {

@@ -1,0 +1,149 @@
+// Pure helpers for the tidy Home screen. Money stays in BigInt pence throughout.
+import type { HomeAccount, LedgerTx, PlannerEvent } from "./types";
+import type { RecurringItem } from "./recurring";
+import { merchantOf, normalName } from "./recurring";
+import { addDays, daysBetween } from "./bills";
+import { formatMinor } from "./money";
+import { isDebtKind } from "../accounts/groups";
+
+/** "£1,486.20" → { whole: "£1,486", pence: ".20" } so the pence can be dimmed. */
+export function splitMoney(minor: bigint | string): { whole: string; pence: string } {
+  const text = formatMinor(minor), dot = text.lastIndexOf(".");
+  return { whole: text.slice(0, dot), pence: text.slice(dot) };
+}
+
+/** Whole pounds (in pence) safe to spend per day until payday, or null when there is no payday ahead. */
+export function perDayAllowance(afterMinor: bigint, today: string, payday: string | null | undefined): bigint | null {
+  if (!payday) return null;
+  const days = daysBetween(today, payday);
+  if (days <= 0) return null;
+  if (afterMinor <= 0n) return 0n;
+  return (afterMinor / BigInt(days) / 100n) * 100n;
+}
+
+/** Most recent payday on or before today: the last income matching a detected recurring income, else a month before the next payday, else the 1st of this month. */
+export function lastPayday(input: { today: string; transactions: LedgerTx[]; recurring: RecurringItem[]; nextPayday?: string | null }): string {
+  const incomes = new Set(input.recurring.filter((r) => r.direction === "in").map((r) => normalName(r.name)));
+  let best = "";
+  for (const t of input.transactions) {
+    if (t.date > input.today || BigInt(t.amountMinor) <= 0n || t.transferId || t.excludeFromReports) continue;
+    if (incomes.has(normalName(merchantOf(t.name))) && t.date > best) best = t.date.slice(0, 10);
+  }
+  if (best) return best;
+  if (input.nextPayday) {
+    const [y, m, d] = input.nextPayday.split("-").map(Number), prev = new Date(Date.UTC(y, m - 2, 1, 12));
+    const last = new Date(Date.UTC(prev.getUTCFullYear(), prev.getUTCMonth() + 1, 0, 12)).getUTCDate();
+    const guess = `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+    if (guess <= input.today) return guess;
+  }
+  return input.today.slice(0, 8) + "01";
+}
+
+export type GaugeTone = "ok" | "low" | "negative";
+/** Safe-to-spend gauge: fraction left = after ÷ (after + spent since last payday), clamped 0..1. */
+export function gaugeState(afterMinor: bigint, spentSinceMinor: bigint): { fraction: number; tone: GaugeTone } {
+  if (afterMinor < 0n) return { fraction: 0, tone: "negative" };
+  const spent = spentSinceMinor > 0n ? spentSinceMinor : 0n, whole = afterMinor + spent;
+  const fraction = whole === 0n ? 0 : Number((afterMinor * 10000n) / whole) / 10000;
+  return { fraction, tone: fraction <= 0.25 ? "low" : "ok" };
+}
+/** Number of lit segments out of `count`; any money left lights at least one. */
+export function litSegments(fraction: number, count: number): number {
+  if (!(fraction > 0)) return 0;
+  return Math.max(1, Math.min(count, Math.round(fraction * count)));
+}
+
+export interface RingSlice { start: number; end: number; mid: number; fraction: number; icon: boolean }
+/** Proportional ring slices in degrees (0 = top, clockwise). Sweeps sum to exactly 360; slices under 4 % get no icon. */
+export function ringSlices(values: bigint[]): RingSlice[] {
+  const positive = values.map((v) => (v > 0n ? v : 0n)), total = positive.reduce((a, b) => a + b, 0n);
+  if (total === 0n) return values.map(() => ({ start: 0, end: 0, mid: 0, fraction: 0, icon: false }));
+  let acc = 0n;
+  return positive.map((v, i) => {
+    const start = Number((acc * 3600000n) / total) / 10000;
+    acc += v;
+    const end = i === positive.length - 1 ? 360 : Number((acc * 3600000n) / total) / 10000;
+    const fraction = Number((v * 10000n) / total) / 10000;
+    return { start, end, mid: (start + end) / 2, fraction, icon: fraction >= 0.04 };
+  });
+}
+
+export interface CalendarDay { date: string; day: number; spentMinor: bigint; billMinor: bigint; today: boolean; future: boolean; level: number }
+/** A Monday-first month grid: leading blanks (null) then one entry per day. `level` 0..1 scales with spend. */
+export function calendarMonth(input: { month: string; today: string; spend: Map<string, bigint>; events: PlannerEvent[] }): (CalendarDay | null)[] {
+  const [y, m] = input.month.split("-").map(Number);
+  const days = new Date(Date.UTC(y, m, 0, 12)).getUTCDate(), first = (new Date(Date.UTC(y, m - 1, 1, 12)).getUTCDay() + 6) % 7;
+  const bills = new Map<string, bigint>();
+  for (const e of input.events) {
+    const amount = BigInt(e.amountMinor);
+    if (e.paid || amount >= 0n || !e.date.startsWith(input.month) || e.date < input.today) continue;
+    bills.set(e.date, (bills.get(e.date) ?? 0n) - amount);
+  }
+  let top = 0n;
+  for (const [d, v] of input.spend) if (d.startsWith(input.month) && v > top) top = v;
+  const out: (CalendarDay | null)[] = Array.from({ length: first }, () => null);
+  for (let d = 1; d <= days; d++) {
+    const date = `${input.month}-${String(d).padStart(2, "0")}`, raw = input.spend.get(date) ?? 0n, spentMinor = raw > 0n ? raw : 0n;
+    out.push({ date, day: d, spentMinor, billMinor: bills.get(date) ?? 0n, today: date === input.today, future: date > input.today, level: top > 0n ? Number((spentMinor * 1000n) / top) / 1000 : 0 });
+  }
+  return out;
+}
+
+/** Bills due before payday and whether the paying account (or the current accounts together) covers them. */
+export function billsCoverage(input: { accounts: HomeAccount[]; events: PlannerEvent[]; today: string; until: string }) {
+  const current = input.accounts.filter((a) => a.kind === "current" && a.included !== false && !a.parentAccountId);
+  const ids = new Set(current.map((a) => a.id));
+  const due = input.events.filter((e) => !e.paid && BigInt(e.amountMinor) < 0n && e.date < input.until && (e.account === null || ids.has(e.account)));
+  const dueMinor = due.reduce((s, e) => s - BigInt(e.amountMinor), 0n);
+  const payers = new Set(due.map((e) => e.account));
+  const single = payers.size === 1 && !payers.has(null) ? current.find((a) => payers.has(a.id)) ?? null : null;
+  const availableMinor = single ? BigInt(single.signedMinor) : current.reduce((s, a) => s + BigInt(a.signedMinor), 0n);
+  const covered = availableMinor >= dueMinor;
+  return { dueMinor, count: due.length, payer: single?.name ?? null, availableMinor, covered, shortMinor: covered ? 0n : dueMinor - availableMinor };
+}
+
+const ordinal = (n: number) => { const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"); return `${n}${s}`; };
+const dayMonth = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+/** "Every month, 15th", "Every 2 weeks, Friday", or the date for a one-off. */
+export function cadenceText(e: Pick<PlannerEvent, "date" | "frequency" | "interval">): string {
+  const n = e.interval && e.interval > 1 ? e.interval : 1, every = (unit: string) => (n === 1 ? `Every ${unit}` : `Every ${n} ${unit}s`);
+  const date = new Date(e.date + "T12:00:00Z");
+  switch (e.frequency) {
+    case "Monthly": return `${every("month")}, ${ordinal(date.getUTCDate())}`;
+    case "Weekly": return `${every("week")}, ${date.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })}`;
+    case "Yearly": return `${every("year")}, ${dayMonth(e.date)}`;
+    case "Daily": return every("day");
+    default: return dayMonth(e.date);
+  }
+}
+
+const TILE = ["#c2410c", "#0f6fbf", "#2e7d57", "#7c3aed", "#b4235a", "#0e7490", "#a16207", "#4d5bd1", "#9d4edd", "#2a6f97"];
+/** Initials and a stable colour for a merchant tile. */
+export function merchantTile(name: string): { initials: string; color: string } {
+  const words = merchantOf(name).replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/).filter(Boolean);
+  const initials = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 1)).toUpperCase();
+  let h = 0;
+  for (const ch of normalName(merchantOf(name))) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+  return { initials, color: TILE[h % TILE.length] };
+}
+
+/** Accounts shown as wallet cards: included, top-level (pots excluded), current → savings → other → debts. */
+export function walletAccounts(accounts: HomeAccount[]): HomeAccount[] {
+  const ids = new Set(accounts.map((a) => a.id));
+  const rank = (a: HomeAccount) => (a.kind === "current" ? 0 : a.kind === "savings" ? 1 : isDebtKind(a.kind) ? 3 : 2);
+  return accounts.filter((a) => a.included !== false && !(a.parentAccountId && ids.has(a.parentAccountId)))
+    .map((a, i) => ({ a, i })).sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i).map((x) => x.a);
+}
+/** Kind line and displayed balance: debts that are owed show as a positive amount "you owe". */
+export function walletLine(a: HomeAccount, kindLabel: string): { line: string; minor: bigint } {
+  const signed = BigInt(a.signedMinor);
+  if (isDebtKind(a.kind)) return signed < 0n ? { line: `${kindLabel}, you owe`, minor: -signed } : { line: `${kindLabel}, in credit`, minor: signed };
+  return { line: kindLabel, minor: signed };
+}
+
+/** Day heading for grouped recent rows. */
+export function dayHeading(date: string, today: string): string {
+  if (date === today) return "Today";
+  if (date === addDays(today, -1)) return "Yesterday";
+  return new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+}
