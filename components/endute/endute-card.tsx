@@ -20,10 +20,11 @@ export function EnduteCard({ userId, onNavigate, reload }: { userId: string; onN
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const load = useCallback(async () => { try { const s = await readEnduteStatus(userId); if (mounted.current) setStatus(s); } catch { if (mounted.current) setStatus({ configured: false, ready: false }); } }, [userId]);
   useEffect(() => { void load(); }, [load]);
+  // After any Endute action, tell the rest of the app its data changed (Spending, Accounts, Home refetch at once).
   async function act(work: () => Promise<string | void>) {
     if (busy) return;
     setBusy(true); setMsg("");
-    try { const m = await work(); if (m && mounted.current) setMsg(m); await load(); } catch (e) { if (mounted.current) setMsg(e instanceof Error && e.message ? e.message : "Endute request failed."); } finally { if (mounted.current) setBusy(false); }
+    try { const m = await work(); if (m && mounted.current) setMsg(m); await load(); dispatchEvent(new Event("veloquid:data-changed")); } catch (e) { if (mounted.current) setMsg(e instanceof Error && e.message ? e.message : "Endute request failed."); } finally { if (mounted.current) setBusy(false); }
   }
   const linked = (status?.accounts ?? []).filter((a) => a.linkedAccountId);
   const state = !status ? "Loading…" : !status.configured ? "Not configured" : !status.ready ? "Configured · database setup pending" : status.phase === "disconnected" ? "Disconnected · history kept" : linked.length ? "Connected" : "Ready to review accounts";
