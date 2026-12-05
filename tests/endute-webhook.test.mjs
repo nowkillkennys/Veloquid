@@ -57,3 +57,14 @@ test('job backoff is bounded and attempts are capped',()=>{
  const st=loadTs('lib/server/endute/storage.ts',{'lib/server/encryption.ts':{open:e=>e,seal:v=>v},'lib/server/http.ts':{HttpError:class extends Error{},uuid:x=>x}});
  assert.equal(st.backoffMs(1),60000);assert.ok(st.backoffMs(30)<=6*3600_000);assert.equal(st.MAX_JOB_ATTEMPTS,6);
 });
+test('signature accepts the secret, the part after whsec_, or its base64 decoding (same secret)',async()=>{
+ const {createHmac}=await import('node:crypto');
+ const {verifyWebhookSignature}=(await import('./helpers/load-ts.mjs')).loadTs('lib/server/endute/signature.ts');
+ const rest=Buffer.from('0123456789abcdef0123456789abcdef').toString('base64'),secret='whsec_'+rest,ts=String(Math.floor(Date.now()/1000)),body='{"id":"x"}';
+ for(const [variant,key] of [['raw',secret],['unprefixed',rest],['base64',Buffer.from(rest,'base64')]]){
+  const sig='v1='+createHmac('sha256',key).update(ts+'.'+body).digest('hex');
+  const r=verifyWebhookSignature({secret,timestamp:ts,signature:sig,rawBody:body});
+  if(!r.ok||r.variant!==variant)throw new Error('variant '+variant+' failed: '+JSON.stringify(r));
+ }
+ const bad=verifyWebhookSignature({secret,timestamp:ts,signature:'v1='+'0'.repeat(64),rawBody:body});if(bad.ok)throw new Error('accepted a wrong signature');
+});

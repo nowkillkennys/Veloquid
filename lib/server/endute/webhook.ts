@@ -1,6 +1,7 @@
 import {forOwner} from '../db';
 import {enduteOwner,readWebhookSecret} from './configuration';
 import {verifyWebhookSignature} from './signature';
+let loggedVariant=false;
 import {webhookEnvelope} from './schemas';
 import {claimWebhookEvent,enqueueJob,endutePresent,saveVerifyCode} from './storage';
 import {runEnduteWorker} from './worker';
@@ -12,7 +13,8 @@ export async function handleEnduteWebhook(input:{raw:string;timestamp:string|nul
  const owner=enduteOwner(),secret=input.secret===undefined?await readWebhookSecret():input.secret;
  if(!owner||!secret)return {status:404,body:null};
  if(Buffer.byteLength(input.raw)>65536)return {status:413,body:null};
- const sig=verifyWebhookSignature({secret,timestamp:input.timestamp,signature:input.signature,rawBody:input.raw,nowMs:input.nowMs});if(!sig.ok)return {status:401,body:null};
+ const sig=verifyWebhookSignature({secret,timestamp:input.timestamp,signature:input.signature,rawBody:input.raw,nowMs:input.nowMs});if(!sig.ok){const h=input.signature??'';console.warn('[endute-webhook] rejected:',sig.reason,JSON.stringify({timestamp:input.timestamp?(/^\d+$/.test(input.timestamp)?'digits:'+input.timestamp.length:'other'):'missing',signatureParts:h?h.split(/[\s,]+/).map(x=>x.split('=')[0]+'='+(x.includes('=')?x.split('=').slice(1).join('=').length:0)):'missing'}));return {status:401,body:null};}
+ if(!loggedVariant){loggedVariant=true;console.info('[endute-webhook] signature key variant:',sig.variant);}
  let envelope;try{envelope=webhookEnvelope.parse(JSON.parse(input.raw));}catch{return {status:400,body:null};}
  const data=envelope.data,accountId=typeof data.account_id==='string'&&uuid.test(data.account_id)?data.account_id.toLowerCase():null;
  try{
