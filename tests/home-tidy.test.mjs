@@ -147,8 +147,8 @@ test('account subtitle only says what the name does not',async()=>{
 
 test('coverage line: nothing due, covered by one account or all, short',()=>{
   const base={count:2,covered:true,payer:'Barclays',availableMinor:174055n,shortMinor:0n};
-  assert.deepEqual(t.coverageLine(base,true),{tone:'ok',text:'All covered by Barclays, £1,741 available'});
-  assert.deepEqual(t.coverageLine({...base,payer:null},true),{tone:'ok',text:'All covered by your current accounts, £1,741 available'});
+  assert.deepEqual(t.coverageLine(base,true),{tone:'ok',text:'All covered by Barclays, £1,740 available'});
+  assert.deepEqual(t.coverageLine({...base,payer:null},true),{tone:'ok',text:'All covered by your current accounts, £1,740 available'});
   assert.deepEqual(t.coverageLine({...base,covered:false,shortMinor:2582n},true),{tone:'short',text:'Short by £25.82 before payday'});
   assert.deepEqual(t.coverageLine({...base,covered:false,shortMinor:2582n},false),{tone:'short',text:'Short by £25.82 in the next 30 days'});
   assert.deepEqual(t.coverageLine({...base,count:0},false),{tone:'ok',text:'Nothing due in the next 30 days'});
@@ -162,3 +162,4 @@ test('bills window: manual payday first, else detected after today, else 30 days
   // A payday today counts as passed: the window runs to the next one.
   assert.equal(t.billsWindow({today:'2026-12-05',events:[ev('Pay','2026-12-05',1000),ev('Pay2','2026-12-20',1000)],recurring:[],payday:null}).until,'2026-12-20');
 });
+test('available money is rounded down, never up',()=>{assert.equal(t.floorPounds(174055n),'£1,740');assert.equal(t.floorPounds(99n),'£0');assert.equal(t.floorPounds(-150n),'−£2');});

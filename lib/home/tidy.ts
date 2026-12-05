@@ -19,6 +19,12 @@ export function wholePounds(minor: bigint): string {
   return `${minor < 0n ? "−" : ""}£${((abs + 50n) / 100n).toLocaleString("en-GB")}`;
 }
 
+/** Whole pounds rounded DOWN, for money you can spend: never shows more than is there ("£1,740" for £1,740.55). */
+export function floorPounds(minor: bigint): string {
+  if (minor < 0n) return wholePounds(minor);
+  return `£${(minor / 100n).toLocaleString("en-GB")}`;
+}
+
 /** Whole pounds (in pence) safe to spend per day until payday, or null when there is no payday ahead. */
 export function perDayAllowance(afterMinor: bigint, today: string, payday: string | null | undefined): bigint | null {
   if (!payday) return null;
@@ -134,7 +140,7 @@ const listNames = (names: string[]) => (names.length <= 1 ? names.join("") : `${
 export function coverageSummary(c: CoverageInput, hasPayday: boolean): { tone: "ok" | "short"; headline: string; line: string } {
   const before = hasPayday ? "before payday" : "in the next 30 days";
   if (c.count === 0) return { tone: "ok", headline: `Nothing due ${before}.`, line: `Nothing due ${before}` };
-  if (c.covered) return { tone: "ok", headline: `Your bills ${before} are covered.`, line: `All covered by ${c.payer ?? "your current accounts"}, ${wholePounds(c.availableMinor)} available` };
+  if (c.covered) return { tone: "ok", headline: `Your bills ${before} are covered.`, line: `All covered by ${c.payer ?? "your current accounts"}, ${floorPounds(c.availableMinor)} available` };
   const on = c.shortOn?.length ? ` on ${listNames(c.shortOn)}` : "";
   const text = `Short by ${formatMinor(c.shortMinor)} ${before}${on}`;
   return { tone: "short", headline: `${text}.`, line: text };
