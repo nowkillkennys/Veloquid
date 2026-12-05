@@ -147,3 +147,16 @@ export function dayHeading(date: string, today: string): string {
   if (date === addDays(today, -1)) return "Yesterday";
   return new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 }
+
+/** Second line under an account name: only the parts the name doesn't already say, joined with commas.
+ *  "Barclays current account" + Barclays + Current account -> "" ; "Bills" + Monzo + Savings pot -> "Monzo, savings pot". */
+export function accountSubtitle(name: string, provider: string | null | undefined, kind: string, parentName?: string | null): string {
+  const flat = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const n = ` ${flat(name)} `;
+  const says = (v: string) => { const f = flat(v); return f.length > 0 && n.includes(` ${f} `); };
+  const parts: string[] = [];
+  if (provider && !says(provider)) parts.push(provider);
+  if (kind && !says(kind)) parts.push(parts.length ? kind.charAt(0).toLowerCase() + kind.slice(1) : kind);
+  if (parentName) parts.push(`pot of ${parentName}`);
+  return parts.join(", ");
+}

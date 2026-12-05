@@ -108,3 +108,10 @@ test('cadence, money split, merchant tiles, wallet order and wording, day headin
   assert.equal(t.dayHeading('2026-12-05','2026-12-05'),'Today');assert.equal(t.dayHeading('2026-12-04','2026-12-05'),'Yesterday');
   assert.equal(t.dayHeading('2026-12-01','2026-12-05'),'Tuesday 1 December');
 });
+test('account subtitle only says what the name does not',async()=>{
+ const {accountSubtitle}=(await import('./helpers/load-ts.mjs')).loadTs('lib/home/tidy.ts');
+ assert.equal(accountSubtitle('Barclays current account','Barclays','Current account'),'');
+ assert.equal(accountSubtitle('Everyday','Barclays','Current account'),'Barclays, current account');
+ assert.equal(accountSubtitle('Monzo bills','Monzo','Savings pot','Monzo current'),'Savings pot, pot of Monzo current');
+ assert.equal(accountSubtitle('Aqua card','NewDay','Credit card'),'NewDay, credit card');
+});

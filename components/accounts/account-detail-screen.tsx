@@ -1,4 +1,5 @@
 "use client";
+import { accountSubtitle } from "@/lib/home/tidy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -104,7 +105,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
           <img src={logo} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl object-contain" />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-semibold">{a.name}</h1>
-            <p className="truncate text-xs text-muted-foreground">{a.provider} · {type}{parent ? ` · Pot of ${parent.name}` : ""}</p>
+            {(() => { const sub = accountSubtitle(a.name, a.provider, type, parent?.name); return sub ? <p className="truncate text-xs text-muted-foreground">{sub}</p> : null; })()}
           </div>
         </div>
         <p className="tabular mt-3 text-3xl font-semibold">{formatMinor(a.signedMinor)}</p>
