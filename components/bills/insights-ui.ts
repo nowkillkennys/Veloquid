@@ -1,7 +1,13 @@
+import { checkCls as tidyCheck, fieldCls as tidyField, labelCls, moreCls, quietCls, solidCls } from "@/components/tidy/link";
+
 export const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator";
-export const btn = `inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-4 text-sm font-medium cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
-export const primaryBtn = `${btn} border-transparent bg-primary text-primary-foreground hover:bg-primary`;
-export const fieldCls = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`;
-export const lbl = "mb-1 block text-xs text-muted-foreground";
-export const checkCls = "flex min-h-[44px] items-start gap-2 py-2 text-sm cursor-pointer";
+/** Quiet text action (Refresh, Add balance split). */
+export const btn = `${quietCls} text-base`;
+/** Amber text action for the one step that matters in a block (Confirm this APR). */
+export const accentBtn = moreCls;
+export const primaryBtn = solidCls;
+export const fieldCls = tidyField;
+export const lbl = labelCls;
+export const checkCls = tidyCheck;
+export const checkbox = "mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]";
 export const ESTIMATE_NOTE = "Estimates only, from your recorded information. They are not statement reproductions, lender quotes, affordability assessments or financial advice.";

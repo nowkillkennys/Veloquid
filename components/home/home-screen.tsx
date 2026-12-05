@@ -3,18 +3,18 @@ import { useMemo, useRef, useState } from "react";
 import { formatMinor, relativeTime } from "@/lib/home/money";
 import { categoryOf, spendingBetween, spendingByDay, spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
 import { detectRecurring } from "@/lib/home/recurring";
-import { effectivePayday } from "@/lib/bills/payday";
-import { addDays, balanceAfterBills, nextPayday, upcomingBills } from "@/lib/home/bills";
+import { balanceAfterBills, upcomingBills } from "@/lib/home/bills";
 import type { HomeAccount, HomeData } from "@/lib/home/types";
 import { budgetProgress, budgetWindow, type BudgetSet, type Progress } from "@/lib/budgets/model";
 import { accountTotals } from "@/lib/accounts/groups";
 import { kindLabels } from "@/lib/domain/accounts";
-import { billsCoverage, cadenceText, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, perDayAllowance, ringSlices, splitMoney, walletAccounts, walletLine, wholePounds as pounds, type CalendarDay, type GaugeTone } from "@/lib/home/tidy";
+import { billsCoverage, billsWindow, cadenceText, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, perDayAllowance, ringSlices, walletAccounts, walletLine, wholePounds as pounds, type CalendarDay, type GaugeTone } from "@/lib/home/tidy";
 import { bankGradient, walletStyle } from "@/lib/ui/bank-style";
 import { presetSpendingCategory } from "@/components/spending/spending-screen";
 import { cn } from "@/lib/utils";
 import { AiCards } from "./ai-cards";
 import { Money } from "@/components/tidy/money";
+import { CoverageLine } from "@/components/tidy/coverage-line";
 import { arc as arcR, Ring } from "@/components/tidy/ring";
 import { MerchantTile, TxRow } from "@/components/tidy/tx-row";
 import { logoFor, WalletCardFace } from "@/components/tidy/wallet-card";
@@ -115,8 +115,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
     const month = spendingForMonth({ ...base, month: thisMonth });
     const last = spendingForMonth({ ...base, month: prevMonth(thisMonth) });
     const recurring = detectRecurring(data.transactions, data.events.map((e) => e.name));
-    const windowPayday = effectivePayday(nextPayday({ today: t, events: data.events, recurring, after: "tomorrow" }), data.payday ?? null, t, "tomorrow");
-    const until = windowPayday?.date ?? addDays(t, 30);
+    const { payday: windowPayday, until } = billsWindow({ today: t, events: data.events, recurring, payday: data.payday ?? null });
     const balance = balanceAfterBills({ accounts: data.accounts, events: data.events, today: t, until });
     const since = lastPayday({ today: t, transactions: data.transactions, recurring, nextPayday: windowPayday?.date });
     const spentSince = spendingBetween({ ...base, startDate: since, endDate: t }).totalMinor;
@@ -152,7 +151,6 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
 
   const { balance, windowPayday, month, last, gauge, perDay, coverage, totals } = view;
   const diff = month.totalMinor - last.totalMinor, abs = (v: bigint) => (v < 0n ? -v : v);
-  const before = windowPayday ? "before payday" : "in the next 30 days";
   const gaugeLabel = `Left to spend after bills: ${formatMinor(balance.afterMinor)}.${gauge.tone === "negative" ? " Bills are more than you have." : ` About ${Math.round(gauge.fraction * 100)}% of your money since payday is left.`}${perDay !== null ? ` ${pounds(perDay)} a day is safe to spend.` : ""}${windowPayday ? ` Payday ${dayMonth(windowPayday.date)}.` : ""}`;
   const groups: { heading: string; rows: typeof view.recent }[] = [];
   for (const tx of view.recent) { const h = dayHeading(tx.date.slice(0, 10), view.t); const g = groups.at(-1); if (g && g.heading === h) g.rows.push(tx); else groups.push({ heading: h, rows: [tx] }); }
@@ -202,11 +200,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
       {/* 4. Coming up */}
       <section aria-labelledby="home-bills" className="mb-14 min-w-0 lg:mb-16">
         <h2 id="home-bills" className={h2}>Coming up</h2>
-        {coverage.count === 0
-          ? <p className="m-0 mb-3.5 mt-3 flex items-baseline gap-2.5 text-base"><i aria-hidden className="h-2 w-2 shrink-0 -translate-y-px rounded-full bg-money-in" />Nothing due {before}</p>
-          : coverage.covered
-            ? <p className="m-0 mb-3.5 mt-3 flex items-baseline gap-2.5 text-base"><i aria-hidden className="h-2 w-2 shrink-0 -translate-y-px rounded-full bg-money-in" />All covered by {coverage.payer ?? "your current accounts"}, {splitMoney(coverage.availableMinor).whole} available</p>
-            : <p className="m-0 mb-3.5 mt-3 flex items-baseline gap-2.5 text-base text-danger"><i aria-hidden className="h-2 w-2 shrink-0 -translate-y-px rounded-full bg-danger" />Short by {formatMinor(coverage.shortMinor)} {before}</p>}
+        <CoverageLine coverage={coverage} hasPayday={!!windowPayday} className="mb-3.5 mt-3" />
         <ul className="m-0 list-none p-0">
           {view.bills.map((b) => {
             const overdue = b.date < view.t;

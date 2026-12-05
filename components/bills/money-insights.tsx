@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Card, CardTitle } from "@/components/ui/card";
 import { insightsRequest } from "@/lib/client/insights-api";
 import { formatMinor } from "@/lib/home/money";
 import { getAprSuggestion, subscribeAprSuggestion } from "@/lib/insights/apr-suggestion";
@@ -12,6 +11,9 @@ import {
 import { CardTerms } from "./card-terms";
 import { InsightsAi, type AiResult } from "./insights-ai";
 import { btn, fieldCls, lbl, primaryBtn } from "./insights-ui";
+import { Toggle } from "@/components/tidy/link";
+import { h2Cls, ledeCls } from "@/components/tidy/section";
+import { cn } from "@/lib/utils";
 
 type Snapshot = InsightSnapshot & { preview: unknown };
 interface Calculation { snapshotId: string; kind: string; results: Record<string, ScenarioOut>; preview: unknown }
@@ -25,16 +27,16 @@ function Results({ calculation }: { calculation: Calculation }) {
   const entries = Object.entries(calculation.results);
   const assumptions = [...new Set(entries.flatMap(([, r]) => r.assumptions))];
   return (
-    <section aria-label="Calculated scenarios" className="mt-3">
-      <h3 className="text-sm font-semibold">Calculated scenarios</h3>
+    <section aria-label="Calculated scenarios" className="mt-6">
+      <h3 className="m-0 text-[17px] font-semibold">Calculated scenarios</h3>
       {entries.map(([key, r]) => (
-        <div key={key} className="border-t border-border py-2 first:border-t-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-2"><strong className="text-sm">{SCENARIO_LABELS[key] ?? key}</strong>
-            <span className="text-sm">{r.status === "paid" ? `${r.months} months · ${r.endMonth} · ${formatMinor(r.interestMinor)} interest` : "No payoff date: " + r.status.replaceAll("_", " ")}</span></div>
-          {(r.promotions ?? []).map((p, i) => <p key={i} className="mt-1 text-xs text-muted-foreground">Promotion ends {p.endsOn}: projected balance at the end of {p.measuredMonth} is {formatMinor(p.remainingAtMonthEndMinor)}; the standard annual rate after expiry is {(p.revertsToBps / 100).toFixed(2)}%.</p>)}
+        <div key={key} className="py-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="text-base">{SCENARIO_LABELS[key] ?? key}</span>
+            <span className="text-base">{r.status === "paid" ? `${r.months} months, ${r.endMonth}, ${formatMinor(r.interestMinor)} interest` : "No payoff date: " + r.status.replaceAll("_", " ")}</span></div>
+          {(r.promotions ?? []).map((p, i) => <p key={i} className="m-0 mt-1 text-sm text-muted-foreground">Promotion ends {p.endsOn}: projected balance at the end of {p.measuredMonth} is {formatMinor(p.remainingAtMonthEndMinor)}; the standard annual rate after expiry is {(p.revertsToBps / 100).toFixed(2)}%.</p>)}
         </div>
       ))}
-      <ul className="mt-2 list-disc pl-5 text-xs text-muted-foreground">{assumptions.map((a) => <li key={a}>{a}</li>)}</ul>
+      <ul className="m-0 mt-2 list-disc pl-5 text-sm text-muted-foreground">{assumptions.map((a) => <li key={a}>{a}</li>)}</ul>
     </section>
   );
 }
@@ -132,73 +134,72 @@ export function MoneyInsights({ userId }: { userId: string }) {
   const switchMode = (m: Mode) => { if (busy) return; setMode(m); invalidate(); setError(""); };
 
   if (!snapshot) return (
-    <Card aria-label="Money insights"><CardTitle>Money insights</CardTitle>
-      <p role="status" aria-live="polite" className="text-sm">{busy ? "Loading saved records…" : ""}</p>
-      <p role="alert" className="text-sm text-danger">{!busy ? error : ""}</p>
-      {!busy && error && <button type="button" className={`${btn} mt-2`} onClick={() => void refresh(period)}>Refresh insights</button>}
-    </Card>
+    <section aria-label="Money insights" className="mt-12 min-w-0"><h2 className={h2Cls}>Money insights</h2>
+      <p role="status" aria-live="polite" className="m-0 text-base">{busy ? "Loading saved records…" : ""}</p>
+      <p role="alert" className="m-0 text-sm text-danger">{!busy ? error : ""}</p>
+      {!busy && error && <button type="button" className={btn} onClick={() => void refresh(period)}>Refresh insights</button>}
+    </section>
   );
   const heading = MODES.find((m) => m.value === mode)?.heading;
   const eligible = mode === "savings" ? savings.length : cards.length;
   return (
-    <div className="flex flex-col gap-3">
-      <Card aria-label="Money insights">
-        <CardTitle>Money insights</CardTitle>
-        <p className="text-sm text-muted-foreground">Explore ways to save and repay debt using your recorded information. These are estimates for you to review.</p>
-        <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void refresh(period); }}>
+    <div className="min-w-0">
+      <section aria-label="Money insights" className="mt-12 min-w-0">
+        <h2 className={h2Cls}>Money insights</h2>
+        <p className={cn(ledeCls, "mb-3")}>Explore ways to save and repay debt using your recorded information. These are estimates for you to review.</p>
+        <form className="flex flex-wrap items-end gap-x-6 gap-y-2" onSubmit={(e) => { e.preventDefault(); void refresh(period); }}>
           <div><label htmlFor="ins-period" className={lbl}>Recorded month</label><input id="ins-period" type="month" required value={period} onChange={(e) => setPeriod(e.target.value)} className={fieldCls} disabled={busy} /></div>
           <button type="submit" className={btn} disabled={busy}>Refresh insights</button>
         </form>
-        <p className="mt-2 text-xs text-muted-foreground">Observed {snapshot.observedAt}. Transfers and report-excluded transactions are omitted. Money in can include refunds.</p>
-        {snapshot.facts.map((f) => <div key={f.id} className="flex justify-between gap-2 border-t border-border py-1.5 text-sm first:border-t-0"><span>{f.label}</span><strong className="tabular">{formatMinor(f.amountMinor)}</strong></div>)}
-        <details className="mt-1"><summary className="min-h-[44px] cursor-pointer py-2 text-sm font-medium">Recorded entries behind these totals (kept local)</summary>
-          {(snapshot.evidenceRows ?? []).map((t) => <div key={t.id} className="flex justify-between gap-2 py-1 text-sm"><span className="min-w-0 truncate">{t.date} · {t.name}</span><strong className="tabular shrink-0">{formatMinor(t.amountMinor)}</strong></div>)}
-          {(snapshot.evidenceRows ?? []).length === 0 && <p className="text-sm">No matching recorded entries.</p>}
+        <p className="m-0 mt-3 text-sm text-muted-foreground">Observed {snapshot.observedAt}. Transfers and report-excluded transactions are omitted. Money in can include refunds.</p>
+        <dl className="m-0 mt-3">{snapshot.facts.map((f) => <div key={f.id} className="flex justify-between gap-3 py-1.5 text-base"><dt>{f.label}</dt><dd className="m-0 whitespace-nowrap">{formatMinor(f.amountMinor)}</dd></div>)}</dl>
+        <details className="mt-2"><summary className="min-h-[44px] cursor-pointer py-2 text-base text-muted-foreground">Recorded entries behind these totals (kept local)</summary>
+          {(snapshot.evidenceRows ?? []).map((t) => <div key={t.id} className="flex justify-between gap-3 py-1 text-sm"><span className="min-w-0 truncate">{t.date}, {t.name}</span><span className="shrink-0 whitespace-nowrap">{formatMinor(t.amountMinor)}</span></div>)}
+          {(snapshot.evidenceRows ?? []).length === 0 && <p className="m-0 text-sm text-muted-foreground">No matching recorded entries.</p>}
         </details>
-      </Card>
+      </section>
 
-      <Card aria-label="Repayment and savings scenarios">
-        <div role="group" aria-label="Scenario type" className="flex flex-wrap gap-2">
-          {MODES.map((m) => <button key={m.value} type="button" aria-pressed={mode === m.value} onClick={() => switchMode(m.value)} className={`${btn} ${mode === m.value ? "border-primary text-primary" : ""}`}>{m.label}</button>)}
-        </div>
-        <h3 className="mt-3 text-sm font-semibold">{heading}</h3>
+      <section aria-label="Repayment and savings scenarios" className="mt-12 min-w-0">
+        <h2 className={h2Cls}>Scenarios</h2>
+        <Toggle label="Scenario type" value={mode} options={MODES.map((m) => [m.value, m.label] as const)} onChange={switchMode} />
+        <h3 className="m-0 mt-3 text-[17px] font-semibold">{heading}</h3>
         {suggestion && mode !== "savings" && (
-          <p className="mt-2 rounded-xl bg-muted p-3 text-sm">Unconfirmed statement suggestion: {suggestion.value}% purchase APR{suggestion.page ? ` · page ${suggestion.page}` : ""}. Check which balance this rate applies to.{" "}
-            <button type="button" className="min-h-[44px] font-semibold text-primary underline cursor-pointer" onClick={useSuggestion}>Use as an editable suggestion</button></p>
+          <p className="m-0 mt-2 text-base">Unconfirmed statement suggestion: {suggestion.value}% purchase APR{suggestion.page ? `, page ${suggestion.page}` : ""}. Check which balance this rate applies to.{" "}
+            <button type="button" className="min-h-[44px] text-accent underline-offset-4 hover:underline cursor-pointer" onClick={useSuggestion}>Use as an editable suggestion</button></p>
         )}
-        <form onSubmit={calculate} className="mt-2" noValidate>
+        <form onSubmit={calculate} className="mt-3" noValidate>
           <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
           <div className="max-w-xs"><label htmlFor="ins-start" className={lbl}>First contribution/payment month</label><input id="ins-start" type="month" required value={common.startMonth} onChange={(e) => patchCommon({ startMonth: e.target.value })} className={fieldCls} /></div>
           {mode === "debt" && cards.length > 0 && single && <>
-            <div className="mt-2 max-w-xs"><label htmlFor="ins-account" className={lbl}>Account</label>
+            <div className="mt-3 max-w-xs"><label htmlFor="ins-account" className={lbl}>Account</label>
               <select id="ins-account" value={single.id} onChange={(e) => { patchCommon({ account: e.target.value }); }} className={fieldCls}>{cards.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
             <CardTerms account={single} draft={draftOf(single.id)} mode={mode} confirmation={confirmations[single.id]} changed={!!changed[single.id]} busy={busy}
               onPatch={(p, keep) => patchDraft(single.id, p, keep)} onSplit={(i, p) => patchSplit(single.id, i, p)} onCount={(d) => resize(single.id, d)} onConfirm={() => confirm(single)} />
           </>}
           {mode === "portfolio" && cards.length > 0 && <>
-            <div className="mt-2 max-w-xs"><label htmlFor="ins-budget" className={lbl}>Total fixed monthly payment budget (£)</label><input id="ins-budget" type="number" min="0" step="0.01" required value={common.budget} onChange={(e) => patchCommon({ budget: e.target.value })} className={fieldCls} /></div>
+            <div className="mt-3 max-w-xs"><label htmlFor="ins-budget" className={lbl}>Total fixed monthly payment budget (£)</label><input id="ins-budget" type="number" min="0" step="0.01" required value={common.budget} onChange={(e) => patchCommon({ budget: e.target.value })} className={fieldCls} /></div>
             {cards.map((a) => <CardTerms key={a.id} account={a} draft={draftOf(a.id)} mode={mode} confirmation={confirmations[a.id]} changed={!!changed[a.id]} busy={busy}
               onPatch={(p, keep) => patchDraft(a.id, p, keep)} onSplit={(i, p) => patchSplit(a.id, i, p)} onCount={(d) => resize(a.id, d)} onConfirm={() => confirm(a)} />)}
           </>}
           {mode === "savings" && savings.length > 0 && (
-            <div className="mt-2 flex max-w-xs flex-col gap-2">
+            <div className="mt-3 flex max-w-xs flex-col gap-3">
               <div><label htmlFor="ins-savings" className={lbl}>Savings account</label>
                 <select id="ins-savings" value={common.savingsAccount || savings[0].id} onChange={(e) => patchCommon({ savingsAccount: e.target.value })} className={fieldCls}>{savings.map((a) => <option key={a.id} value={a.id}>{a.name} — {formatMinor(a.balanceMinor)}</option>)}</select></div>
               <div><label htmlFor="ins-target" className={lbl}>Target total (£)</label><input id="ins-target" type="number" min="0" step="0.01" required value={common.target} onChange={(e) => patchCommon({ target: e.target.value })} className={fieldCls} /></div>
               <div><label htmlFor="ins-contrib" className={lbl}>Proposed monthly contribution (£)</label><input id="ins-contrib" type="number" min="0" step="0.01" required value={common.contribution} onChange={(e) => patchCommon({ contribution: e.target.value })} className={fieldCls} /></div>
             </div>
           )}
-          {eligible === 0 && <p className="mt-2 text-sm">No eligible {mode === "savings" ? "savings" : "card/catalogue debt"} accounts. <a href="#bankstart" className="font-semibold text-primary underline">Add an account</a>.</p>}
+          {eligible === 0 && <p className="m-0 mt-3 text-base">No eligible {mode === "savings" ? "savings" : "card/catalogue debt"} accounts. <a href="#bankstart" className="text-accent underline-offset-4 hover:underline">Add an account</a>.</p>}
           </fieldset>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-6 flex flex-wrap items-center gap-6">
             <button type="submit" className={primaryBtn} disabled={busy || eligible === 0}>Calculate locally</button>
             {busy && <button type="button" className={btn} onClick={() => controller.current?.abort()}>Cancel request</button>}
           </div>
         </form>
-        <p role="status" aria-live="polite" className="mt-2 text-sm text-muted-foreground">{busy ? "Working…" : ""}</p>
-        <p role="alert" className="text-sm text-danger">{error}</p>
+        <p role="status" aria-live="polite" className="m-0 mt-2 text-sm text-muted-foreground">{busy ? "Working…" : ""}</p>
+        <p role="alert" className="m-0 text-sm text-danger">{error}</p>
         {calculation && <Results calculation={calculation} />}
-      </Card>
+      </section>
 
       <InsightsAi enabled={snapshot.ai.enabled} payload={preview ?? snapshot.preview} consent={consent} onConsent={setConsent} busy={busy} ai={ai} onAsk={ask} />
     </div>

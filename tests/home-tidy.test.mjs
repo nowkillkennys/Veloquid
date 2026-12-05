@@ -95,7 +95,8 @@ test('cadence, money split, merchant tiles, wallet order and wording, day headin
   assert.equal(t.cadenceText({date:'2026-12-22',frequency:'Monthly'}),'Every month, 22nd');
   assert.equal(t.cadenceText({date:'2026-12-11',frequency:'Monthly',interval:3}),'Every 3 months, 11th');
   assert.equal(t.cadenceText({date:'2026-12-04',frequency:'Weekly',interval:2}),'Every 2 weeks, Friday');
-  assert.equal(t.cadenceText({date:'2026-12-25',frequency:'One-off'}),'25 December');
+  assert.equal(t.cadenceText({date:'2026-12-25',frequency:'One-off'}),'Once, 25 December');
+  assert.equal(t.cadenceText({date:'2027-03-03',frequency:'Yearly'}),'Every year, 3 March');
   assert.deepEqual(t.splitMoney(148620n),{whole:'£1,486',pence:'.20'});
   assert.deepEqual(t.splitMoney(-5n),{whole:'−£0',pence:'.05'});
   assert.equal(t.merchantTile('Thames Water').initials,'TW');assert.equal(t.merchantTile('netflix.com').initials,'N');
@@ -114,4 +115,22 @@ test('account subtitle only says what the name does not',async()=>{
  assert.equal(accountSubtitle('Everyday','Barclays','Current account'),'Barclays, current account');
  assert.equal(accountSubtitle('Monzo bills','Monzo','Savings pot','Monzo current'),'Savings pot, pot of Monzo current');
  assert.equal(accountSubtitle('Aqua card','NewDay','Credit card'),'NewDay, credit card');
+});
+
+test('coverage line: nothing due, covered by one account or all, short',()=>{
+  const base={count:2,covered:true,payer:'Barclays',availableMinor:174055n,shortMinor:0n};
+  assert.deepEqual(t.coverageLine(base,true),{tone:'ok',text:'All covered by Barclays, £1,740 available'});
+  assert.deepEqual(t.coverageLine({...base,payer:null},true),{tone:'ok',text:'All covered by your current accounts, £1,740 available'});
+  assert.deepEqual(t.coverageLine({...base,covered:false,shortMinor:2582n},true),{tone:'short',text:'Short by £25.82 before payday'});
+  assert.deepEqual(t.coverageLine({...base,covered:false,shortMinor:2582n},false),{tone:'short',text:'Short by £25.82 in the next 30 days'});
+  assert.deepEqual(t.coverageLine({...base,count:0},false),{tone:'ok',text:'Nothing due in the next 30 days'});
+});
+
+test('bills window: manual payday first, else detected after today, else 30 days',()=>{
+  const recurring=[{name:'ACME PAYROLL',amountMinor:'245000',frequency:'Monthly',gapDays:30,next:'2026-12-26',account:null,count:3,direction:'in'}];
+  assert.deepEqual(t.billsWindow({today:'2026-12-05',events:[],recurring,payday:null}),{payday:{date:'2026-12-26',name:'ACME PAYROLL',source:'detected'},until:'2026-12-26'});
+  assert.equal(t.billsWindow({today:'2026-12-05',events:[],recurring,payday:{mode:'manual',next:'2026-12-19',frequency:'monthly'}}).until,'2026-12-19');
+  assert.deepEqual(t.billsWindow({today:'2026-12-05',events:[],recurring:[],payday:null}),{payday:null,until:'2027-01-04'});
+  // A payday today counts as passed: the window runs to the next one.
+  assert.equal(t.billsWindow({today:'2026-12-05',events:[ev('Pay','2026-12-05',1000),ev('Pay2','2026-12-20',1000)],recurring:[],payday:null}).until,'2026-12-20');
 });

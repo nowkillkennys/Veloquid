@@ -4,9 +4,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { AUTO_PAYDAY, PAYDAY_FREQUENCIES, type Payday, type PaydayFrequency } from "@/lib/bills/payday";
 import { validDate } from "@/lib/bills/model";
 import { savePayday } from "@/lib/client/tag-rules";
-import { focus, lbl } from "@/components/settings/frame";
-
-const field = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`;
+import { fieldCls as field, labelCls as lbl, quietCls, solidCls } from "@/components/tidy/link";
+import { cn } from "@/lib/utils";
 
 function Form({ userId, current, onClose, onSaved }: { userId: string; current: Payday | null; onClose: () => void; onSaved: () => void }) {
   const [mode, setMode] = useState<Payday["mode"]>(current?.mode ?? "auto");
@@ -26,21 +25,21 @@ function Form({ userId, current, onClose, onSaved }: { userId: string; current: 
     setError(res.message);
   }
   return (
-    <form onSubmit={save} className="flex flex-col gap-3" noValidate>
+    <form onSubmit={save} className="flex flex-col gap-4" noValidate>
       <fieldset className="m-0 border-0 p-0"><legend className={lbl}>How should Veloquid find your payday?</legend>
         {(["auto", "manual"] as const).map((m) => (
-          <label key={m} className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm"><input type="radio" name="payday-mode" checked={mode === m} onChange={() => setMode(m)} className="h-5 w-5" />{m === "auto" ? "Detect it from my planner and repeating income" : "I'll set it myself"}</label>
+          <label key={m} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-base"><input type="radio" name="payday-mode" checked={mode === m} onChange={() => setMode(m)} className="h-5 w-5 accent-[var(--accent)]" />{m === "auto" ? "Detect it from my planner and repeating income" : "I'll set it myself"}</label>
         ))}</fieldset>
       {mode === "manual" && <>
         <div><label htmlFor="pd-next" className={lbl}>Next payday</label><input id="pd-next" type="date" min="2000-01-01" value={next} onChange={(e) => setNext(e.target.value)} className={field} /></div>
         <div><label htmlFor="pd-frequency" className={lbl}>Repeats</label>
           <select id="pd-frequency" value={frequency} onChange={(e) => setFrequency(e.target.value as PaydayFrequency)} className={field}>{PAYDAY_FREQUENCIES.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}</select></div>
-        <p className="text-xs text-muted-foreground">If the date has passed, the next one is worked out from the repeat. Last working day skips weekends only, not bank holidays.</p>
+        <p className="m-0 text-sm text-muted-foreground">If the date has passed, the next one is worked out from the repeat. Last working day skips weekends only, not bank holidays.</p>
       </>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <div className="flex gap-2">
-        <button type="button" onClick={onClose} className={`min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer ${focus}`}>Cancel</button>
-        <button type="submit" disabled={busy} className={`min-h-[44px] flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground cursor-pointer disabled:opacity-60 ${focus}`}>{busy ? "Saving…" : "Save payday"}</button>
+      <div className="mt-1 flex items-center justify-end gap-6">
+        <button type="button" onClick={onClose} className={cn(quietCls, "text-base")}>Cancel</button>
+        <button type="submit" disabled={busy} className={solidCls}>{busy ? "Saving…" : "Save payday"}</button>
       </div>
     </form>
   );
@@ -51,7 +50,7 @@ export function PaydaySheet({ userId, current, open, onOpenChange, onSaved }: { 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>Set payday</SheetTitle><SheetDescription>Used for the payday countdown and Balance after bills</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle>Payday</SheetTitle><SheetDescription>Used for what&rsquo;s due before payday, here and on Home.</SheetDescription></SheetHeader>
         {open && <Form userId={userId} current={current} onClose={() => onOpenChange(false)} onSaved={onSaved} />}
       </SheetContent>
     </Sheet>

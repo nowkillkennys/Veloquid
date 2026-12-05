@@ -2,9 +2,10 @@
 import type { HomeAccount, LedgerTx, PlannerEvent } from "./types";
 import type { RecurringItem } from "./recurring";
 import { merchantOf, normalName } from "./recurring";
-import { addDays, daysBetween } from "./bills";
+import { addDays, daysBetween, nextPayday } from "./bills";
 import { formatMinor } from "./money";
 import { isDebtKind } from "../accounts/groups";
+import { effectivePayday, type Payday } from "../bills/payday";
 
 /** "£1,486.20" → { whole: "£1,486", pence: ".20" } so the pence can be dimmed. */
 export function splitMoney(minor: bigint | string): { whole: string; pence: string } {
@@ -108,6 +109,20 @@ export function billsCoverage(input: { accounts: HomeAccount[]; events: PlannerE
   return { dueMinor, count: due.length, payer: single?.name ?? null, availableMinor, covered, shortMinor: covered ? 0n : dueMinor - availableMinor };
 }
 
+/** The window Home and Bills use for "before payday": the next payday after today (manual setting first), else 30 days. */
+export function billsWindow(input: { today: string; events: PlannerEvent[]; recurring: RecurringItem[]; payday: Payday | null }) {
+  const payday = effectivePayday(nextPayday({ today: input.today, events: input.events, recurring: input.recurring, after: "tomorrow" }), input.payday, input.today, "tomorrow");
+  return { payday, until: payday?.date ?? addDays(input.today, 30) };
+}
+
+/** The covered/short sentence under "Coming up" (Home) and at the top of Bills. */
+export function coverageLine(c: { count: number; covered: boolean; payer: string | null; availableMinor: bigint; shortMinor: bigint }, hasPayday: boolean): { tone: "ok" | "short"; text: string } {
+  const before = hasPayday ? "before payday" : "in the next 30 days";
+  if (c.count === 0) return { tone: "ok", text: `Nothing due ${before}` };
+  if (c.covered) return { tone: "ok", text: `All covered by ${c.payer ?? "your current accounts"}, ${splitMoney(c.availableMinor).whole} available` };
+  return { tone: "short", text: `Short by ${formatMinor(c.shortMinor)} ${before}` };
+}
+
 const ordinal = (n: number) => { const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"); return `${n}${s}`; };
 const dayMonth = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 /** "Every month, 15th", "Every 2 weeks, Friday", or the date for a one-off. */
@@ -119,7 +134,7 @@ export function cadenceText(e: Pick<PlannerEvent, "date" | "frequency" | "interv
     case "Weekly": return `${every("week")}, ${date.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })}`;
     case "Yearly": return `${every("year")}, ${dayMonth(e.date)}`;
     case "Daily": return every("day");
-    default: return dayMonth(e.date);
+    default: return `Once, ${dayMonth(e.date)}`;
   }
 }
 
