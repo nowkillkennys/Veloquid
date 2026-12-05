@@ -137,7 +137,8 @@ export function walletAccounts(accounts: HomeAccount[]): HomeAccount[] {
 /** Kind line and displayed balance: debts that are owed show as a positive amount "you owe". */
 export function walletLine(a: HomeAccount, kindLabel: string): { line: string; minor: bigint } {
   const signed = BigInt(a.signedMinor);
-  if (isDebtKind(a.kind)) return signed < 0n ? { line: `${kindLabel}, you owe`, minor: -signed } : { line: `${kindLabel}, in credit`, minor: signed };
+  // Money owed shows as a negative balance (−£5.00), the way banking apps show it; a card in credit says so.
+  if (isDebtKind(a.kind)) return signed < 0n ? { line: kindLabel, minor: signed } : { line: `${kindLabel}, in credit`, minor: signed };
   return { line: kindLabel, minor: signed };
 }
 

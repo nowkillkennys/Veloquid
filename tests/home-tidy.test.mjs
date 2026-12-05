@@ -102,7 +102,7 @@ test('cadence, money split, merchant tiles, wallet order and wording, day headin
   assert.equal(t.merchantTile('Tesco 1234 GB').color,t.merchantTile('TESCO').color);
   const ids=t.walletAccounts([acct('card','credit_card',-100),acct('cur','current',1),acct('pot','savings',1,{parentAccountId:'cur'}),acct('sav','savings',1),acct('off','current',1,{included:false})]).map(a=>a.id);
   assert.deepEqual(ids,['cur','sav','card']);
-  assert.deepEqual(t.walletLine(acct('c','credit_card',-51230),'Credit card'),{line:'Credit card, you owe',minor:51230n});
+  assert.deepEqual(t.walletLine(acct('c','credit_card',-51230),'Credit card'),{line:'Credit card',minor:-51230n});
   assert.deepEqual(t.walletLine(acct('c','credit_card',200),'Credit card'),{line:'Credit card, in credit',minor:200n});
   assert.deepEqual(t.walletLine(acct('c','current',-200),'Current account'),{line:'Current account',minor:-200n});
   assert.equal(t.dayHeading('2026-12-05','2026-12-05'),'Today');assert.equal(t.dayHeading('2026-12-04','2026-12-05'),'Yesterday');
