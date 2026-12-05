@@ -3,7 +3,7 @@ import { useState } from "react";
 import { formatMinor } from "@/lib/home/money";
 import { HELP_TOPICS, PREFS_SAVED, subscriptionSeries } from "@/lib/settings/model";
 import { Toggle } from "@/components/tidy/link";
-import { Failed, Frame, Loading, Notes, Part, btn, field, focus, hint, lbl, primaryBtn } from "./frame";
+import { Failed, Frame, Loading, Notes, Part, area, btn, focus, hint, lbl, primaryBtn } from "./frame";
 import { usePreferences } from "./use-preferences";
 import type { SettingsProps } from "./types";
 
@@ -45,7 +45,7 @@ function SupportForm({ initial, saving, save, note, bad }: { initial: string; sa
     <form onSubmit={(e) => { e.preventDefault(); if (!saving) save(text); }} className="flex flex-col gap-3">
       <div>
         <label htmlFor="support-draft" className={lbl}>Local feedback draft</label>
-        <textarea id="support-draft" value={text} maxLength={2000} rows={6} onChange={(e) => setText(e.target.value)} className={`${field} py-2`} />
+        <textarea id="support-draft" value={text} maxLength={2000} rows={6} onChange={(e) => setText(e.target.value)} className={area} />
       </div>
       <p className={hint}>Saved privately in this workspace. No support recipient or delivery service is configured.</p>
       <Notes note={note} bad={bad} />

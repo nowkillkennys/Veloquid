@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Failed, Frame, Loading, Part, btn, field, lbl, primaryBtn, tick } from "@/components/settings/frame";
+import { Failed, Frame, Loading, Part, area, btn, fileCls, field, lbl, primaryBtn, tick } from "@/components/settings/frame";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 import { tagMap } from "@/lib/home/spending";
 import { formatMinor } from "@/lib/home/money";
@@ -190,14 +190,14 @@ export function StatementsScreen({ userId, data, state, error, stale = false, re
           <p id="statement-password-help" className={`${note} mt-1`}>Enter the PDF password before choosing the file. It is used only to unlock this upload locally, then cleared. Text PDFs: up to 50 pages; OCR: up to 10 pages. If figures are missing, select OCR for all pages and choose the file again.</p></div>
         <label className={check}><input id="statement-force-ocr" type="checkbox" checked={forceOcr} disabled={busy} onChange={(e) => setForceOcr(e.target.checked)} className={`${tick} mt-0.5`} />Use OCR for all pages (for scanned or partly scanned PDFs)</label>
         <div><label htmlFor="statement-file" className={lbl}>PDF or CSV (up to 5 MiB)</label>
-          <input id="statement-file" ref={fileRef} type="file" accept="application/pdf,text/csv,.csv,.pdf" disabled={busy} onChange={onFile} className={field} /></div>
+          <input id="statement-file" ref={fileRef} type="file" accept="application/pdf,text/csv,.csv,.pdf" disabled={busy} onChange={onFile} className={fileCls} /></div>
         <p id="statement-message" role="status" className="m-0 text-base">{message || fileName}</p>
       </section>
 
       {extracted && (
         <Part id="stmt-extracted" title="What the file says" className="gap-4">
           <details><summary className="min-h-[44px] cursor-pointer py-2.5 text-base text-muted-foreground hover:text-foreground">Extracted PDF text, to review against your statement</summary>
-            <textarea readOnly rows={12} value={extracted.text} aria-label="Extracted PDF text" className={`${field} mt-2 py-2 font-mono text-xs`} /></details>
+            <textarea readOnly rows={12} value={extracted.text} aria-label="Extracted PDF text" className={`${area} mt-2 font-mono text-xs`} /></details>
           <p className={note}>PDF layouts differ. Automatic balance candidates can be missing or ambiguous. For transaction history, enter or paste reviewed CSV rows below; PDF transaction tables are not automatically posted.</p>
           <section aria-label="Suggested statement figures">
             <h3 className={h3}>Suggested figures, check against the original</h3>
@@ -238,7 +238,7 @@ export function StatementsScreen({ userId, data, state, error, stale = false, re
       <Part id="stmt-history-title" title="Import reviewed transaction history">
         <p className={note}>Use Date,Description,Amount,Notes. Dates may be YYYY-MM-DD or DD/MM/YYYY; amounts are signed decimals (negative for outgoing).</p>
         <form id="statement-csv-form" onSubmit={previewRows} className="flex flex-col gap-2">
-          <textarea rows={8} maxLength={60000} aria-label="Reviewed CSV" value={csv} onChange={(e) => editCsv(e.target.value)} className={`${field} py-2 font-mono text-sm`} />
+          <textarea rows={8} maxLength={60000} aria-label="Reviewed CSV" value={csv} onChange={(e) => editCsv(e.target.value)} className={`${area} font-mono text-sm`} />
           <button type="submit" disabled={busy} className={`${btn} self-start`}>Preview rows</button>
         </form>
         {review.length > 0 && (

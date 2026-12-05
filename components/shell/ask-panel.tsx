@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { askAi, aiProblem, PROBLEM_TEXT, type AiProblem } from "@/lib/client/ai-api";
 import { isAiRoute, type AiSuggestion } from "@/lib/ai/routes";
 import { normaliseHash } from "@/lib/ui/nav-model";
-import { field, focus, hint, lbl, primaryBtn } from "@/components/settings/frame";
+import { area, focus, hint, lbl, primaryBtn } from "@/components/settings/frame";
 import { moreCls } from "@/components/tidy/link";
 
 
@@ -34,7 +34,7 @@ function AskBody({ userId, hash, onNavigate, onClose }: { userId: string; hash: 
     <div className={`flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto text-base ${onClose ? "" : "p-5"}`}>
       <form onSubmit={submit} className="flex flex-col gap-2">
         <div><label htmlFor="ask-question" className={lbl}>Ask about your money</label>
-          <textarea id="ask-question" value={question} maxLength={500} rows={3} onChange={(e) => setQuestion(e.target.value)} placeholder="e.g. What did I spend on eating out this month?" className={`${field} resize-none py-2`} /></div>
+          <textarea id="ask-question" value={question} maxLength={500} rows={3} onChange={(e) => setQuestion(e.target.value)} placeholder="e.g. What did I spend on eating out this month?" className={`${area} resize-none`} /></div>
         <button type="submit" disabled={busy || !question.trim()} className={`${primaryBtn} gap-2 self-end`}><Sparkles className="h-4 w-4" aria-hidden />{busy ? "Thinking…" : "Ask"}</button>
       </form>
       <div aria-live="polite" className="flex flex-col gap-2">

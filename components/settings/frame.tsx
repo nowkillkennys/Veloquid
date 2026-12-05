@@ -12,6 +12,10 @@ export const primaryBtn = cn(solidCls, focus);
 /** Plain underline field; labels sit above in muted text. */
 export const field = fieldCls;
 export const lbl = labelCls;
+/** Multi-line text: a soft filled area (an underline alone gives no sense of the writing space). */
+export const area = "block w-full min-w-0 rounded-lg border-0 bg-muted px-3 py-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indicator disabled:opacity-60";
+/** File picker: plain text with a soft pill button. */
+export const fileCls = "block w-full min-w-0 py-2 text-base text-muted-foreground file:mr-3 file:min-h-[44px] file:cursor-pointer file:rounded-full file:border-0 file:bg-muted file:px-4 file:text-base file:text-foreground disabled:opacity-60";
 export const hint = "m-0 text-sm text-muted-foreground";
 /** Small switch/checkbox input, amber when on. */
 export const tick = "h-5 w-5 shrink-0 cursor-pointer accent-[var(--accent)]";

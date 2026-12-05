@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { loadAiStatus } from "@/lib/client/ai-api";
 import type { AiStatus } from "@/lib/ai/routes";
-import { Failed, Frame, Loading, Notes, Part, SwitchRow, btn, field, hint, lbl, tick } from "./frame";
+import { Failed, Frame, Loading, Notes, Part, SwitchRow, area, btn, hint, lbl, tick } from "./frame";
 import { usePreferences } from "./use-preferences";
 import type { SettingsProps } from "./types";
 
@@ -67,7 +67,7 @@ export function AiSettingsScreen(p: SettingsProps) {
       </Part>
       <Part id="ai-profile" title="What the AI knows about you" lede="Optional notes (for example how you are paid, regular commitments, goals). They are sent with your questions and insights so answers fit you. You can edit or delete them any time.">
         <div><label className={lbl} htmlFor="money-profile">Money profile</label>
-          <textarea id="money-profile" value={draft} maxLength={2000} rows={5} onChange={(e) => { setDraft(e.target.value); setDirty(true); }} className={`${field} py-2`} /></div>
+          <textarea id="money-profile" value={draft} maxLength={2000} rows={5} onChange={(e) => { setDraft(e.target.value); setDirty(true); }} className={area} /></div>
         <p className={hint}>{draft.length} / 2000{profile?.aiWritten === true && stored && profile.updatedAt ? `, AI updated ${new Date(profile.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}</p>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
           <button type="button" disabled={prefs.saving || !dirty} onClick={() => void saveProfile()} className={btn}>Save</button>
