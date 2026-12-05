@@ -1,17 +1,19 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildTransactionTags, bulkTagTargets, postLedgerCommand } from "@/lib/client/ledger-command";
 import { AddTransactionSheet } from "@/components/spending/add-transaction-sheet";
-import { formatMinor } from "@/lib/home/money";
 import { spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
-import { SmartSpendingChart } from "@/components/spending/smart-chart";
-import { buildSpendChart } from "@/lib/spending/chart";
+import { dayHeading } from "@/lib/home/tidy";
 import { monthLabel, monthRows, shiftMonth, type ListFilter } from "@/lib/spending/list";
+import { buildReport } from "@/lib/spending/report";
+import { monthSummary, signedText } from "@/lib/spending/tidy";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
-import { focus } from "@/components/settings/frame";
+import { Money } from "@/components/tidy/money";
+import { TxRow } from "@/components/tidy/tx-row";
+import { DayHeading, Failed, h1Cls, Loading, pageCls } from "@/components/tidy/section";
+import { fieldCls, moreCls, quietCls, TidyLink, Toggle } from "@/components/tidy/link";
+import { cn } from "@/lib/utils";
 
 // UI state only (no financial data), kept in memory so Back from a detail restores it.
 const lastState: { month?: string; search: string; category: string; accountId: string; direction: "all" | "out" | "in" } = { search: "", category: "", accountId: "", direction: "all" };
@@ -24,10 +26,9 @@ export function presetSpendingSearch(search: string, month?: string) { lastState
 let pendingNote = "";
 /** One-shot status note shown the next time Spending renders (e.g. after a detail was already removed). */
 export function setSpendingNote(message: string) { pendingNote = message; }
-const linkCls = `inline-flex min-h-[44px] items-center rounded-xl border border-border px-3 text-sm font-medium cursor-pointer hover:bg-muted ${focus}`;
-const fieldCls = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm ${focus}`;
 const today = () => new Date().toLocaleDateString("en-CA");
-const signed = (m: string) => (BigInt(m) > 0n ? `+${formatMinor(m)}` : formatMinor(m));
+const DIRECTIONS = [["all", "All"], ["out", "Out"], ["in", "In"]] as const;
+const monthBtn = "inline-flex h-11 w-11 items-center justify-center rounded text-2xl leading-none text-muted-foreground cursor-pointer hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30";
 
 export function SpendingScreen({ userId, data, state, error, stale = false, reload, onNavigate, onOpenTransaction }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
   const [flash0] = useState(() => { const m = pendingNote; pendingNote = ""; return m; });
@@ -59,24 +60,23 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
     const filter: ListFilter = { search, direction, ...(category ? { category } : {}), ...(accountId ? { accountId } : {}) };
     const all = monthRows({ transactions: data.transactions, tags, accounts: data.accounts, month });
     const categories = [...new Set(all.flatMap((g) => g.rows.map((r) => r.category)))].sort();
+    // Keep a category chosen elsewhere (e.g. from a budget) selectable even when this month has none of it.
+    if (category && !categories.includes(category)) categories.push(category);
+    const totals = buildReport({ transactions: data.transactions, tags, month, span: 1 });
     return {
       spend: spendingForMonth({ ...base, month }),
       prev: spendingForMonth({ ...base, month: shiftMonth(month, -1) }),
-      chart: buildSpendChart({ ...base, month, today: today() }),
+      inMinor: totals.inMinor, outMinor: totals.outMinor,
       groups: monthRows({ transactions: data.transactions, tags, accounts: data.accounts, month, filter }),
       categories, monthHasRows: all.length > 0,
       toSort: uncategorisedCount(data.transactions),
     };
   }, [data, month, search, category, accountId, direction]);
 
-  if (state === "error") return (
-    <div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">{error}</p>
-      <button onClick={reload} className={`min-h-[44px] rounded-xl border border-border px-4 py-2 text-sm cursor-pointer ${focus}`}>Try again</button></div>
-  );
-  if (!data || !view) return <div role="status" aria-label="Loading your spending" aria-busy="true" className="space-y-3 p-4">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-3xl bg-muted motion-reduce:animate-none" />)}</div>;
+  if (state === "error") return <Failed message={error} retry={reload} />;
+  if (!data || !view) return <Loading label="Loading your spending" />;
 
   const { spend, prev, groups } = view;
-  const diff = spend.totalMinor - prev.totalMinor;
   const filtered = search.trim() !== "" || category !== "" || accountId !== "" || direction !== "all";
   const clear = () => { setSearch(""); setCategory(""); setAccountId(""); setDirection("all"); };
   const visibleIds = groups.flatMap((g) => g.rows.map((r) => r.id));
@@ -96,100 +96,95 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
     setTagBusy(false);
     if (res.ok) { tagAttempt.current = null; setTagging(false); setSaved(`Tag changed on ${target.ids.length} transaction${target.ids.length === 1 ? "" : "s"}.`); exitSelect(); reload(); return; }
     if (res.status === 400 || res.status === 401 || res.status === 409) tagAttempt.current = null;
-    if (res.status === 409) { setTagging(false); exitSelect(); setSaved("Transactions changed elsewhere — showing the latest. Check and try again."); reload(); return; }
+    if (res.status === 409) { setTagging(false); exitSelect(); setSaved("Transactions changed elsewhere, so you're seeing the latest. Check and try again."); reload(); return; }
     setTagError(res.message);
   }
   const changeMonth = (n: number) => { setMonth(shiftMonth(month, n)); setCategory(""); };
+  const t = today();
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
-      <h1 className="text-lg font-semibold">Spending</h1>
-      <nav aria-label="Spending tools" className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => onNavigate("#quicktag")} className={linkCls}>Sort uncategorised{view.toSort > 0 && <span className="tabular ml-2 rounded-full bg-primary px-2 text-xs text-primary-foreground"><span aria-hidden>{view.toSort}</span><span className="sr-only">{view.toSort} to sort</span></span>}</button>
-        <button type="button" onClick={() => onNavigate("#budgets")} className={linkCls}>Budgets</button>
-        <button type="button" onClick={() => onNavigate("#reports")} className={linkCls}>Spend report</button>
-        <button type="button" onClick={() => onNavigate("#dashboardoptions")} className={linkCls}>Choose categories</button>
-        <button type="button" onClick={() => setAdding("transaction")} className={`${linkCls} bg-primary text-primary-foreground hover:bg-primary`}>+ Add</button>
-        <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={linkCls}>Import statement</button>
-        <button type="button" aria-pressed={selecting} onClick={() => (selecting ? exitSelect() : setSelecting(true))} className={linkCls}>{selecting ? "Done selecting" : "Select"}</button>
+    <div className={pageCls}>
+      <header className="flex items-center justify-between gap-4">
+        <h1 className={h1Cls}>Spending</h1>
+        <button type="button" onClick={() => setAdding("transaction")} className={cn(moreCls, "font-medium")}>Add</button>
+      </header>
+      <nav aria-label="Spending tools" className="mt-1 flex flex-wrap items-center gap-x-5">
+        {view.toSort > 0 && <button type="button" onClick={() => onNavigate("#quicktag")} className={moreCls}>{view.toSort} to sort</button>}
+        <button type="button" onClick={() => onNavigate("#budgets")} className={quietCls}>Budgets</button>
+        <button type="button" onClick={() => onNavigate("#reports")} className={quietCls}>Spend report</button>
+        <button type="button" onClick={() => onNavigate("#dashboardoptions")} className={quietCls}>Choose categories</button>
+        <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={quietCls}>Import statement</button>
+        <button type="button" aria-pressed={selecting} onClick={() => (selecting ? exitSelect() : setSelecting(true))} className={quietCls}>{selecting ? "Done selecting" : "Select"}</button>
       </nav>
-      {flash && <p role="status" className="text-sm text-muted-foreground">{flash}</p>}
-      {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
+      {flash && <p role="status" className="m-0 mt-2 text-base text-muted-foreground">{flash}</p>}
+      {stale && <p role="status" className="m-0 mt-2 text-[13px] text-muted-foreground">Couldn&rsquo;t refresh, showing your last update.</p>}
 
-      <div className="flex items-center justify-between">
-        <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)} className={`inline-flex h-11 w-11 items-center justify-center rounded-xl cursor-pointer hover:bg-muted ${focus}`}><ChevronLeft className="h-5 w-5" aria-hidden /></button>
-        <p aria-live="polite" className="text-sm font-semibold">{monthLabel(month)}</p>
-        <button type="button" aria-label="Next month" disabled={month >= current} onClick={() => changeMonth(1)} className={`inline-flex h-11 w-11 items-center justify-center rounded-xl cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 ${focus}`}><ChevronRight className="h-5 w-5" aria-hidden /></button>
+      <div className="mt-6 flex items-center gap-1">
+        <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)} className={monthBtn}><span aria-hidden>‹</span></button>
+        <p aria-live="polite" className="m-0 min-w-0 text-center text-[17px] font-medium">{monthLabel(month)}</p>
+        <button type="button" aria-label="Next month" disabled={month >= current} onClick={() => changeMonth(1)} className={monthBtn}><span aria-hidden>›</span></button>
+      </div>
+      <p className="m-0 mt-2 max-w-[40ch] text-[17px] leading-snug">{monthSummary(month, spend.totalMinor, prev.totalMinor)}</p>
+      <dl className="m-0 mt-3 flex flex-wrap gap-x-7 gap-y-2 text-[15px] text-muted-foreground">
+        <div><dt>In</dt><dd className={cn("m-0 text-[17px] font-medium", view.inMinor > 0n ? "text-money-in" : "text-foreground")}><Money minor={view.inMinor} sign /></dd></div>
+        <div><dt>Out</dt><dd className="m-0 text-[17px] font-medium text-foreground"><Money minor={-view.outMinor} /></dd></div>
+      </dl>
+
+      <div role="search" aria-label="Filter transactions" className="mt-8 grid grid-cols-[minmax(0,1fr)] items-end gap-x-5 gap-y-1 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <label className="min-w-0"><span className="sr-only">Search</span>
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or category" className={fieldCls} /></label>
+        <label className="min-w-0"><span className="sr-only">Account</span>
+          <select value={accountId} onChange={(e) => setAccountId(e.target.value)} className={fieldCls}><option value="">All accounts</option>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        <label className="min-w-0"><span className="sr-only">Category</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className={fieldCls}><option value="">All categories</option>{view.categories.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-6">
+        <Toggle label="Direction" value={direction} options={DIRECTIONS} onChange={setDirection} />
+        {filtered && <TidyLink onClick={clear}>Clear</TidyLink>}
       </div>
 
-      <Card>
-        <CardTitle>Spent in {monthLabel(month)}</CardTitle>
-        <p className="tabular text-2xl font-semibold">{formatMinor(spend.totalMinor)}</p>
-        <p className="text-xs text-muted-foreground">{diff === 0n ? `Same as all of ${monthLabel(shiftMonth(month, -1))}` : `${formatMinor(diff < 0n ? -diff : diff)} ${diff < 0n ? "less" : "more"} than all of ${monthLabel(shiftMonth(month, -1))}`}</p>
-        <div className="mt-3"><SmartSpendingChart chart={view.chart} selectedCategory={category} onCategory={(name) => setCategory(category === name ? "" : name)} /></div>
-      </Card>
-
-      <Card>
-        <h2 className="sr-only">Filters</h2>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-xs text-muted-foreground sm:col-span-2">Search<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or category" className={`mt-1 ${fieldCls}`} /></label>
-          <label className="text-xs text-muted-foreground">Category
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className={`mt-1 ${fieldCls}`}><option value="">All categories</option>{view.categories.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-          <label className="text-xs text-muted-foreground">Account
-            <select value={accountId} onChange={(e) => setAccountId(e.target.value)} className={`mt-1 ${fieldCls}`}><option value="">All accounts</option>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Direction" className="inline-flex overflow-hidden rounded-xl border border-border">
-            {([["all", "All"], ["out", "Out"], ["in", "In"]] as const).map(([v, l]) => (
-              <button key={v} type="button" aria-pressed={direction === v} onClick={() => setDirection(v)} className={`min-h-[44px] px-4 text-sm cursor-pointer ${focus} ${direction === v ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{l}</button>
-            ))}
-          </div>
-          {filtered && <button type="button" onClick={clear} className={`min-h-[44px] rounded-xl px-3 text-sm font-semibold text-primary cursor-pointer ${focus}`}>Clear</button>}
-        </div>
-      </Card>
-
       {selecting && (
-        <div role="region" aria-label="Bulk tagging" className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2">
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 px-1 text-sm"><input type="checkbox" checked={allSelected} disabled={visibleIds.length === 0} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...visibleIds]) : new Set([...selected].filter((id) => !visibleIds.includes(id))))} className="h-5 w-5" />Select all {visibleIds.length} shown</label>
-          <span role="status" className="text-sm text-muted-foreground">{target.ids.length} selected</span>
-          <button type="button" disabled={target.ids.length === 0 || target.tooMany} onClick={() => { setTagError(""); tagAttempt.current = null; setTagging(true); }} className={`${linkCls} ml-auto disabled:cursor-not-allowed disabled:opacity-50`}>Tag selected</button>
-          {target.tooMany && <p role="alert" className="w-full text-xs text-danger">Select at most 1,000 transactions at a time.</p>}
+        <div role="region" aria-label="Bulk tagging" className="sticky top-0 z-10 -mx-5 mt-4 flex flex-wrap items-center gap-x-5 bg-background/95 px-5 py-1 backdrop-blur">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-base"><input type="checkbox" checked={allSelected} disabled={visibleIds.length === 0} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...visibleIds]) : new Set([...selected].filter((id) => !visibleIds.includes(id))))} className="h-5 w-5 accent-[var(--accent)]" />Select all {visibleIds.length} shown</label>
+          <span role="status" className="text-base text-muted-foreground">{target.ids.length} selected</span>
+          <TidyLink className="ml-auto" disabled={target.ids.length === 0 || target.tooMany} onClick={() => { setTagError(""); tagAttempt.current = null; setTagging(true); }}>Tag selected</TidyLink>
+          {target.tooMany && <p role="alert" className="m-0 w-full text-sm text-danger">Select at most 1,000 transactions at a time.</p>}
         </div>
       )}
-      {groups.length === 0 ? (
-        <Card className="text-center"><p className="text-sm">{view.monthHasRows ? "Nothing matches these filters" : `No transactions in ${monthLabel(month)} — add one with + Add`}</p>
-          {filtered && <button type="button" onClick={clear} className={`mt-2 min-h-[44px] rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Clear filters</button>}</Card>
-      ) : groups.map((g) => (
-        <Card key={g.date}>
-          <div className="flex items-baseline justify-between"><CardTitle>{g.label}</CardTitle><span className="tabular text-xs text-muted-foreground">{signed(g.netMinor.toString())}</span></div>
-          <ul className="m-0 list-none p-0">
-            {g.rows.map((r) => (
-              <li key={r.id} className="flex items-center">
-                {selecting && <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="h-5 w-5" /></label>}
-                <button type="button" data-tx-id={r.id} onClick={() => (selecting ? toggle(r.id) : onOpenTransaction(r.id))} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted ${focus}`}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{r.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{[r.category, r.accountName, ...r.tags].filter(Boolean).join(" · ")}</span>
-                  </span>
-                  <span className="tabular shrink-0 text-sm font-semibold">{signed(r.amountMinor)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ))}
+
+      <div className="mt-8">
+        {groups.length === 0 ? (
+          <div className="py-2">
+            <p className="m-0 text-base text-muted-foreground">{view.monthHasRows ? "Nothing matches these filters." : `No transactions in ${monthLabel(month)} yet. Use Add to record one.`}</p>
+            {filtered && <TidyLink onClick={clear}>Clear filters</TidyLink>}
+          </div>
+        ) : groups.map((g, gi) => (
+          <div key={g.date}>
+            <DayHeading first={gi === 0} total={signedText(g.netMinor)}>{dayHeading(g.date, t)}</DayHeading>
+            <ul className="m-0 list-none p-0">
+              {g.rows.map((r) => (
+                <li key={r.id} className="flex items-center gap-1">
+                  {selecting && <label className="flex h-11 w-9 shrink-0 cursor-pointer items-center justify-start"><input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="h-5 w-5 accent-[var(--accent)]" /></label>}
+                  <TxRow data-tx-id={r.id} onClick={() => (selecting ? toggle(r.id) : onOpenTransaction(r.id))} name={r.name} amountMinor={r.amountMinor}
+                    detail={[r.category, r.accountName, ...r.tags].filter(Boolean).join(", ")} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
       <Dialog open={tagging} onOpenChange={(o) => { if (!tagBusy) setTagging(o); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Tag {target.ids.length} transaction{target.ids.length === 1 ? "" : "s"}</DialogTitle><DialogDescription>Choose a tag. This marks them as manually tagged.</DialogDescription></DialogHeader>
           <ul className="m-0 flex max-h-[50vh] list-none flex-col overflow-y-auto p-0">{tagList.map((g) => (
-            <li key={g.id}><button type="button" disabled={tagBusy} onClick={() => bulkTag(g.id)} className={`flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2 text-left text-sm cursor-pointer hover:bg-muted disabled:opacity-60 ${focus}`}>
+            <li key={g.id}><button type="button" disabled={tagBusy} onClick={() => bulkTag(g.id)} className="flex min-h-[44px] w-full items-center gap-3 rounded px-1 text-left text-base cursor-pointer hover:text-accent disabled:opacity-60">
               <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: g.color }} /><span className="flex-1 truncate">{g.name}</span></button></li>))}</ul>
           {tagError && <p role="alert" className="text-sm text-danger">{tagError}</p>}
-          <DialogFooter><button type="button" disabled={tagBusy} onClick={() => setTagging(false)} className={`min-h-[44px] flex-1 rounded-xl border border-border text-sm cursor-pointer disabled:opacity-60 ${focus}`}>Cancel</button></DialogFooter>
+          <DialogFooter><TidyLink tone="muted" disabled={tagBusy} onClick={() => setTagging(false)} className="text-base">Cancel</TidyLink></DialogFooter>
         </DialogContent>
       </Dialog>
       <AddTransactionSheet ledgerVersion={data.ledgerVersion} userId={userId} accounts={data.accounts} tags={[...tagMap(data.customTags).values()]} open={adding !== null} onOpenChange={(o) => { if (!o) setAdding(null); }}
-        onSaved={(m) => { setSaved(m); reload(); }} onConflict={() => { setSaved("Transactions changed elsewhere — showing the latest. Check and try again."); reload(); }} />
-    </div>
+        onSaved={(m) => { setSaved(m); reload(); }} onConflict={() => { setSaved("Transactions changed elsewhere, so you're seeing the latest. Check and try again."); reload(); }} />    </div>
   );
 }

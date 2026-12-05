@@ -90,7 +90,7 @@ export function SpendLineChart({ chart, compact = false }: { chart: SpendChart; 
       </div>
       <p role="status" aria-live="polite" className="sr-only">{shown ? `${chartDayLabel(shown.date)}: ${shown.cumMinor !== null ? `${formatMinor(shown.cumMinor)} spent so far, ${formatMinor(shown.dailyMinor)} that day` : "no spending recorded yet"}` : ""}</p>
       {!compact && (
-        <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-xs text-muted-foreground">
+        <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-muted-foreground">
           <li className="flex items-center gap-1.5"><i aria-hidden className="h-0.5 w-4 bg-primary" />This month</li>
           <li className="flex items-center gap-1.5"><i aria-hidden className="h-0.5 w-4 bg-muted-foreground/60" />Last month</li>
           {chart.usual && <li className="flex items-center gap-1.5"><i aria-hidden className="w-4 border-t-2 border-dotted border-foreground/40" />Usual ({chart.usualMonths}-month avg)</li>}
@@ -104,70 +104,16 @@ export function SpendLineChart({ chart, compact = false }: { chart: SpendChart; 
   );
 }
 
-export function CategoryBar({ chart, onCategory, selected, limit = 5, legend = true }: { chart: SpendChart; onCategory: (name: string) => void; selected?: string; limit?: number; legend?: boolean }) {
-  const top = chart.categories.slice(0, limit), rest = chart.categories.slice(limit);
-  const restMinor = rest.reduce((s, c) => s + c.minor, 0n), total = chart.categories.reduce((s, c) => s + c.minor, 0n);
-  if (total <= 0n) return <p className="text-sm text-muted-foreground">No spending in this month</p>;
-  const pct = (m: bigint) => `${Number((m * 100n) / total)}%`;
-  return (
-    <div>
-      <div role="group" aria-label="Spending split by category" className="flex h-3 gap-0.5 overflow-hidden rounded-full">
-        {top.map((c) => (
-          <button key={c.name} type="button" aria-label={`${c.name} ${formatMinor(c.minor)}, ${pct(c.minor)}. Show in Spending`} aria-pressed={selected === c.name} title={`${c.name} ${formatMinor(c.minor)}`}
-            onClick={() => onCategory(c.name)} className={cn("min-w-1 cursor-pointer transition-[flex-grow,opacity] duration-500 motion-reduce:transition-none", selected && selected !== c.name && "opacity-40", focusRing)} style={{ flexGrow: n(c.minor), background: c.color }} />
-        ))}
-        {restMinor > 0n && <i aria-hidden title={`Other ${formatMinor(restMinor)}`} className="min-w-1 bg-muted-foreground/50" style={{ flexGrow: n(restMinor) }} />}
-      </div>
-      {legend && (
-        <ul className="m-0 mt-2 list-none p-0 text-sm">
-          {chart.categories.slice(0, 6).map((c) => (
-            <li key={c.name}>
-              <button type="button" aria-pressed={selected === c.name} onClick={() => onCategory(c.name)} className={cn("flex min-h-[44px] w-full items-center gap-2 rounded-xl px-1 text-left cursor-pointer hover:bg-muted", focusRing)}>
-                <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color }} />
-                <span className="flex-1 truncate">{c.name}</span>
-                <span className="tabular text-xs text-muted-foreground">{pct(c.minor)}</span>
-                <span className="tabular font-semibold">{formatMinor(c.minor)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 export function Callouts({ chart, max = 3 }: { chart: SpendChart; max?: number }) {
   if (chart.callouts.length === 0) return null;
   return (
-    <ul aria-label="Spending insights" className="m-0 flex list-none flex-col gap-1.5 p-0">
+    <ul aria-label="Spending insights" className="m-0 flex list-none flex-col gap-2 p-0">
       {chart.callouts.slice(0, max).map((c) => (
-        <li key={c.id} className="flex items-start gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
-          <i aria-hidden className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", c.tone === "up" ? "bg-danger" : c.tone === "down" ? "bg-primary" : "bg-muted-foreground")} />
+        <li key={c.id} className="flex items-baseline gap-2.5 text-base">
+          <i aria-hidden className={cn("h-2 w-2 shrink-0 -translate-y-px rounded-full", c.tone === "up" ? "bg-danger" : c.tone === "down" ? "bg-money-in" : "bg-muted-foreground")} />
           <span>{c.text}</span>
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Full chart for the Spending screen: line chart + insights + category bar. */
-export function SmartSpendingChart({ chart, selectedCategory, onCategory }: { chart: SpendChart; selectedCategory?: string; onCategory: (name: string) => void }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <SpendLineChart chart={chart} />
-      <Callouts chart={chart} />
-      <CategoryBar chart={chart} onCategory={onCategory} selected={selectedCategory} />
-    </div>
-  );
-}
-
-/** Compact variant for Home: sparkline-style chart, one insight and a category bar. */
-export function CompactSpendingChart({ chart, onCategory }: { chart: SpendChart; onCategory: (name: string) => void }) {
-  return (
-    <div className="my-3 flex flex-col gap-2">
-      <SpendLineChart chart={chart} compact />
-      <Callouts chart={chart} max={1} />
-      <CategoryBar chart={chart} onCategory={onCategory} legend={false} />
-    </div>
   );
 }

@@ -1,21 +1,21 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BudgetSheet } from "@/components/spending/budget-sheet";
 import { setBudgetsNote } from "@/components/spending/budgets-screen";
 import { budgetProgress, budgetTransactions, budgetWindow, buildBudgetRemove } from "@/lib/budgets/model";
 import { postBudgets } from "@/lib/client/budget-command";
 import { formatMinor } from "@/lib/home/money";
-import { tagMap } from "@/lib/home/spending";
+import { categoryOf, tagMap } from "@/lib/home/spending";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
-import { btn, focus } from "@/components/settings/frame";
+import { dayHeading } from "@/lib/home/tidy";
+import { groupByDay, periodText } from "@/lib/spending/tidy";
+import { TxRow } from "@/components/tidy/tx-row";
+import { BackLink, DayHeading, Failed, h2Cls, Loading, pageCls } from "@/components/tidy/section";
+import { dangerCls, quietCls, TidyLink } from "@/components/tidy/link";
+import { BudgetRow } from "@/components/spending/budget-row";
 
 const today = () => new Date().toLocaleDateString("en-CA");
-const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const lastDay = (end: string) => { const d = new Date(end + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
-const signed = (m: string) => (BigInt(m) > 0n ? `+${formatMinor(m)}` : formatMinor(m));
 
 /** Budget details at #budgetdetail?budget=<uuid>: the id comes from the URL so reload, a new tab and Back keep the selection. */
 export function BudgetDetailScreen({ userId, budgetId, data, state, error, stale = false, reload, onNavigate, onOpenTransaction }: { userId: string; budgetId: string | null; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenTransaction: (id: string) => void }) {
@@ -35,17 +35,14 @@ export function BudgetDetailScreen({ userId, budgetId, data, state, error, stale
     return { window, progress: budgetProgress(budget, data.transactions, tags, window), ...budgetTransactions(budget, data.transactions, tags, window) };
   }, [data, set, budget, tags]);
 
-  const back = <button type="button" onClick={() => onNavigate("#budgets")} className={`inline-flex min-h-[44px] items-center gap-1 self-start rounded-xl px-1 text-sm font-semibold text-primary cursor-pointer ${focus}`}><ChevronLeft className="h-4 w-4" aria-hidden />Budgets</button>;
-  if (state === "error") return (
-    <div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">{error}</p>
-      <button onClick={reload} className={`min-h-[44px] rounded-xl border border-border px-4 py-2 text-sm cursor-pointer ${focus}`}>Try again</button></div>
-  );
-  if (!data) return <div role="status" aria-label="Loading budget" aria-busy="true" className="space-y-3 p-4">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-3xl bg-muted motion-reduce:animate-none" />)}</div>;
-  if (!set || !budget || !view) return <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">{back}<Card className="text-center"><p role="status" className="text-sm">Budget not found — it may have been removed.</p></Card></div>;
+  const back = <BackLink label="Budgets" onClick={() => onNavigate("#budgets")} />;
+  if (state === "error") return <Failed message={error} retry={reload} />;
+  if (!data) return <Loading label="Loading budget" />;
+  if (!set || !budget || !view) return <div className={pageCls}>{back}<p role="status" className="m-0 text-base text-muted-foreground">This budget wasn&rsquo;t found. It may have been removed.</p></div>;
 
   const b = budget;
   const names = b.tagIds.map((id) => tags.get(id)?.name).filter((n): n is string => !!n);
-  const conflict = () => setNote("Budgets changed elsewhere — showing the latest. Check and try again.");
+  const conflict = () => setNote("Budgets changed elsewhere, so you're seeing the latest. Check and try again.");
   async function remove() {
     if (busy) return;
     setBusy(true); setDialogError("");
@@ -59,49 +56,44 @@ export function BudgetDetailScreen({ userId, budgetId, data, state, error, stale
     setDialogError(res.message);
   }
   const { progress: p } = view;
-  const line = (label: string, value: string) => <div className="flex items-baseline justify-between gap-2 py-1"><dt className="text-xs uppercase text-muted-foreground">{label}</dt><dd className="tabular m-0 text-sm font-semibold">{value}</dd></div>;
+  const t = today(), accountName = (id: string | null) => data.accounts.find((a) => a.id === id)?.name;
+  const days = groupByDay(view.rows, (d) => dayHeading(d, t));
+  const line = (label: string, value: string) => <div className="flex items-baseline justify-between gap-3 py-1.5"><dt className="text-base text-muted-foreground">{label}</dt><dd className="m-0 text-[17px]">{value}</dd></div>;
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
+    <div className={pageCls}>
       {back}
-      {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
-      {stale && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
-      <Card>
-        <h1 id="budget-detail-title" className="text-lg font-semibold">{b.name}</h1>
-        <p className="text-xs uppercase text-muted-foreground">Spend / goal</p>
-        <p className="tabular text-2xl font-semibold">{formatMinor(p.spentMinor)} / {formatMinor(b.limitMinor)}</p>
-        <p className="text-xs text-muted-foreground">{set.duration} · {day(view.window.start)} to {day(lastDay(view.window.end))}{p.over ? " · over budget" : ` · ${formatMinor(p.remainingMinor)} left`}</p>
-        <dl className="m-0 mt-2">
-          {line("Budget spend", formatMinor(p.spentMinor))}
-          {line("Budget goal", formatMinor(b.limitMinor))}
-          {line("Largest transaction", formatMinor(view.largestMinor))}
-        </dl>
-        <h2 className="mt-2 text-xs font-semibold text-muted-foreground">Tags tracked in budget</h2>
-        {names.length === 0 ? <p className="text-xs text-muted-foreground">No tags are tracked in this budget. Edit it to choose tags.</p> : (
-          <ul className="m-0 flex list-none flex-wrap gap-1 p-0">{names.map((n) => <li key={n} className="rounded-full border border-border px-2 py-1 text-xs">{n}</li>)}</ul>
-        )}
-        {b.tagIds.length !== names.length && <p className="text-xs text-muted-foreground">Some tracked tags are unavailable.</p>}
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" onClick={() => setEditing(true)} className={btn}>Edit budget</button>
-          <button type="button" onClick={() => { setDialogError(""); setRemoving(true); }} className={btn}>Delete budget</button>
-        </div>
-      </Card>
-      <Card>
-        <CardTitle>This period · {view.rows.length} transaction{view.rows.length === 1 ? "" : "s"}</CardTitle>
-        {view.rows.length === 0 ? <p className="text-sm text-muted-foreground">No transactions count toward this budget in the current period.</p> : (
-          <ul className="m-0 list-none p-0">
-            {view.rows.map((t) => (
-              <li key={t.id}>
-                <button type="button" onClick={() => onOpenTransaction(t.id)} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl py-2 text-left cursor-pointer hover:bg-muted ${focus}`}>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{t.name}</span><span className="block text-xs text-muted-foreground">{day(t.date)}</span></span>
-                  <span className="tabular shrink-0 text-sm font-semibold">{signed(t.amountMinor)}</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-2 text-xs text-muted-foreground">Only the current budget period is shown; earlier periods are not recalculated.</p>
-      </Card>
+      <BudgetRow budget={b} progress={p} heading />
+      <p className="m-0 mt-3 text-base text-muted-foreground">{set.duration}, {periodText(view.window.start, view.window.end)}</p>
+      {note && <p role="status" className="m-0 mt-2 text-base text-muted-foreground">{note}</p>}
+      {stale && <p role="status" className="m-0 mt-2 text-[13px] text-muted-foreground">Couldn&rsquo;t refresh, showing your last update.</p>}
+      <dl className="m-0 mt-6 max-w-[420px]">
+        {line("Spent", formatMinor(p.spentMinor))}
+        {line("Target", formatMinor(b.limitMinor))}
+        {line("Largest transaction", formatMinor(view.largestMinor))}
+      </dl>
+      <p className="m-0 mt-4 text-base">{names.length === 0 ? <span className="text-muted-foreground">No tags are tracked in this budget. Edit it to choose tags.</span> : <><span className="text-muted-foreground">Tracks </span>{names.join(", ")}</>}</p>
+      {b.tagIds.length !== names.length && <p className="m-0 text-sm text-muted-foreground">Some tracked tags are unavailable.</p>}
+      <div className="mt-1 flex flex-wrap gap-x-5">
+        <TidyLink onClick={() => setEditing(true)}>Edit budget</TidyLink>
+        <button type="button" onClick={() => { setDialogError(""); setRemoving(true); }} className={`${quietCls} text-base text-danger hover:text-danger`}>Delete budget</button>
+      </div>
+
+      <section aria-labelledby="budget-tx" className="mt-12">
+        <h2 id="budget-tx" className={h2Cls}>This period</h2>
+        <p className="m-0 mb-5 text-base text-muted-foreground">{view.rows.length} transaction{view.rows.length === 1 ? "" : "s"} count toward this budget</p>
+        {days.length === 0 && <p className="m-0 text-base text-muted-foreground">Nothing counts toward this budget yet this period.</p>}
+        {days.map((g, gi) => (
+          <div key={g.date}>
+            <DayHeading first={gi === 0}>{g.heading}</DayHeading>
+            <ul className="m-0 list-none p-0">
+              {g.rows.map((tx) => (
+                <li key={tx.id}><TxRow onClick={() => onOpenTransaction(tx.id)} name={tx.name} amountMinor={tx.amountMinor} detail={[categoryOf(tx, tags), accountName(tx.account)].filter(Boolean).join(", ")} /></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <p className="m-0 mt-4 text-sm text-muted-foreground">Only the current budget period is shown; earlier periods are not recalculated.</p>
+      </section>
 
       <BudgetSheet userId={userId} set={set} budget={b} tags={pickable} open={editing} onOpenChange={setEditing}
         onSaved={() => { setNote("Budget saved. Spending uses saved outgoing transactions."); reload(); }} onConflict={conflict} />
@@ -110,8 +102,8 @@ export function BudgetDetailScreen({ userId, budgetId, data, state, error, stale
           <DialogHeader><DialogTitle>Delete {b.name}?</DialogTitle><DialogDescription>Permanently delete this saved budget? Transactions and account balances will be kept.</DialogDescription></DialogHeader>
           {dialogError && <p role="alert" className="text-sm text-danger">{dialogError}</p>}
           <DialogFooter>
-            <button type="button" onClick={() => setRemoving(false)} disabled={busy} className={btn}>Cancel</button>
-            <button type="button" onClick={remove} disabled={busy} className={`${btn} border-transparent bg-danger text-white hover:bg-danger`}>{busy ? "Deleting…" : "Delete budget"}</button>
+            <TidyLink tone="muted" className="text-base" onClick={() => setRemoving(false)} disabled={busy}>Cancel</TidyLink>
+            <button type="button" onClick={remove} disabled={busy} className={dangerCls}>{busy ? "Deleting…" : "Delete budget"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
