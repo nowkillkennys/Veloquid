@@ -63,8 +63,8 @@ test('transaction money is exact; balances round half up with provenance',()=>{
 test('webhook signature vectors, tamper, replay window and constant-time shape',()=>{
  const secret='whsec_testtesttesttest',body='{"id":"evt_1","type":"webhook.test","data":{}}',ts='1800000000';
  const sig=createHmac('sha256',secret).update(`${ts}.${body}`).digest('hex'),now=1800000000_000;
- assert.deepEqual(verifyWebhookSignature({secret,timestamp:ts,signature:'v1='+sig,rawBody:body,nowMs:now}),{ok:true,variant:'raw'});
- assert.deepEqual(verifyWebhookSignature({secret,timestamp:ts,signature:'v0=abc, v1='+sig,rawBody:body,nowMs:now}),{ok:true,variant:'raw'});
+ assert.deepEqual(verifyWebhookSignature({secret,timestamp:ts,signature:'v1='+sig,rawBody:body,nowMs:now}),{ok:true});
+ assert.deepEqual(verifyWebhookSignature({secret,timestamp:ts,signature:'v0=abc, v1='+sig,rawBody:body,nowMs:now}),{ok:true});
  assert.equal(verifyWebhookSignature({secret,timestamp:ts,signature:'v1='+sig,rawBody:body+' ',nowMs:now}).reason,'mismatch');
  assert.equal(verifyWebhookSignature({secret:'whsec_other00000000000',timestamp:ts,signature:'v1='+sig,rawBody:body,nowMs:now}).reason,'mismatch');
  assert.equal(verifyWebhookSignature({secret,timestamp:ts,signature:'v1='+sig,rawBody:body,nowMs:now+299_000}).ok,true);
