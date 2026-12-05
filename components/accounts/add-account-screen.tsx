@@ -131,7 +131,7 @@ export function AddAccountScreen({ userId, data, state, error, reload, onNavigat
     <button type="button" onClick={() => pick(i)} className={row}>
       <BankTile provider={i.name} name={i.key} />
       <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{i.name}{i.custom ? " (custom)" : ""}</span>
-        <span className={cn("block truncate text-sm", isLive(i) || viaEndute(i) ? "text-accent" : "text-muted-foreground")}>{via(i)}</span></span>
+        <span className={cn("block truncate text-sm", (isLive(i) && data?.monzo?.ready !== false) || viaEndute(i) ? "text-accent" : "text-muted-foreground")}>{via(i)}</span></span>
     </button>
   );
   return (
