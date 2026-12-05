@@ -11,7 +11,7 @@ import { budgetProgress, budgetWindow, type BudgetSet, type Progress } from "@/l
 import { accountTotals } from "@/lib/accounts/groups";
 import { kindLabels } from "@/lib/domain/accounts";
 import { billsCoverage, cadenceText, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, merchantTile, perDayAllowance, ringSlices, splitMoney, walletAccounts, walletLine, type CalendarDay, type GaugeTone, type RingSlice } from "@/lib/home/tidy";
-import { bankGradient, bankStyle } from "@/lib/ui/bank-style";
+import { bankGradient, walletStyle } from "@/lib/ui/bank-style";
 import { presetSpendingCategory } from "@/components/spending/spending-screen";
 import { cn } from "@/lib/utils";
 import { AiCards } from "./ai-cards";
@@ -77,13 +77,13 @@ function Wallet({ accounts, onOpen }: { accounts: HomeAccount[]; onOpen: (id: st
       <div id="vq-wallet" className={cn("vq-wallet", open && "open")} style={{ ["--n" as string]: n, ["--step-c" as string]: `${step}px` }}
         onClick={() => { if (!open) setOpen(true); }}>
         {accounts.map((a, i) => {
-          const { line, minor } = walletLine(a, kindLabel(a.kind)), style = bankStyle(a.provider, a.name);
+          const { line, minor } = walletLine(a, kindLabel(a.kind)), style = walletStyle(a.kind, a.provider, a.name);
           return (
             <button key={a.id} type="button" tabIndex={open ? 0 : -1} data-account-id={a.id} aria-label={`${a.name}, ${line}, ${formatMinor(minor)}${open ? "" : ". Spread the stack to open"}`}
               onClick={(e) => { if (!open) return; e.stopPropagation(); onOpen(a.id); }}
               className="vq-wallet-card cursor-pointer" style={{ ["--i" as string]: i, background: bankGradient(style) }}>
-              <span className="min-w-0"><span className="block truncate text-xl font-[650] tracking-[-0.01em]">{a.name}</span><span className="mt-0.5 block text-[13px] opacity-85">{line}</span></span>
-              <span className="shrink-0 text-[26px] font-semibold tracking-[-0.02em]"><Money minor={minor} pence="text-[15px] font-medium opacity-85" /></span>
+              <span className="min-w-0"><span className="block truncate text-lg font-[650] tracking-[-0.01em] sm:text-xl">{a.name}</span><span className="mt-0.5 block text-[13px] opacity-85">{line}</span></span>
+              <span className="shrink-0 text-[22px] font-semibold tracking-[-0.02em] sm:text-[26px]"><Money minor={minor} pence="text-[15px] font-medium opacity-85" /></span>
             </button>
           );
         })}

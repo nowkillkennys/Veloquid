@@ -21,6 +21,18 @@ const STYLES: [string[], BankStyle][] = [
   [["endute"], { key: "endute-sandbox", from: "#4a5a50", to: "#2f3b34" }],
 ];
 export const NEUTRAL_BANK: BankStyle = { key: "neutral", from: "#3a3f58", to: "#252a40" };
+// Unbranded cards (unknown banks, the Endute sandbox) are told apart by account kind instead of all sharing one colour.
+const KIND_STYLES: Record<string, BankStyle> = {
+  current: { key: "kind-current", from: "#1f6f78", to: "#124a55" },
+  savings: { key: "kind-savings", from: "#6b4a8f", to: "#43305e" },
+  credit_card: { key: "kind-credit", from: "#8a4b3c", to: "#5a2f26" },
+  loan: { key: "kind-loan", from: "#7a5a2a", to: "#4f3a18" },
+};
+/** Bank colour when the bank is known; otherwise a colour per account kind. */
+export function walletStyle(kind: string | null | undefined, ...names: (string | null | undefined)[]): BankStyle {
+  const s = bankStyle(...names);
+  return s === NEUTRAL_BANK || s.key === "endute-sandbox" ? (KIND_STYLES[String(kind)] ?? NEUTRAL_BANK) : s;
+}
 /** Every word-start suffix with separators removed: "My Capital One" → mycapitalone, capitalone, one. */
 const starts = (v: string | null | undefined) => { const w = String(v ?? "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); return w.map((_, i) => w.slice(i).join("")); };
 

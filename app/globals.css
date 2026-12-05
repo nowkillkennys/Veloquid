@@ -16,10 +16,10 @@
 }
 
 /* Home wallet: the one place card shapes are used, because they are cards. */
-.vq-wallet { --card-h: 150px; --step: var(--step-c, 62px); display: grid; max-width: 520px; height: calc(var(--card-h) + (var(--n, 1) - 1) * var(--step)); transition: height .35s cubic-bezier(.2,.7,.2,1); }
+.vq-wallet { --card-h: 150px; --step: var(--step-c, 62px); display: grid; grid-template-columns: minmax(0, 1fr); max-width: 520px; height: calc(var(--card-h) + (var(--n, 1) - 1) * var(--step)); transition: height .35s cubic-bezier(.2,.7,.2,1); }
 .vq-wallet.open { --step: calc(var(--card-h) + 16px); }
-.vq-wallet-card { grid-area: 1 / 1; height: var(--card-h); border-radius: 22px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; color: #fff; text-align: left; transform: translateY(calc(var(--i) * var(--step))); transition: transform .35s cubic-bezier(.2,.7,.2,1); box-shadow: 0 -1px 0 rgba(255,255,255,.18) inset, 0 -6px 18px rgba(0,0,0,.18); }
-@media (max-width: 639px) { .vq-wallet { --card-h: 132px; } }
+.vq-wallet-card { grid-area: 1 / 1; width: 100%; min-width: 0; height: var(--card-h); border-radius: 22px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; color: #fff; text-align: left; transform: translateY(calc(var(--i) * var(--step))); transition: transform .35s cubic-bezier(.2,.7,.2,1); box-shadow: 0 -1px 0 rgba(255,255,255,.18) inset, 0 -6px 18px rgba(0,0,0,.18); }
+@media (max-width: 639px) { .vq-wallet { --card-h: 132px; } .vq-wallet-card { padding: 16px 18px; } }
 @media (prefers-reduced-motion: reduce) { .vq-wallet, .vq-wallet-card { transition: none; } }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes vq-seg-in { from { stroke: var(--faint); } }
