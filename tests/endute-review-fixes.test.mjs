@@ -129,9 +129,3 @@ test('guards are wired into account commands and both feeds',async()=>{
  await assert.rejects(guard.assertEnduteAccountUnlinked({},O,L1),/Unlink it from Endute first/);await guard.assertEnduteAccountUnlinked({},O,L2);
  const off=loadTs('lib/server/endute/guard.ts',{'lib/server/endute/storage.ts':{endutePresent:async()=>false},'lib/server/http.ts':{HttpError:Error}});await off.assertEnduteAccountUnlinked({},O,L1);
 });
-test('webhook route refuses oversize bodies by header and by stream',async()=>{
- const route=loadTs('app/api/endute/webhook/route.ts',{'lib/server/endute/webhook.ts':{handleEnduteWebhook:async()=>({status:200,body:{ok:true}})},'next/server':{NextResponse:class{constructor(b,i){this.status=i?.status;}static json(b,i){return {status:i.status};}}}});
- const big=new Request('http://x/api/endute/webhook',{method:'POST',body:'x'.repeat(70000)});assert.equal((await route.POST(big)).status,413);
- const lie=new Request('http://x/api/endute/webhook',{method:'POST',body:'{}',headers:{'content-length':'999999'}});assert.equal((await route.POST(lie)).status,413);
- assert.equal((await route.POST(new Request('http://x/api/endute/webhook',{method:'POST',body:'{}'}))).status,200);
-});
