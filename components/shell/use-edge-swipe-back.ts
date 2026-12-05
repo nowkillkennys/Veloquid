@@ -19,7 +19,7 @@ export function useEdgeSwipeBack() {
     let start: { x: number; y: number } | null = null, dragging = false;
     const reset = (el: HTMLElement | null, animate: boolean) => {
       if (!el) return;
-      el.style.transition = animate ? "transform .25s cubic-bezier(.2,.7,.2,1)" : "";
+      el.style.transition = animate ? "transform .45s var(--vq-spring)" : "";
       el.style.transform = "";
       el.style.boxShadow = "";
     };
