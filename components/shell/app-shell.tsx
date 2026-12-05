@@ -119,7 +119,7 @@ export function AppShell({ userId }: { userId: string }) {
   return (
     <div className="vq-shell flex h-dvh overflow-hidden bg-background font-sans text-foreground">
       <DesktopRail highlights={highlights} active={active} onNavigate={navigate} onMenu={() => setMenu(true)} askOpen={deskAsk} onAsk={() => setDeskAsk((v) => !v)} onAskSheet={() => setAsk(true)} />
-      <div className="relative flex min-w-0 flex-1 flex-col duo:pt-[env(safe-area-inset-top)]">
+      <div data-vq-page className="relative flex min-w-0 flex-1 flex-col bg-background duo:pt-[env(safe-area-inset-top)]">
         <div className="flex items-center justify-end gap-1 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] duo:hidden">
           <button aria-label="Everything else" onClick={() => setMenu(true)} className="rounded-lg p-2 text-muted-foreground hover:text-foreground cursor-pointer">☰</button>
         </div>

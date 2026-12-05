@@ -14,15 +14,44 @@ export function shouldSwipeBack(start: { x: number; y: number }, end: { x: numbe
 export function useEdgeSwipeBack() {
   useEffect(() => {
     if (!isInstalledApp()) return;
-    let start: { x: number; y: number } | null = null;
-    const down = (e: TouchEvent) => { const t = e.touches[0]; start = e.touches.length === 1 && t && t.clientX <= EDGE ? { x: t.clientX, y: t.clientY } : null; };
+    const page = () => document.querySelector<HTMLElement>("[data-vq-page]");
+    const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let start: { x: number; y: number } | null = null, dragging = false;
+    const reset = (el: HTMLElement | null, animate: boolean) => {
+      if (!el) return;
+      el.style.transition = animate ? "transform .25s cubic-bezier(.2,.7,.2,1)" : "";
+      el.style.transform = "";
+      el.style.boxShadow = "";
+    };
+    const down = (e: TouchEvent) => {
+      const t = e.touches[0];
+      start = e.touches.length === 1 && t && t.clientX <= EDGE && !ROOTS.has(location.hash.split("?")[0]) ? { x: t.clientX, y: t.clientY } : null;
+      dragging = false;
+    };
+    const move = (e: TouchEvent) => {
+      const t = e.touches[0], el = page();
+      if (!start || !t || !el) return;
+      const dx = t.clientX - start.x, dy = t.clientY - start.y;
+      if (!dragging) { if (Math.abs(dy) > MAX_DY && Math.abs(dy) > dx) { start = null; return; } if (dx < 8) return; dragging = true; }
+      if (reduced()) return;
+      el.style.transition = "none";
+      el.style.transform = `translateX(${Math.max(0, dx)}px)`;
+      el.style.boxShadow = "-12px 0 24px rgba(0,0,0,.18)";
+    };
     const up = (e: TouchEvent) => {
-      const t = e.changedTouches[0];
-      if (start && t && shouldSwipeBack(start, { x: t.clientX, y: t.clientY }, location.hash) && history.length > 1) history.back();
-      start = null;
+      const t = e.changedTouches[0], el = page();
+      if (start && t && shouldSwipeBack(start, { x: t.clientX, y: t.clientY }, location.hash.split("?")[0]) && history.length > 1) {
+        // Finish the slide, then go back without the card morph (the finger already animated it).
+        (window as Window & { __vqSkipTransition?: boolean }).__vqSkipTransition = true;
+        if (el && !reduced()) { el.style.transition = "transform .18s ease-out"; el.style.transform = "translateX(100%)"; setTimeout(() => { history.back(); requestAnimationFrame(() => reset(el, false)); }, 170); }
+        else history.back();
+      } else if (dragging) reset(el, true);
+      start = null; dragging = false;
     };
     addEventListener("touchstart", down, { passive: true });
+    addEventListener("touchmove", move, { passive: true });
     addEventListener("touchend", up, { passive: true });
-    return () => { removeEventListener("touchstart", down); removeEventListener("touchend", up); };
+    addEventListener("touchcancel", up, { passive: true });
+    return () => { removeEventListener("touchstart", down); removeEventListener("touchmove", move); removeEventListener("touchend", up); removeEventListener("touchcancel", up); };
   }, []);
 }

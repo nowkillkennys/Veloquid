@@ -30,10 +30,11 @@ export function WalletCardFace({ name, line, minor, logo, nameAs: Name = "span",
 }
 
 /** A single wallet card (not stacked): the one card allowed on an account's detail. */
-export function WalletCard({ kind, provider, name, line, minor, label }: { kind: string; provider?: string | null; name: string; line: string; minor: bigint; label: string }) {
+export const cardTransitionName = (id: string) => `vq-card-${id.replace(/[^A-Za-z0-9_-]/g, "")}`;
+export function WalletCard({ kind, provider, name, line, minor, label, id }: { kind: string; provider?: string | null; name: string; line: string; minor: bigint; label: string; id?: string }) {
   return (
     <div className="vq-wallet" style={{ ["--n" as string]: 1 }}>
-      <div role="group" aria-label={label} className="vq-wallet-card" style={{ ["--i" as string]: 0, background: bankGradient(walletStyle(kind, provider, name)) }}>
+      <div role="group" aria-label={label} className="vq-wallet-card" style={{ ["--i" as string]: 0, background: bankGradient(walletStyle(kind, provider, name)), viewTransitionName: id ? cardTransitionName(id) : undefined }}>
         <WalletCardFace name={name} line={line} minor={minor} logo={logoFor(provider, name)} nameAs="h1" wrap />
       </div>
     </div>

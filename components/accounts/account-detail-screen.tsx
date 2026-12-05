@@ -129,7 +129,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
       {back}
       {stale && <p role="status" className="m-0 mb-2 text-[13px] text-muted-foreground">Couldn&rsquo;t refresh, showing your last update.</p>}
       {note && <p role="status" className="m-0 mb-3 text-base text-muted-foreground">{note}</p>}
-      <WalletCard kind={a.kind} provider={a.provider} name={a.name} line={line} minor={minor} label={`${a.name}, ${balanceWording(a).toLowerCase()} ${formatMinor(debt && minor < 0n ? -minor : minor)}`} />
+      <WalletCard id={a.id} kind={a.kind} provider={a.provider} name={a.name} line={line} minor={minor} label={`${a.name}, ${balanceWording(a).toLowerCase()} ${formatMinor(debt && minor < 0n ? -minor : minor)}`} />
       <div aria-label="Summary" role="group" className="mt-4">
         {sub && <p className="m-0 text-base">{sub}</p>}
         <p className="m-0 text-sm text-muted-foreground">{a.balanceObservedAt ? `Updated ${relativeTime(a.balanceObservedAt, new Date())}` : "No balance update time recorded"}</p>

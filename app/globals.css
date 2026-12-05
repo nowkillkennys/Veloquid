@@ -30,3 +30,8 @@
   @keyframes vq-seg-in { from { stroke: var(--faint); } }
   .vq-seg { animation: vq-seg-in 260ms ease-out both; animation-delay: calc(var(--i) * 28ms); }
 }
+
+/* Monzo-style card morph between Home's stack and an account page (same-document View Transitions). */
+::view-transition-group(*) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2,.7,.2,1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

@@ -18,7 +18,7 @@ import { Money } from "@/components/tidy/money";
 import { CoverageLine } from "@/components/tidy/coverage-line";
 import { arc as arcR, Ring } from "@/components/tidy/ring";
 import { MerchantTile, TxRow } from "@/components/tidy/tx-row";
-import { logoFor, WalletCardFace } from "@/components/tidy/wallet-card";
+import { logoFor, WalletCardFace, cardTransitionName } from "@/components/tidy/wallet-card";
 import { h2Cls as h2, ledeCls as lede } from "@/components/tidy/section";
 
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
@@ -56,36 +56,31 @@ function Gauge({ afterMinor, fraction, tone, label }: { afterMinor: bigint; frac
 
 /* ---------- Wallet ---------- */
 function Wallet({ accounts, onOpen }: { accounts: HomeAccount[]; onOpen: (id: string) => void }) {
-  // Revolut-style stack: one card is in front and fully open; the others are slim tabs above it. Tapping a tab brings
-  // that card to the front; tapping the front card opens the account. Nothing is ever left "spread out".
-  const [front, setFront] = useState<string | null>(null);
+  // Monzo-style stack: the first account is in front and fully shown; the others are slim tabs above it.
+  // One tap on any card opens that account, and the card travels into the account page (view transition).
   const n = accounts.length;
   if (n === 0) return <p className="m-0 text-base text-muted-foreground">No accounts in your totals yet.</p>;
-  const frontId = accounts.some((a) => a.id === front) ? front! : accounts[0].id;
-  const order = [...accounts.filter((a) => a.id !== frontId), accounts.find((a) => a.id === frontId)!];
+  const frontId = accounts[0].id;
+  const order = [...accounts.slice(1), accounts[0]];
   return (
-    <div>
-      <p className={cn(lede, "m-0")}>{n > 1 ? "Tap a card to bring it to the front" : "Tap the card to open the account"}</p>
-      <div className="vq-stack" style={{ ["--n" as string]: n }}>
-        {accounts.map((a) => {
-          const pos = order.indexOf(a), isFront = a.id === frontId;
-          const { line, minor } = walletLine(a, kindLabel(a.kind)), style = walletStyle(a.kind, a.provider, a.name), logo = logoFor(a.provider, a.name);
-          return (
-            <button key={a.id} type="button" data-account-id={a.id} aria-current={isFront ? "true" : undefined}
-              aria-label={isFront ? `Open ${a.name}, ${line}, ${formatMinor(minor)}` : `Bring ${a.name} to the front, ${formatMinor(minor)}`}
-              onClick={() => (isFront ? onOpen(a.id) : setFront(a.id))}
-              className={cn("vq-stack-card cursor-pointer", isFront && "front")} style={{ ["--pos" as string]: pos, zIndex: pos + 1, background: bankGradient(style) }}>
-              <span className="flex w-full items-start justify-between gap-3"><WalletCardFace name={a.name} line={isFront ? line : ""} minor={minor} logo={logo} /></span>
-              {isFront && (
-                <span className="mt-auto flex w-full items-end justify-between gap-3">
-                  <span className="text-[13px] opacity-85">{a.balanceObservedAt ? `Updated ${relativeTime(a.balanceObservedAt, new Date())}` : ""}</span>
-                  <span className="rounded-full bg-black/25 px-4 py-2 text-sm font-medium">Open account</span>
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+    <div className="vq-stack" style={{ ["--n" as string]: n }}>
+      {accounts.map((a) => {
+        const pos = order.indexOf(a), isFront = a.id === frontId;
+        const { line, minor } = walletLine(a, kindLabel(a.kind)), style = walletStyle(a.kind, a.provider, a.name), logo = logoFor(a.provider, a.name);
+        return (
+          <button key={a.id} type="button" data-account-id={a.id} aria-label={`Open ${a.name}, ${line}, ${formatMinor(minor)}`}
+            onClick={() => onOpen(a.id)}
+            className={cn("vq-stack-card cursor-pointer", isFront && "front")} style={{ ["--pos" as string]: pos, zIndex: pos + 1, background: bankGradient(style), viewTransitionName: cardTransitionName(a.id) }}>
+            <span className="flex w-full items-start justify-between gap-3"><WalletCardFace name={a.name} line={isFront ? line : ""} minor={minor} logo={logo} /></span>
+            {isFront && (
+              <span className="mt-auto flex w-full items-end justify-between gap-3">
+                <span className="text-[13px] opacity-85">{a.balanceObservedAt ? `Updated ${relativeTime(a.balanceObservedAt, new Date())}` : ""}</span>
+                <span className="rounded-full bg-black/25 px-4 py-2 text-sm font-medium">Open account</span>
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
