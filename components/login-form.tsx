@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { fieldCls, labelCls, solidCls } from "@/components/tidy/link";
 export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
@@ -33,10 +34,10 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
         }
       }}
     >
-      <label htmlFor="username" className="mt-4 mb-1.5 block text-sm">Username</label>
+      <label htmlFor="username" className={`${labelCls} mt-8`}>Username</label>
       <input
         id="username"
-        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground disabled:opacity-60"
+        className={fieldCls}
         name="username"
         autoComplete="username"
         minLength={3}
@@ -44,10 +45,10 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
         required
         disabled={busy}
       />
-      <label htmlFor="password" className="mt-4 mb-1.5 block text-sm">Password</label>
+      <label htmlFor="password" className={`${labelCls} mt-5`}>Password</label>
       <input
         id="password"
-        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground disabled:opacity-60"
+        className={fieldCls}
         name="password"
         type="password"
         autoComplete="current-password"
@@ -55,8 +56,8 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
         required
         disabled={busy}
       />
-      <label className="mt-4 flex items-center gap-2 text-sm">
-        <input type="checkbox" name="remember" disabled={busy} />
+      <label className="mt-5 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-base">
+        <input type="checkbox" name="remember" disabled={busy} className="h-5 w-5 shrink-0 accent-[var(--accent)]" />
         Keep me signed in on this device
       </label>
       {error && (
@@ -64,10 +65,10 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
           {error}
         </p>
       )}
-      <button className="mt-4 w-full cursor-pointer rounded-lg bg-primary px-4 py-2.5 font-medium text-primary-foreground disabled:opacity-60" disabled={busy}>
+      <button className={`${solidCls} mt-4 w-full`} disabled={busy}>
         {busy ? "Signing in…" : "Sign in"}
       </button>
-      <p className="my-4 text-sm text-muted-foreground">
+      <p className="mt-5 mb-0 text-sm text-muted-foreground">
         Use your provisioned Veloquid demo login. Sign-in details are separate
         from the old app.
       </p>

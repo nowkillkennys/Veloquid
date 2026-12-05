@@ -1,7 +1,6 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TagSheet } from "@/components/tags/tag-sheet";
 import { useTagSet } from "@/components/tags/use-tag-set";
@@ -9,7 +8,9 @@ import { postTags } from "@/lib/client/tags-command";
 import { BUILTIN_TAGS, uncategorisedCount } from "@/lib/home/spending";
 import { buildDetailed, buildTagDelete, deleteWarning, MAX_TAGS, tagUsage, usageText, type Tag, type TagsBody } from "@/lib/tags/model";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
-import { btn, focus } from "@/components/settings/frame";
+import { Part, SwitchRow, btn, focus, hint, primaryBtn } from "@/components/settings/frame";
+import { BackLink, Failed, Loading, h1Cls, pageCls } from "@/components/tidy/section";
+import { dangerCls, moreCls } from "@/components/tidy/link";
 
 
 function Dot({ tag }: { tag: { color?: string; icon?: string } }) {
@@ -32,16 +33,10 @@ export function TagsScreen({ userId, data, state, error, stale = false, reload, 
   }, [set, data]);
   const toSort = data ? uncategorisedCount(data.transactions) : 0;
 
-  const back = <button type="button" onClick={() => onNavigate("#transactions")} className={`inline-flex min-h-[44px] items-center gap-1 self-start rounded-xl px-1 text-sm font-semibold text-primary cursor-pointer ${focus}`}><ChevronLeft className="h-4 w-4" aria-hidden />Spending</button>;
-  if (state === "error") return (
-    <div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">{error}</p>
-      <button onClick={reload} className={`min-h-[44px] rounded-xl border border-border px-4 py-2 text-sm cursor-pointer ${focus}`}>Try again</button></div>
-  );
-  if (!data || (!set && !setError)) return <div role="status" aria-label="Loading your tags" aria-busy="true" className="space-y-3 p-4">{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-3xl bg-muted motion-reduce:animate-none" />)}</div>;
-  if (!set) return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">{back}<div className="p-6 text-center"><p role="alert" className="mb-3 text-sm">{setError}</p>
-      <button onClick={refresh} className={`min-h-[44px] rounded-xl border border-border px-4 py-2 text-sm cursor-pointer ${focus}`}>Try again</button></div></div>
-  );
+  const back = <BackLink label="Spending" onClick={() => onNavigate("#transactions")} />;
+  if (state === "error") return <Failed message={error} retry={reload} />;
+  if (!data || (!set && !setError)) return <Loading label="Loading your tags" />;
+  if (!set) return <div className={pageCls}>{back}<Failed message={setError} retry={refresh} /></div>;
 
   const changed = () => { reload(); refresh(); };
   const conflict = () => setNote("Tags changed elsewhere — showing the latest. Check and try again.");
@@ -75,47 +70,45 @@ export function TagsScreen({ userId, data, state, error, stale = false, reload, 
   const full = set.tags.length >= MAX_TAGS;
   const deletingUsage = deleting ? usage(deleting.id) : null;
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
+    <div className={pageCls}>
       {back}
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Tags &amp; rules</h1>
-        <button type="button" disabled={full} onClick={() => { setNote(""); setEditing("new"); }} className={`${btn} gap-1 bg-primary text-primary-foreground hover:bg-primary`}><Plus className="h-4 w-4" aria-hidden />Add custom tag</button>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className={h1Cls}>Tags &amp; rules</h1>
+        <button type="button" disabled={full} onClick={() => { setNote(""); setEditing("new"); }} className={`${primaryBtn} gap-1.5`}><Plus className="h-4 w-4" aria-hidden />Add custom tag</button>
       </div>
-      <p className="text-sm text-muted-foreground">Up to {MAX_TAGS} custom tags, with colours, icons and optional parents, are saved to your workspace. Transaction assignments are saved and budget spending uses saved outgoing transactions.</p>
-      {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
-      {(stale || setError) && <p role="status" className="text-xs text-muted-foreground">Couldn&rsquo;t refresh — showing your last update</p>}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => onNavigate("#tagrules")} className={btn}>Automatic tagging rules ({set.rules.length})</button>
-        {toSort > 0 && <button type="button" onClick={() => onNavigate("#quicktag")} className={btn}>Sort {toSort} uncategorised</button>}
-        <button type="button" onClick={() => onNavigate("#merchants")} className={btn}>Merchants</button>
-      </div>
-      <Card>
-        <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3">
-          <span className="text-sm"><span className="font-medium">Show more detailed tags</span><span className="block text-xs text-muted-foreground">Access a third level of tags in tag selector</span></span>
-          <input type="checkbox" role="switch" checked={set.detailed} disabled={busy} onChange={(e) => void toggleDetailed(e.target.checked)} className="h-5 w-5 shrink-0" />
-        </label>
-      </Card>
-      <Card aria-label="Custom tags"><CardTitle>Custom tags ({set.tags.length} of {MAX_TAGS})</CardTitle>
-        {set.tags.length === 0 ? <p className="text-sm text-muted-foreground">No custom tags yet.</p> : (
-          <ul className="m-0 flex list-none flex-col p-0">{set.tags.map((t) => {
+      <div className="flex flex-col gap-10">
+        <div className="flex flex-col gap-2">
+          <p className={hint}>Up to {MAX_TAGS} custom tags, with colours, icons and optional parents, are saved to your workspace. Transaction assignments are saved and budget spending uses saved outgoing transactions.</p>
+          {note && <p role="status" className={hint}>{note}</p>}
+          {(stale || setError) && <p role="status" className={hint}>Couldn&rsquo;t refresh, showing your last update</p>}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-0">
+            <button type="button" onClick={() => onNavigate("#tagrules")} className={btn}>Automatic tagging rules ({set.rules.length})</button>
+            {toSort > 0 && <button type="button" onClick={() => onNavigate("#quicktag")} className={moreCls}>Sort {toSort} uncategorised</button>}
+            <button type="button" onClick={() => onNavigate("#merchants")} className={btn}>Merchants</button>
+          </div>
+          <SwitchRow label="Show more detailed tags" hint="Access a third level of tags in tag selector" checked={set.detailed} busy={busy} onChange={(v) => void toggleDetailed(v)} />
+        </div>
+        <Part id="tags-custom" title={`Custom tags (${set.tags.length} of ${MAX_TAGS})`}>
+          {set.tags.length === 0 ? <p className={hint}>No custom tags yet.</p> : (
+            <ul className="m-0 flex list-none flex-col p-0">{set.tags.map((t) => {
+              const u = usage(t.id);
+              return (
+                <li key={t.id}><button type="button" aria-label={`Edit tag ${t.name}`} onClick={() => { setNote(""); setEditing(t); }} className={`group flex min-h-[44px] w-full items-center gap-3 rounded-lg py-1.5 text-left cursor-pointer ${focus}`}>
+                  <Dot tag={t} />
+                  <span className="min-w-0 flex-1"><span className="block truncate text-base group-hover:underline underline-offset-4">{t.name}</span>
+                    <span className="block truncate text-sm text-muted-foreground">{t.parent ? `Under ${t.parent}` : "Custom tag"}{u ? `, ${usageText(u)}` : ""}</span></span>
+                </button></li>
+              );
+            })}</ul>
+          )}
+        </Part>
+        <Part id="tags-builtin" title="Built-in tags" lede={<>Built-in tags can&rsquo;t be renamed or deleted.</>}>
+          <ul className="m-0 flex list-none flex-col p-0">{BUILTIN_TAGS.map((t) => {
             const u = usage(t.id);
-            return (
-              <li key={t.id}><button type="button" aria-label={`Edit tag ${t.name}`} onClick={() => { setNote(""); setEditing(t); }} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-1 py-1 text-left cursor-pointer hover:bg-muted ${focus}`}>
-                <Dot tag={t} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{t.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{t.parent ? `Under ${t.parent}` : "Custom tag"}{u ? ` · ${usageText(u)}` : ""}</span></span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /></button></li>
-            );
+            return <li key={t.id} className="flex min-h-[44px] items-center gap-3 py-1"><Dot tag={t} /><span className="min-w-0 flex-1 truncate text-base">{t.name}</span>{u && <span className="text-sm text-muted-foreground">{usageText(u)}</span>}</li>;
           })}</ul>
-        )}
-      </Card>
-      <Card aria-label="Built-in tags"><CardTitle>Built-in tags</CardTitle>
-        <p className="mb-1 text-xs text-muted-foreground">Built-in tags can&rsquo;t be renamed or deleted.</p>
-        <ul className="m-0 flex list-none flex-col p-0">{BUILTIN_TAGS.map((t) => {
-          const u = usage(t.id);
-          return <li key={t.id} className="flex min-h-[44px] items-center gap-3 px-1"><Dot tag={t} /><span className="min-w-0 flex-1 truncate text-sm">{t.name}</span>{u && <span className="text-xs text-muted-foreground">{usageText(u)}</span>}</li>;
-        })}</ul>
-      </Card>
+        </Part>
+      </div>
 
       <TagSheet userId={userId} set={set} tag={editing && editing !== "new" ? editing : undefined} open={editing !== null} onOpenChange={(o) => { if (!o) setEditing(null); }}
         onSaved={() => { setNote("Custom tag saved. Transaction assignments and budget links are saved."); changed(); }} onConflict={conflict}
@@ -124,11 +117,11 @@ export function TagsScreen({ userId, data, state, error, stale = false, reload, 
         <DialogContent>
           <DialogHeader><DialogTitle>Delete {deleting?.name}?</DialogTitle>
             <DialogDescription>{deletingUsage ? deleteWarning(deletingUsage) : deleteWarning({ entries: 0, rules: 0, budgets: 0, children: 0 })}</DialogDescription></DialogHeader>
-          {deletingUsage && <p className="text-sm text-muted-foreground">{usageText(deletingUsage)}{deletingUsage.children ? ` · ${deletingUsage.children} child ${deletingUsage.children === 1 ? "tag" : "tags"}` : ""}</p>}
+          {deletingUsage && <p className="text-sm text-muted-foreground">{usageText(deletingUsage)}{deletingUsage.children ? `, ${deletingUsage.children} child ${deletingUsage.children === 1 ? "tag" : "tags"}` : ""}</p>}
           {dialogError && <p role="alert" className="text-sm text-danger">{dialogError}</p>}
           <DialogFooter>
             <button type="button" onClick={() => setDeleting(null)} disabled={busy} className={btn}>Cancel</button>
-            <button type="button" onClick={remove} disabled={busy} className={`${btn} border-transparent bg-danger text-danger-foreground hover:bg-danger`}>{busy ? "Deleting…" : "Delete tag"}</button>
+            <button type="button" onClick={remove} disabled={busy} className={dangerCls}>{busy ? "Deleting…" : "Delete tag"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
