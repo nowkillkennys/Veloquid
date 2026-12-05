@@ -1,6 +1,5 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
-import { Car, House, PiggyBank, Receipt, ShoppingBag, ShoppingBasket, Tag, Utensils, type LucideIcon } from "lucide-react";
 import { formatMinor, relativeTime } from "@/lib/home/money";
 import { categoryOf, spendingBetween, spendingByDay, spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
 import { detectRecurring } from "@/lib/home/recurring";
@@ -10,37 +9,28 @@ import type { HomeAccount, HomeData } from "@/lib/home/types";
 import { budgetProgress, budgetWindow, type BudgetSet, type Progress } from "@/lib/budgets/model";
 import { accountTotals } from "@/lib/accounts/groups";
 import { kindLabels } from "@/lib/domain/accounts";
-import { billsCoverage, cadenceText, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, merchantTile, perDayAllowance, ringSlices, splitMoney, walletAccounts, walletLine, type CalendarDay, type GaugeTone, type RingSlice } from "@/lib/home/tidy";
+import { billsCoverage, cadenceText, calendarMonth, dayHeading, gaugeState, lastPayday, litSegments, perDayAllowance, ringSlices, splitMoney, walletAccounts, walletLine, wholePounds as pounds, type CalendarDay, type GaugeTone } from "@/lib/home/tidy";
 import { bankGradient, walletStyle } from "@/lib/ui/bank-style";
 import { institutionLogo } from "@/lib/ui/institution-logos";
 import { presetSpendingCategory } from "@/components/spending/spending-screen";
 import { cn } from "@/lib/utils";
 import { AiCards } from "./ai-cards";
+import { Money } from "@/components/tidy/money";
+import { arc as arcR, Ring } from "@/components/tidy/ring";
+import { MerchantTile, TxRow } from "@/components/tidy/tx-row";
+import { h2Cls as h2, ledeCls as lede } from "@/components/tidy/section";
 
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
 const prevMonth = (m: string) => { const [y, mo] = m.split("-").map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`; };
 const monthName = (m: string) => new Date(m + "-01T12:00:00Z").toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
 const dayMonth = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
-/** Whole pounds, rounded to the nearest pound, for compact labels. */
-const pounds = (minor: bigint) => { const abs = minor < 0n ? -minor : minor; return `${minor < 0n ? "−" : ""}£${((abs + 50n) / 100n).toLocaleString("en-GB")}`; };
 const kindLabel = (kind: string) => (kindLabels as Record<string, string>)[kind] ?? kind;
-const CATEGORY_ICONS: Record<string, LucideIcon> = { Bills: Receipt, Groceries: ShoppingBasket, "Eating out": Utensils, Home: House, Transport: Car, Shopping: ShoppingBag, Income: PiggyBank };
-const iconFor = (name: string) => CATEGORY_ICONS[name] ?? Tag;
-
-const h2 = "m-0 mb-1.5 text-[22px] font-semibold tracking-[-0.015em]";
-const lede = "m-0 mb-5 text-base text-muted-foreground";
 const more = "mt-3.5 inline-block rounded text-base text-accent cursor-pointer hover:underline underline-offset-4";
 const quiet = "rounded text-sm text-muted-foreground cursor-pointer hover:text-foreground underline-offset-4 hover:underline";
 
-function Money({ minor, pence = "text-muted-foreground font-normal" }: { minor: bigint; pence?: string }) {
-  const m = splitMoney(minor);
-  return <>{m.whole}<span className={pence}>{m.pence}</span></>;
-}
-
 /* ---------- Safe-to-spend gauge ---------- */
 const SEGMENTS = 28, R = 104, SW = 10, SWEEP = 240;
-const polar = (deg: number, r = R) => { const a = ((deg - 90) * Math.PI) / 180; return [120 + r * Math.cos(a), 120 + r * Math.sin(a)] as const; };
-const arc = (from: number, to: number, r = R) => { const [x1, y1] = polar(from, r), [x2, y2] = polar(to, r); return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`; };
+const arc = (from: number, to: number) => arcR(from, to, R);
 function Gauge({ afterMinor, fraction, tone, label }: { afterMinor: bigint; fraction: number; tone: GaugeTone; label: string }) {
   const lit = tone === "negative" ? 0 : litSegments(fraction, SEGMENTS);
   const pitch = SWEEP / SEGMENTS, pad = ((SW + 5) / (2 * Math.PI * R)) * 360;
@@ -116,34 +106,6 @@ function Calendar({ days, label }: { days: (CalendarDay | null)[]; label: string
           );
         })}
       </ol>
-    </div>
-  );
-}
-
-/* ---------- Where it went ring ---------- */
-const RR = 78, RSW = 14, RGAP = 3.5;
-function Ring({ slices, cats, totalMinor, label }: { slices: RingSlice[]; cats: { name: string; color: string }[]; totalMinor: bigint; label: string }) {
-  return (
-    <div role="img" aria-label={label} className="relative mx-auto mb-6 w-[220px] max-w-full">
-      <svg viewBox="0 0 220 220" className="block w-full" aria-hidden>
-        <g transform="translate(-10 -10)">
-          {slices.length === 1
-            ? <circle cx={120} cy={120} r={RR} fill="none" strokeWidth={RSW} stroke={cats[0].color} />
-            : slices.map((s, i) => {
-              const from = s.start + RGAP / 2, to = Math.max(from + 0.01, s.end - RGAP / 2);
-              return <path key={cats[i].name} d={arc(from, to, RR)} fill="none" strokeWidth={RSW} strokeLinecap="round" stroke={cats[i].color} />;
-            })}
-          {slices.map((s, i) => {
-            if (!s.icon) return null;
-            const [x, y] = polar(s.mid, RR), Icon = iconFor(cats[i].name);
-            return <g key={`i${cats[i].name}`}><circle cx={x} cy={y} r={12} fill={cats[i].color} stroke="var(--background)" strokeWidth={2.5} /><Icon x={x - 7} y={y - 7} width={14} height={14} color="#151a2e" strokeWidth={2.2} /></g>;
-          })}
-        </g>
-      </svg>
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <p className="m-0 text-sm text-muted-foreground">Spent</p>
-        <p className="m-0 text-[26px] font-semibold leading-tight tracking-[-0.02em]"><Money minor={totalMinor} /></p>
-      </div>
     </div>
   );
 }
@@ -251,10 +213,10 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
             : <p className="m-0 mb-3.5 mt-3 flex items-baseline gap-2.5 text-base text-danger"><i aria-hidden className="h-2 w-2 shrink-0 -translate-y-px rounded-full bg-danger" />Short by {formatMinor(coverage.shortMinor)} {before}</p>}
         <ul className="m-0 list-none p-0">
           {view.bills.map((b) => {
-            const tile = merchantTile(b.name), overdue = b.date < view.t;
+            const overdue = b.date < view.t;
             return (
               <li key={b.id} className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 py-2.5">
-                <span aria-hidden className="grid h-10 w-10 place-items-center rounded-xl text-[13px] font-bold tracking-[-0.02em] text-white" style={{ background: tile.color }}>{tile.initials}</span>
+                <MerchantTile name={b.name} />
                 <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{b.name}</span>
                   <span className={cn("block truncate text-sm", overdue ? "text-danger" : "text-muted-foreground")}>{overdue ? `Overdue since ${dayMonth(b.date)}` : cadenceText(b)}{view.accountName(b.account) ? `, ${view.accountName(b.account)}` : ""}</span></span>
                 <span className="text-right text-[17px]">{formatMinor(-BigInt(b.amountMinor))}</span>
@@ -272,7 +234,10 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
         <h2 id="home-where" className={h2}>Where it went</h2>
         <p className={lede}>{monthName(view.thisMonth)} so far</p>
         {month.categories.length > 0
-          ? <Ring slices={view.slices} cats={month.categories} totalMinor={month.totalMinor} label={`Spent ${formatMinor(month.totalMinor)} in ${monthName(view.thisMonth)}: ${month.categories.map((c) => `${c.name} ${formatMinor(c.minor)}`).join(", ")}`} />
+          ? <Ring slices={view.slices} cats={month.categories} label={`Spent ${formatMinor(month.totalMinor)} in ${monthName(view.thisMonth)}: ${month.categories.map((c) => `${c.name} ${formatMinor(c.minor)}`).join(", ")}`}>
+              <p className="m-0 text-sm text-muted-foreground">Spent</p>
+              <p className="m-0 text-[26px] font-semibold leading-tight tracking-[-0.02em]"><Money minor={month.totalMinor} /></p>
+            </Ring>
           : <p className="m-0 text-base text-muted-foreground">No spending recorded this month yet.</p>}
         <ul className="m-0 list-none p-0">
           {month.categories.map((c) => {
@@ -310,15 +275,11 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
             <h3 className={cn("m-0 mb-0.5 text-sm font-normal text-muted-foreground", gi > 0 && "mt-6")}>{g.heading}</h3>
             <ul className="m-0 list-none p-0">
               {g.rows.map((tx) => {
-                const tile = merchantTile(tx.name), amount = BigInt(tx.amountMinor), acct = view.accountName(tx.account);
+                const acct = view.accountName(tx.account);
                 const what = [tx.transferId ? "Transfer" : categoryOf(tx, view.tags), acct].filter(Boolean).join(", ");
                 return (
                   <li key={tx.id}>
-                    <button type="button" data-transaction-id={tx.id} onClick={() => onOpenTransaction(tx.id)} className="grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 rounded py-2.5 text-left cursor-pointer">
-                      <span aria-hidden className="grid h-10 w-10 place-items-center rounded-xl text-[13px] font-bold tracking-[-0.02em] text-white" style={{ background: tile.color }}>{tile.initials}</span>
-                      <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{tx.name}</span><span className="block truncate text-sm text-muted-foreground">{what}</span></span>
-                      <span className={cn("text-right text-[17px]", amount > 0n && "text-money-in")}>{amount > 0n ? `+${formatMinor(amount)}` : formatMinor(amount)}</span>
-                    </button>
+                    <TxRow data-transaction-id={tx.id} onClick={() => onOpenTransaction(tx.id)} name={tx.name} detail={what} amountMinor={tx.amountMinor} />
                   </li>
                 );
               })}

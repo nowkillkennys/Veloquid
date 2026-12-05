@@ -12,6 +12,12 @@ export function splitMoney(minor: bigint | string): { whole: string; pence: stri
   return { whole: text.slice(0, dot), pence: text.slice(dot) };
 }
 
+/** Whole pounds, rounded to the nearest pound, for compact labels: "£1,729", "−£5". */
+export function wholePounds(minor: bigint): string {
+  const abs = minor < 0n ? -minor : minor;
+  return `${minor < 0n ? "−" : ""}£${((abs + 50n) / 100n).toLocaleString("en-GB")}`;
+}
+
 /** Whole pounds (in pence) safe to spend per day until payday, or null when there is no payday ahead. */
 export function perDayAllowance(afterMinor: bigint, today: string, payday: string | null | undefined): bigint | null {
   if (!payday) return null;
