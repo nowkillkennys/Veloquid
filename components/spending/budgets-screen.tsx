@@ -12,7 +12,7 @@ import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 import { ringSlices } from "@/lib/home/tidy";
 import { periodText } from "@/lib/spending/tidy";
 import { Money } from "@/components/tidy/money";
-import { Ring } from "@/components/tidy/ring";
+import { Ring, distinctColours } from "@/components/tidy/ring";
 import { BackLink, Failed, h1Cls, Loading, pageCls } from "@/components/tidy/section";
 import { dangerCls, quietCls, TidyLink } from "@/components/tidy/link";
 import { BudgetRow } from "@/components/spending/budget-row";
@@ -69,6 +69,8 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
   const { totals } = view;
   const full = set.budgets.length >= MAX_BUDGETS;
   const slices = ringSlices(set.budgets.map((b) => BigInt(b.limitMinor)));
+  const colours = distinctColours(set.budgets.map((b) => b.color));
+  const ringCats = set.budgets.map((b, i) => ({ name: b.name, color: colours[i], iconName: b.tagIds.map((id) => tags.get(id)?.name).find(Boolean) }));
   const ringLabel = `${totals.over ? `${formatMinor(-totals.remainingMinor)} over` : `${formatMinor(totals.remainingMinor)} left`} of ${formatMinor(totals.limitMinor)} budgeted: ${view.rows.map(({ budget: b, progress: p }) => `${b.name} ${formatMinor(p.spentMinor)} of ${formatMinor(b.limitMinor)}`).join(", ")}`;
   return (
     <div className={pageCls}>
@@ -82,7 +84,7 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
       {stale && <p role="status" className="m-0 mt-2 text-[13px] text-muted-foreground">Couldn&rsquo;t refresh, showing your last update.</p>}
 
       {set.budgets.length > 0 && (
-        <Ring slices={slices} cats={set.budgets.map((b) => ({ name: b.name, color: b.color }))} label={ringLabel} className="mx-auto mb-10 mt-8">
+        <Ring slices={slices} cats={ringCats} label={ringLabel} className="mx-auto mb-10 mt-8">
           <p className={`m-0 text-[26px] font-semibold leading-tight tracking-[-0.02em] ${totals.over ? "text-danger" : ""}`}><Money minor={totals.over ? -totals.remainingMinor : totals.remainingMinor} /></p>
           <p className="m-0 text-sm text-muted-foreground">{totals.over ? "over" : "left"} of {formatMinor(totals.limitMinor)}</p>
         </Ring>
@@ -97,11 +99,11 @@ export function BudgetsScreen({ userId, data, state, error, stale = false, reloa
         ? <p className="m-0 mt-4 text-base text-muted-foreground">No budgets yet. Add one to see how your spending compares with a target.</p>
         : (
           <ul className="m-0 mt-4 list-none p-0">
-            {view.rows.map(({ budget: b, progress: p }) => {
+            {view.rows.map(({ budget: b, progress: p }, i) => {
               const names = b.tagIds.map((id) => ({ id, name: tags.get(id)?.name })).filter((t): t is { id: string; name: string } => !!t.name);
               return (
                 <li key={b.id} className="mb-8">
-                  <BudgetRow budget={b} progress={p} onOpen={() => onOpenBudget(b.id)} />
+                  <BudgetRow budget={b} progress={p} color={ringCats[i]?.color} iconName={ringCats[i]?.iconName} onOpen={() => onOpenBudget(b.id)} />
                   {names.length === 0
                     ? <p className="m-0 mt-1 text-sm text-muted-foreground">No tags are tracked in this budget. Edit it to choose tags.</p>
                     : <p className="m-0 mt-0.5 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">Tracks {names.map((t, i) => <span key={t.id}><button type="button" aria-label={`View ${t.name} in Spending`} onClick={() => viewInSpending(t.id)} className="inline-flex min-h-[32px] items-center rounded text-sm text-muted-foreground underline decoration-faint underline-offset-4 cursor-pointer hover:text-foreground">{t.name}</button>{i < names.length - 1 ? "," : ""}</span>)}</p>}
