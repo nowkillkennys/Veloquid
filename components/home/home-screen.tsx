@@ -205,15 +205,12 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
           {windowPayday && <p aria-hidden className="m-0 mt-0.5 text-sm text-muted-foreground">Payday {dayMonth(windowPayday.date)}</p>}
         </div>
         <div className="min-w-0 text-center sm:text-left">
-          <h1 className="m-0 max-w-[21ch] text-[clamp(34px,5vw,64px)] font-semibold leading-[1.02] tracking-[-0.035em] [text-wrap:balance]">
-            <Money minor={balance.afterMinor} /> left after bills.
-          </h1>
-          <p className="m-0 mt-3.5 max-w-[52ch] text-[19px] text-muted-foreground">
-            {perDay !== null && windowPayday && <>That&rsquo;s about <b className="font-medium text-foreground">{pounds(perDay)} a day</b> until payday on {dayMonth(windowPayday.date)}. </>}
+          {/* The gauge carries the amount; this is one calm line, not a second headline. */}
+          <h1 className={`m-0 max-w-[30ch] text-[22px] font-semibold leading-snug tracking-[-0.015em] ${balance.afterMinor >= 0n ? "" : "text-danger"}`}>
             {balance.afterMinor >= 0n
-              ? <>Your bills {windowPayday ? "before then" : "in the next 30 days"} are covered.</>
-              : <span className="text-danger">Bills {windowPayday ? "before then" : "in the next 30 days"} are {formatMinor(-balance.afterMinor)} more than you have.</span>}
-          </p>
+              ? <>Your bills {windowPayday ? "before payday" : "in the next 30 days"} are covered.</>
+              : <>Bills {windowPayday ? "before payday" : "in the next 30 days"} are {formatMinor(-balance.afterMinor)} more than you have.</>}
+          </h1>
           <p className="m-0 mt-3 text-[13px] text-muted-foreground">
             {stale && <span role="status">Couldn&rsquo;t refresh, showing your last update. </span>}
             {view.fresh && <>Balances updated {relativeTime(view.fresh, new Date())}</>}
