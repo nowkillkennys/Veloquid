@@ -12,7 +12,7 @@ export function keyVariants(secret:string):Array<{variant:KeyVariant;key:Buffer}
  if(rest){out.push({variant:'unprefixed',key:Buffer.from(rest,'utf8')});if(/^[A-Za-z0-9+/_-]+={0,2}$/.test(rest)){const b=Buffer.from(rest.replace(/-/g,'+').replace(/_/g,'/'),'base64');if(b.length>=16)out.push({variant:'base64',key:b});}}
  return out;
 }
-export function verifyWebhookSignature(input:{secret:string;timestamp:string|null;signature:string|null;rawBody:string;nowMs?:number;toleranceSeconds?:number}):{ok:true;variant:KeyVariant}|{ok:false;reason:SignatureProblem}{
+export function verifyWebhookSignature(input:{secret:string;timestamp:string|null;signature:string|null;rawBody:string;id?:string|null;nowMs?:number;toleranceSeconds?:number}):{ok:true;variant:KeyVariant;payload?:string}|{ok:false;reason:SignatureProblem}{
  const {secret,timestamp,signature,rawBody}=input;
  if(!secret||!timestamp||!signature||!/^\d{1,13}$/.test(timestamp))return {ok:false,reason:'malformed'};
  let seconds=Number(timestamp);if(seconds>1e12)seconds=Math.floor(seconds/1000);
@@ -20,10 +20,13 @@ export function verifyWebhookSignature(input:{secret:string;timestamp:string|nul
  if(!Number.isFinite(seconds)||Math.abs(now-seconds)>(input.toleranceSeconds??WEBHOOK_TOLERANCE_SECONDS))return {ok:false,reason:'stale'};
  const candidates=signature.split(/[\s,]+/).filter(s=>s.startsWith('v1=')).map(s=>s.slice(3)).filter(s=>/^[a-f0-9]{64}$/i.test(s));
  if(!candidates.length||candidates.length>5)return {ok:false,reason:'malformed'};
- let matched:KeyVariant|null=null;
- for(const {variant,key} of keyVariants(secret)){
-  const expected=createHmac('sha256',key).update(`${timestamp}.${rawBody}`).digest();
-  for(const hex of candidates){const given=Buffer.from(hex,'hex');if(given.length===expected.length&&timingSafeEqual(given,expected)&&!matched)matched=variant;}
+ // Signed string: documented as "{timestamp}.{body}"; also accept the common "{id}.{timestamp}.{body}" form (id = Endute-Webhook-Id).
+ const payloads:Array<[string,string]>=[['ts.body',`${timestamp}.${rawBody}`]];
+ if(input.id&&/^[A-Za-z0-9_.:-]{1,128}$/.test(input.id))payloads.push(['id.ts.body',`${input.id}.${timestamp}.${rawBody}`]);
+ let matched:{variant:KeyVariant;payload:string}|null=null;
+ for(const {variant,key} of keyVariants(secret))for(const [name,payload] of payloads){
+  const expected=createHmac('sha256',key).update(payload).digest();
+  for(const hex of candidates){const given=Buffer.from(hex,'hex');if(given.length===expected.length&&timingSafeEqual(given,expected)&&!matched)matched={variant,payload:name};}
  }
- return matched?{ok:true,variant:matched}:{ok:false,reason:'mismatch'};
+ return matched?{ok:true,variant:matched.variant,...(matched.payload==='ts.body'?{}:{payload:matched.payload})}:{ok:false,reason:'mismatch'};
 }

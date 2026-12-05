@@ -14,7 +14,7 @@ async function readCapped(request:Request):Promise<string|null>{
 // Public endpoint for Endute's signed webhooks. Returns 2xx only after the job is durably stored. No redirects, ever.
 export async function POST(request:Request){
  const raw=await readCapped(request);if(raw===null)return empty(413);
- const r=await handleEnduteWebhook({raw,timestamp:request.headers.get('endute-webhook-timestamp'),signature:request.headers.get('endute-webhook-signature')});
+ const r=await handleEnduteWebhook({raw,timestamp:request.headers.get('endute-webhook-timestamp'),signature:request.headers.get('endute-webhook-signature'),id:request.headers.get('endute-webhook-id')});
  return r.body?NextResponse.json(r.body,{status:r.status}):empty(r.status);
 }
 export function GET(){return empty(404);}
