@@ -103,11 +103,11 @@ function Calendar({ days, label }: { days: (CalendarDay | null)[]; label: string
           const spent = d.spentMinor > 0n, bill = d.future && d.billMinor > 0n;
           const text = `${dayMonth(d.date)}${d.today ? ", today" : ""}${spent ? `, spent ${formatMinor(d.spentMinor)}` : d.future ? "" : ", nothing spent"}${d.billMinor > 0n ? `, bills ${formatMinor(d.billMinor)} due` : ""}`;
           return (
-            <li key={d.date} className={cn("flex aspect-[1/0.82] min-w-0 flex-col justify-between overflow-hidden rounded-[10px] px-[7px] py-1.5 text-xs text-muted-foreground", d.today && "outline-2 -outline-offset-2 outline-accent outline-solid")}
+            <li key={d.date} className={cn("flex min-h-[48px] min-w-0 flex-col justify-between overflow-hidden rounded-[10px] px-1 py-1 text-[11px] text-muted-foreground sm:aspect-[1/0.82] sm:px-[7px] sm:py-1.5 sm:text-xs", d.today && "outline-2 -outline-offset-2 outline-accent outline-solid")}
               style={{ ...(spent ? { background: `color-mix(in srgb, var(--foreground) ${Math.round(8 + d.level * 24)}%, transparent)` } : {}), ...(bill && !d.today ? { boxShadow: "inset 0 0 0 1.5px var(--accent)" } : {}) }}>
               <span className="sr-only">{text}</span>
               <span aria-hidden>{d.day}</span>
-              <span aria-hidden className={cn("truncate text-right text-sm", bill ? "text-accent" : "text-foreground")}>{spent ? pounds(d.spentMinor) : bill ? pounds(d.billMinor) : ""}</span>
+              <span aria-hidden className={cn("truncate text-right text-[12px] leading-tight sm:text-sm", bill ? "text-accent" : "text-foreground")}>{spent ? pounds(d.spentMinor) : bill ? pounds(d.billMinor) : ""}</span>
             </li>
           );
         })}
