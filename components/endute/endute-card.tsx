@@ -13,6 +13,7 @@ const note = "text-xs text-muted-foreground";
 export function EnduteCard({ userId, onNavigate, reload }: { userId: string; onNavigate: (hash: string) => void; reload: () => void }) {
   const [status, setStatus] = useState<EnduteStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [allFlags, setAllFlags] = useState(false);
   const [msg, setMsg] = useState("");
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const mounted = useRef(true);
@@ -43,8 +44,10 @@ export function EnduteCard({ userId, onNavigate, reload }: { userId: string; onN
           <ul className="m-0 list-none p-0 text-sm">{status.quarantine!.map((q) => <li key={q.key} className="flex items-start justify-between gap-2 py-1"><span className="min-w-0">{q.date ?? "No date"} · {q.description ?? "No description"} · {q.amount ?? "no amount"}<small className="block text-xs text-muted-foreground">{quarantineReason(q.reason)}</small></span><button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { await enduteCommand(userId, "items", { action: "dismiss_quarantine", key: q.key }); })}>Dismiss</button></li>)}</ul></>)}
         {(status.flags ?? []).length > 0 && (<>
           <h3 className="mt-2 text-sm font-semibold">Possible transfers to check</h3>
-          <p className={note}>None were paired automatically. Accepting leaves the entry as it is. To treat one as a transfer, exclude it from reports in Spending.</p>
-          <ul className="m-0 list-none p-0 text-sm">{status.flags!.map((f) => <li key={f.ledgerId} className="flex items-start justify-between gap-2 py-1"><span className="min-w-0">{f.date ?? ""} · {f.description ?? "Entry"} · {f.amountMinor ? cash(f.amountMinor) : ""}<small className="block text-xs text-muted-foreground">{flagReason(f.reason)}</small></span><button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { await enduteCommand(userId, "items", { action: "accept_flag", ledgerId: f.ledgerId }); })}>Accept</button></li>)}</ul></>)}
+          <p className={note}>None were paired automatically. <strong>Transfer</strong> keeps an entry out of spending and income; <strong>Keep</strong> leaves it as it is.</p>
+          {status.flags!.length > 1 && <button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { await enduteCommand(userId, "items", { action: "transfer_flags", ledgerIds: status.flags!.map((f) => f.ledgerId) }); })}>Treat all {status.flags!.length} as transfers</button>}
+          <ul className="m-0 list-none p-0 text-sm">{(allFlags ? status.flags! : status.flags!.slice(0, 5)).map((f) => <li key={f.ledgerId} className="flex items-start justify-between gap-2 py-1"><span className="min-w-0">{f.date ?? ""} · {f.description ?? "Entry"} · {f.amountMinor ? cash(f.amountMinor) : ""}<small className="block text-xs text-muted-foreground">{flagReason(f.reason)}</small></span><span className="flex shrink-0 gap-2"><button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { await enduteCommand(userId, "items", { action: "transfer_flags", ledgerIds: [f.ledgerId] }); })}>Transfer</button><button type="button" className={btn} disabled={busy} onClick={() => void act(async () => { await enduteCommand(userId, "items", { action: "accept_flag", ledgerId: f.ledgerId }); })}>Keep</button></span></li>)}</ul>
+          {status.flags!.length > 5 && <button type="button" className={`${focus} text-sm font-medium text-primary`} onClick={() => setAllFlags((v) => !v)}>{allFlags ? "Show fewer" : `Show all ${status.flags!.length}`}</button>}</>)}
         <h3 className="mt-2 text-sm font-semibold">Connections in Endute</h3>
         {(status.connections ?? []).length === 0 ? <p className={note}>None read yet. Use Review accounts &amp; import.</p> : (
           <ul className="m-0 list-none p-0 text-sm">{status.connections!.map((c) => <li key={c.id}>{c.institution} · {statusLabel(c.status)}{c.sandbox ? " · sandbox" : ""}</li>)}</ul>)}

@@ -30,11 +30,13 @@ test('confidence and source rules are unchanged',()=>{
  assert.equal(cats.categoryTrusted({source:'inferred',confidence:0.85}),true);assert.equal(cats.categoryTrusted({source:'curated',confidence:0.2}),true);assert.equal(cats.categoryTrusted({source:null,confidence:0.9}),true);assert.equal(cats.categoryTrusted({source:'inferred',confidence:0.5}),false);assert.equal(cats.categoryTrusted({}),false);
 });
 const tr=(id,acct,type,amount,date,text,extra={})=>({ledgerId:id,endAccountId:acct,accountType:type,accountName:acct===E1?'Current':acct===E2?'Card':'Savings',institution:'Endute Sandbox Bank',masked:null,amountMinor:amount,date,text,isNew:true,locked:false,...extra});
-test('one-sided card repayment is excluded (never income) and flagged; savings transfer wording is flagged only',()=>{
+test('one-sided card repayment is excluded (never income) and flagged; internal savings moves are excluded and flagged; transfers to other people stay spending',()=>{
  let r=classifyTransfers([tr('card',E2,'credit_card','90000','2026-11-01','Direct Debit payment received - thank you')]);
  assert.deepEqual(r.excluded,['card']);assert.deepEqual(r.flags,[{ledgerId:'card',reason:'one_sided'}]);assert.deepEqual(r.pairs,[]);
  r=classifyTransfers([tr('s1',E3,'savings','-20000','2026-11-01','Standing order - monthly savings'),tr('s2',E3,'savings','-5000','2026-11-02','Transfer to current account')]);
- assert.deepEqual(r.excluded,[]);assert.deepEqual(r.flags.map(f=>f.ledgerId).sort(),['s1','s2']);assert.ok(r.flags.every(f=>f.reason==='one_sided'));
+ assert.deepEqual(r.excluded.sort(),['s1','s2']);assert.deepEqual(r.flags.map(f=>f.ledgerId).sort(),['s1','s2']);assert.ok(r.flags.every(f=>f.reason==='one_sided'));
+ r=classifyTransfers([tr('c1',E1,'current','-5000','2026-11-02','Transfer to J Smith'),tr('c2',E1,'current','-2500','2026-11-03','Standing order to savings')]);
+ assert.deepEqual(r.excluded,['c2'],'internal wording on current excluded; a transfer to a person is not');assert.deepEqual(r.flags.map(f=>f.ledgerId).sort(),['c1','c2']);
  r=classifyTransfers([tr('x',E2,'credit_card','-4000','2026-11-01','Direct Debit payment received')]);assert.deepEqual(r.excluded,[],'only incoming repayments');
  r=classifyTransfers([tr('fee',E2,'credit_card','900','2026-11-01','Interest charge refund thank you')]);assert.deepEqual(r.excluded,[],'costs are never transfers');
  r=classifyTransfers([tr('pay',E1,'current','90000','2026-11-01','Salary')]);assert.deepEqual(r.flags,[]);

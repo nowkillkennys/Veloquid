@@ -406,6 +406,7 @@ export async function disconnectEndute(owner:string){
 const itemInput=z.discriminatedUnion('action',[
  z.object({action:z.literal('dismiss_quarantine'),key:z.string().min(1).max(80)}).strict(),
  z.object({action:z.literal('accept_flag'),ledgerId:z.string().uuid()}).strict(),
+ z.object({action:z.literal('transfer_flags'),ledgerIds:z.array(z.string().uuid()).min(1).max(400)}).strict(),
  z.object({action:z.literal('unlink'),endAccountId:z.string().uuid()}).strict(),
 ]);
 /** Dismissing a quarantined row remembers it (an unreadable row is ignored from now on; a conflicting row keeps YOUR saved
@@ -420,6 +421,15 @@ export async function resolveItem(owner:string,input:unknown){
   }else if(body.action==='accept_flag'){
    if(!ws.flags.some(f=>f.ledgerId===body.ledgerId))throw new HttpError(404,'That item is already resolved');
    data={...ws,flags:ws.flags.filter(f=>f.ledgerId!==body.ledgerId)};
+  }else if(body.action==='transfer_flags'){
+   // Treat flagged rows as transfers: excluded from spending/income and left uncategorised. Rows the person already decided
+   // (a manual tag, a paired transfer, a pot movement) are left exactly as they are; their flag is still cleared.
+   const wanted=new Set(body.ledgerIds.filter(id=>ws.flags.some(f=>f.ledgerId===id)));
+   if(!wanted.size)throw new HttpError(404,'Those items are already resolved');
+   const ledger=await loadLedger(c,owner);let changed=0;
+   const transactions=ledger.transactions.map(t=>{if(!wanted.has(t.id)||t.manualTag||t.transferId||t.bankMovement)return t;changed++;return {...t,excludeFromReports:true,tagId:'uncategorised',tagRuleId:undefined};});
+   if(changed)await storeLedger(c,owner,ledger.version,transactions,ledger.snapshots);
+   data={...ws,flags:ws.flags.filter(f=>!wanted.has(f.ledgerId))};
   }else{
    if(!ws.mappings.some(m=>m.endAccountId===body.endAccountId))throw new HttpError(404,'That account is not linked');
    data={...ws,mappings:ws.mappings.filter(m=>m.endAccountId!==body.endAccountId),syncs:ws.syncs.filter(s=>s.endAccountId!==body.endAccountId),quarantine:ws.quarantine.filter(q=>q.endAccountId!==body.endAccountId)};

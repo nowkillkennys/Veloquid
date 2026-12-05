@@ -6,12 +6,16 @@
 //  d) ambiguous or one-sided matches are never auto-paired; they are flagged for review.
 //  e) rows the user already decided (tagged, excluded, transfers) are never touched.
 export interface TransferRow {ledgerId:string;endAccountId:string;accountType:string;accountName:string;institution:string;masked:string|null;amountMinor:string;date:string;text:string;isNew:boolean;locked:boolean}
-export interface TransferResult {pairs:[string,string][];flags:{ledgerId:string;reason:'ambiguous'|'one_sided'}[];/** Card/loan repayments received with no partner leg: excluded from reports (never income) and also flagged one_sided. */excluded:string[]}
+export interface TransferResult {pairs:[string,string][];flags:{ledgerId:string;reason:'ambiguous'|'one_sided'}[];/** Rows with no partner leg that are clearly transfers (card/loan repayments received; internal savings moves): excluded from reports and also flagged one_sided. */excluded:string[]}
 const COST=/\b(interest|fees?|charges?|overdraft|penalty|penalties)\b/i;
 const HINT=/\b(transfer|trf|tfr|own account|to savings|from savings|repayment|card payment|payment thank you|payment received|thank you|direct debit payment|credit card|standing order)\b/i;
 // Money received on a card/loan that repays it. Never income, even with no partner leg.
 const REPAYMENT=/\b(payment received|thank you|direct debit payment|repayment|card payment)\b/i;
-// Current/savings movements that name a transfer but have no partner yet: flagged, not excluded.
+// Wording that only ever describes moving money between the person's own accounts.
+const INTERNAL=/\b(internal transfer|standing order\b.*\bsavings|savings\b.*\bstanding order|to savings|from savings|own account)\b/i;
+// Current/savings movements that name a transfer but have no partner yet. Excluded (and flagged) when the move is clearly
+// internal: on a savings account, or with INTERNAL wording, or naming another linked account. Otherwise only flagged, so
+// "Transfer to <someone>" on a current account stays as spending.
 const TRANSFER_WORDING=/\b(transfer (to|from)|internal transfer|standing order\b.*\bsavings|savings\b.*\bstanding order|to savings|from savings|own account)\b/i;
 const day=(d:string)=>Date.parse(d+'T12:00:00Z')/86400000;
 const norm=(v:string)=>v.toLocaleLowerCase('en-GB').replace(/[^a-z0-9]+/g,' ').trim();
@@ -32,7 +36,12 @@ export function classifyTransfers(rows:TransferRow[]):TransferResult{
   if(options.length===0){
    const debt=a.accountType==='credit_card'||a.accountType==='loan';
    if(debt&&BigInt(a.amountMinor)>0n&&REPAYMENT.test(a.text)){excluded.push(a.ledgerId);flags.set(a.ledgerId,'one_sided');}
-   else if(!debt&&(TRANSFER_WORDING.test(a.text)||rows.some(o=>o.endAccountId!==a.endAccountId&&mentions(a,o))))flags.set(a.ledgerId,'one_sided');
+   else if(!debt){
+    const named=rows.some(o=>o.endAccountId!==a.endAccountId&&mentions(a,o));
+    const internal=INTERNAL.test(a.text)||named||(a.accountType==='savings'&&TRANSFER_WORDING.test(a.text));
+    if(internal){excluded.push(a.ledgerId);flags.set(a.ledgerId,'one_sided');}
+    else if(TRANSFER_WORDING.test(a.text))flags.set(a.ledgerId,'one_sided');
+   }
    continue;
   }
   if(options.length>1){flags.set(a.ledgerId,'ambiguous');continue;}
