@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { changePassword, signOut } from "@/lib/client/auth";
 import { loadAiStatus } from "@/lib/client/ai-api";
 import { readStatus } from "@/lib/client/monzo";
+import { readEnduteStatus } from "@/lib/client/endute";
 import { securityRows } from "@/lib/settings/security-status";
 import { passwordProblem } from "@/lib/settings/model";
 import { Frame, btn, field, lbl, primaryBtn } from "./frame";
@@ -96,8 +97,8 @@ export function SecurityScreen({ userId, onNavigate }: { userId: string; onNavig
   const [rows, setRows] = useState<[string, string][]>(() => securityRows(null, null));
   useEffect(() => {
     const ctl = new AbortController();
-    void Promise.all([loadAiStatus(userId, ctl.signal).catch(() => null), readStatus(userId, true).catch(() => null)])
-      .then(([ai, monzo]) => { if (!ctl.signal.aborted) setRows(securityRows(ai, monzo)); });
+    void Promise.all([loadAiStatus(userId, ctl.signal).catch(() => null), readStatus(userId, true).catch(() => null), readEnduteStatus(userId, true).catch(() => null)])
+      .then(([ai, monzo, endute]) => { if (!ctl.signal.aborted) setRows(securityRows(ai, monzo, endute)); });
     return () => ctl.abort();
   }, [userId]);
   return (

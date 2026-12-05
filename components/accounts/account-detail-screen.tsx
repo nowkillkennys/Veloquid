@@ -15,6 +15,7 @@ import { accountTransactions } from "@/lib/spending/list";
 import { institutionLogo } from "@/lib/ui/institution-logos";
 import { presetSpendingAccount } from "@/components/spending/spending-screen";
 import { SYNC_RESULT } from "@/lib/monzo/model";
+import { EnduteAccountCard } from "@/components/endute/endute-account-card";
 import { checkSession, isSignedOut, postMonzo } from "@/lib/client/monzo";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 import { focus } from "@/components/settings/frame";
@@ -142,6 +143,8 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
         <Card aria-label="Bank feed"><p className="text-sm text-muted-foreground">Manual account · No active bank feed</p>
           <button type="button" onClick={() => onNavigate("#monzodirect")} className={`flex min-h-[44px] items-center gap-1 rounded-xl text-sm font-semibold text-primary cursor-pointer ${focus}`}>Connect a bank account<ChevronRight className="h-4 w-4" aria-hidden /></button></Card>
       )}
+
+      <EnduteAccountCard userId={userId} accountId={a.id} onNavigate={onNavigate} />
 
       {a.parentAccountId && (
         <Card aria-label="Pot activity"><CardTitle>Pot activity</CardTitle>

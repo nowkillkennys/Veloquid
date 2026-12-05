@@ -21,3 +21,10 @@ test('pushHideAmounts is strictly boolean; unknown push fields rejected',async()
  for(const pushHideAmounts of ['true',1,null,[],{}])await assert.rejects(save({...base,pushHideAmounts}),{status:400});
  await assert.rejects(save({...base,pushEnabled:true}),{status:400});
 });
+
+test('pushTypes accepts an optional boolean bankConsent and nothing else new',async()=>{
+ await assert.rejects(save({...base,pushTypes:{...types,bankConsent:false}}),reached);
+ await assert.rejects(save({...base,pushTypes:{...types,bankConsent:true}}),reached);
+ for(const bankConsent of ['yes',1,null,{}])await assert.rejects(save({...base,pushTypes:{...types,bankConsent}}),{status:400});
+ await assert.rejects(save({...base,pushTypes:{...types,other:true}}),{status:400});
+});

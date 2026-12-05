@@ -1,0 +1,22 @@
+# Opt-in (written by scripts/endute-setup.mjs, applied by scripts/monzo-deployment.mjs / ai-deployment.mjs like push).
+# The personal Endute API key is a read-only secret file for the app only; the optional webhook secret is mounted the
+# same way (VELOQUID_ENDUTE_WEBHOOK_FILE falls back to /dev/null, which the app treats as "webhooks off").
+# Adds egress only so the app can reach api.endute.com. Endute is read-only: no payment or money-movement operations exist.
+services:
+  app:
+    user: '${VELOQUID_ENDUTE_UID:?Set host UID}:${VELOQUID_ENDUTE_GID:?Set host GID}'
+    environment:
+      VELOQUID_ENDUTE_ENABLED: 'true'
+      VELOQUID_ENDUTE_OWNER_ID: '${VELOQUID_ENDUTE_OWNER_ID:?Run scripts/endute-setup.mjs}'
+    volumes:
+      - type: bind
+        source: ./.local/endute.key
+        target: /run/secrets/endute_key
+        read_only: true
+      - type: bind
+        source: '${VELOQUID_ENDUTE_WEBHOOK_FILE:-/dev/null}'
+        target: /run/secrets/endute_webhook_secret
+        read_only: true
+    networks: [private, extraction, endute-egress]
+networks:
+  endute-egress: {}

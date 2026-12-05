@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, FileText } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,6 +10,8 @@ import { relativeTime } from "@/lib/home/money";
 import { institutionLogo } from "@/lib/ui/institution-logos";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 import { field, focus, lbl } from "@/components/settings/frame";
+import { readEnduteStatus } from "@/lib/client/endute";
+import { isLiveViaEndute, type EnduteStatus } from "@/lib/endute/model";
 
 const row = `flex min-h-[44px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left cursor-pointer hover:bg-muted ${focus}`;
 const MONEY = /^\d{1,9}(\.\d{1,2})?$/;
@@ -54,10 +56,15 @@ export function AddAccountScreen({ userId, data, state, error, reload, onNavigat
   const canLimit = kindNow === "current" || kindNow === "credit_card" || kindNow === "catalogue" || kindNow === "loan";
   const touch = <T,>(f: (v: T) => void) => (v: T) => { attemptKey.current = null; f(v); };
 
+  // "Live via Endute" only for institutions actually present in /v1/connections (never from marketing coverage).
+  const [endute, setEndute] = useState<EnduteStatus | null>(null);
+  useEffect(() => { let live = true; void readEnduteStatus(userId, true).then((s) => { if (live) setEndute(s); }).catch(() => {}); return () => { live = false; }; }, [userId]);
+  const viaEndute = (i: Institution) => !isLive(i) && isLiveViaEndute(endute, i.name);
   const monzoConn = data?.monzo?.connections.find((c) => c.phase === "connected");
   const monzoLabel = monzoConn ? "Live · connected ✓" : "Live";
   const pick = (i: Institution) => {
     if (isLive(i)) { onNavigate("#monzodirect"); return; }
+    if (viaEndute(i)) { onNavigate("#endute"); return; }
     attemptKey.current = null;
     setBank(i.name); setQuery(""); setType(defaultTypeFor(i));
     if (!name.trim()) setName(defaultNameFor(i));
@@ -140,7 +147,7 @@ export function AddAccountScreen({ userId, data, state, error, reload, onNavigat
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={logo(i)} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain" />
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{i.name}</span>
-                <span className={"block text-xs " + (isLive(i) ? "font-semibold text-primary" : "text-muted-foreground")}>{isLive(i) ? monzoLabel : "Statement or manual"}</span></span>
+                <span className={"block text-xs " + (isLive(i) || viaEndute(i) ? "font-semibold text-primary" : "text-muted-foreground")}>{isLive(i) ? monzoLabel : viaEndute(i) ? "Live via Endute" : "Statement or manual"}</span></span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             </button></li>
           ))}

@@ -72,7 +72,7 @@ export async function importMonzo(owner:string,key:unknown,input:unknown,session
     const choice=data.choices.find(r=>r.choiceId===selection.choiceId);if(!choice||choice.disabled||choice.currency!=='GBP'||choice.kind==='unknown'||data.mappings.some(m=>m.choiceId===choice.choiceId))throw fail();
     const parent=choice.parentChoiceId?data.mappings.find(m=>m.choiceId===choice.parentChoiceId):null;if(choice.parentChoiceId&&!parent)throw new HttpError(409,'Map the current account before its pots');
     let accountId=selection.accountId;const kind=choice.kind==='current'?'current':'savings';
-    if(accountId){const account=accounts.find(a=>a.id===accountId);if(!account||account.kind!==kind||account.version!==selection.accountVersion)throw fail();await assertMonzoAccountUnlinked(c,owner,accountId);if(data.mappings.some(m=>m.accountId===accountId))throw fail();}
+    if(accountId){const account=accounts.find(a=>a.id===accountId);if(!account||account.kind!==kind||account.version!==selection.accountVersion)throw fail();await assertMonzoAccountUnlinked(c,owner,accountId);await (await import('../endute/guard')).assertEnduteAccountUnlinked(c,owner,accountId);if(data.mappings.some(m=>m.accountId===accountId))throw fail();}
     else{
      if(selection.accountVersion!==null)throw fail();accountId=randomUUID();const details:AccountDetails={name:selection.name,provider:'Monzo',currency:'GBP',balanceMinor:'0',included:true,...(parent?{parentAccountId:parent.accountId}:{})};
      await c.query('INSERT INTO accounts(id,user_id,kind,payload) VALUES($1,$2,$3,$4)',[accountId,owner,kind,JSON.stringify(seal(details,`veloquid:accounts:v1:${owner}:${accountId}:${kind}:1`))]);

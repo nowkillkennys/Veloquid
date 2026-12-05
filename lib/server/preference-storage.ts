@@ -22,7 +22,7 @@ export interface Preferences {
   /** Optional; true stops the AI from updating moneyProfile. */
   moneyProfileLocked?: boolean;
   /** Optional push-notification choices; absent types default to on. */
-  pushTypes?: { transactions: boolean; bills: boolean; payday: boolean; budgets: boolean };
+  pushTypes?: { transactions: boolean; bills: boolean; payday: boolean; budgets: boolean; bankConsent?: boolean };
   pushHideAmounts?: boolean;
   payday?: { mode: "auto" | "manual"; next: string; frequency: "weekly" | "fourweekly" | "monthly" | "lastworkingday" };
 }

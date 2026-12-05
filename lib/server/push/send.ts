@@ -3,8 +3,8 @@ import { forOwner } from "../db";
 import { loadPreferences } from "../preference-storage";
 import { pushConfigured, readVapidPrivateKey, vapidPublicKey, vapidSubject } from "./config";
 import { loadSubscriptions, pushSchemaReady, recordResult } from "./storage";
-export type PushType = "transactions" | "bills" | "payday" | "budgets";
-export const PUSH_ROUTES = ["#dashboard", "#transactions", "#budgets", "#planner", "#accounts"] as const;
+export type PushType = "transactions" | "bills" | "payday" | "budgets" | "bankConsent";
+export const PUSH_ROUTES = ["#dashboard", "#transactions", "#budgets", "#planner", "#accounts", "#bankconnections"] as const;
 export interface PushMessage { title: string; body: string; route: (typeof PUSH_ROUTES)[number]; tag?: string }
 export interface PushPrefs { notifications?: boolean; billReminders?: boolean; pushTypes?: Partial<Record<PushType, boolean>>; pushHideAmounts?: boolean }
 /** Master switch, per-type switch and (for bills/payday) the bill-reminders switch. Types default to on. */

@@ -62,7 +62,7 @@ export async function confirmCombined(owner:string,session:string,keyValue:unkno
   const others=(await listMonzoStates(c,owner,'connection')).filter(r=>r.id!==body.id&&!['disconnected','revocation_uncertain'].includes(r.data.phase));
   const selected=[...p.accounts].sort((a,b)=>Number(Boolean(a.choice.parentChoiceId))-Number(Boolean(b.choice.parentChoiceId)));
   for(const {choice,selection} of selected){
-   if(selection.accountId){const account=local.find(a=>a.id===selection.accountId);if(!account||account.version!==selection.accountVersion||account.kind!==(choice.kind==='current'?'current':'savings'))throw fail();await assertAccountUnlinked(c,owner,account.id);if(others.some(r=>r.data.mappings.some(m=>m.accountId===account.id)))throw fail();}
+   if(selection.accountId){const account=local.find(a=>a.id===selection.accountId);if(!account||account.version!==selection.accountVersion||account.kind!==(choice.kind==='current'?'current':'savings'))throw fail();await assertAccountUnlinked(c,owner,account.id);await (await import('../endute/guard')).assertEnduteAccountUnlinked(c,owner,account.id);if(others.some(r=>r.data.mappings.some(m=>m.accountId===account.id)))throw fail();}
    const priorMapping=data.mappings.find(m=>m.choiceId===choice.choiceId);if(priorMapping&&priorMapping.accountId!==selection.accountId)throw fail();
    const parent=choice.parentChoiceId?data.mappings.find(m=>m.choiceId===choice.parentChoiceId):null;if(choice.parentChoiceId&&!parent)throw fail();
    let accountId=selection.accountId;const kind=choice.kind==='current'?'current':'savings';
