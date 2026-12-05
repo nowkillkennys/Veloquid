@@ -1,4 +1,5 @@
 "use client";
+import { useEdgeSwipeBack } from "./use-edge-swipe-back";
 import { useEffect, useMemo, useState } from "react";
 import { detailUrl, type DetailRoute } from "@/lib/ui/detail-url";
 import { tabForHash, redirectFor, normaliseHash } from "@/lib/ui/nav-model";
@@ -51,6 +52,7 @@ export function AppShell({ userId }: { userId: string }) {
   useEffect(() => installAprHook(), []);
   useEffect(() => installRatesProposalHook(), []);
   const [menu, setMenu] = useState(false);
+  useEdgeSwipeBack();
   const [ask, setAsk] = useState(false);
   const [deskAsk, setDeskAsk] = useState(false); // desktop Ask panel: closed by default, opened from the rail
   const wide = useMediaQuery(PANE_QUERY); // list + detail side by side on Spending and Accounts
