@@ -5,14 +5,14 @@ import type {Transaction} from '../ledger-storage';
 import {loadTags} from '../tags';
 import {seal} from '../encryption';
 import {attachPreferenceTags} from '../preference-storage';
-export interface CategoryInput {category:string|null;amountMinor:string}
+export interface CategoryInput {category:string|null;amountMinor:string;accountType?:string}
 /** Applies trusted Endute categories to eligible NEW rows only: still Uncategorised, never manual, not rule-tagged,
  * not transfers or excluded rows. Merchant auto-tag rules run first and always win. Caller holds the planning lock. */
 export async function applyEnduteCategories(c:PoolClient,owner:string,rows:Transaction[],categories:Map<string,CategoryInput>,overrides:Record<string,string>){
  const tags=await loadTags(c,owner),list=[...tags.tags];let created=0,tagged=0;
  const out=rows.map(row=>{
   const info=categories.get(row.id);if(!info||row.tagId!=='uncategorised'||row.manualTag||row.tagRuleId||row.transferId||row.bankMovement||row.excludeFromReports)return row;
-  const target=enduteCategoryTarget(info.category,info.amountMinor,overrides);if(!target)return row;
+  const target=enduteCategoryTarget(info.category,info.amountMinor,overrides,info.accountType);if(!target)return row;
   let tagId:string;
   if('tagId' in target)tagId=target.tagId;
   else{const match=list.find(t=>t.name.toLocaleLowerCase('en-GB')===target.name.toLocaleLowerCase('en-GB'));if(match)tagId=match.id;else{if(list.length>=25)return row;tagId=randomUUID();list.push({id:tagId,name:target.name,color:target.color,icon:target.icon,parent:''});created++;}}

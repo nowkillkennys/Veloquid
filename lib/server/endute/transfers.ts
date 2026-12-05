@@ -6,9 +6,13 @@
 //  d) ambiguous or one-sided matches are never auto-paired; they are flagged for review.
 //  e) rows the user already decided (tagged, excluded, transfers) are never touched.
 export interface TransferRow {ledgerId:string;endAccountId:string;accountType:string;accountName:string;institution:string;masked:string|null;amountMinor:string;date:string;text:string;isNew:boolean;locked:boolean}
-export interface TransferResult {pairs:[string,string][];flags:{ledgerId:string;reason:'ambiguous'|'one_sided'}[]}
+export interface TransferResult {pairs:[string,string][];flags:{ledgerId:string;reason:'ambiguous'|'one_sided'}[];/** Card/loan repayments received with no partner leg: excluded from reports (never income) and also flagged one_sided. */excluded:string[]}
 const COST=/\b(interest|fees?|charges?|overdraft|penalty|penalties)\b/i;
-const HINT=/\b(transfer|trf|tfr|own account|to savings|from savings|repayment|card payment|payment thank you|direct debit payment|credit card)\b/i;
+const HINT=/\b(transfer|trf|tfr|own account|to savings|from savings|repayment|card payment|payment thank you|payment received|thank you|direct debit payment|credit card|standing order)\b/i;
+// Money received on a card/loan that repays it. Never income, even with no partner leg.
+const REPAYMENT=/\b(payment received|thank you|direct debit payment|repayment|card payment)\b/i;
+// Current/savings movements that name a transfer but have no partner yet: flagged, not excluded.
+const TRANSFER_WORDING=/\b(transfer (to|from)|internal transfer|standing order\b.*\bsavings|savings\b.*\bstanding order|to savings|from savings|own account)\b/i;
 const day=(d:string)=>Date.parse(d+'T12:00:00Z')/86400000;
 const norm=(v:string)=>v.toLocaleLowerCase('en-GB').replace(/[^a-z0-9]+/g,' ').trim();
 const tail=(m:string|null)=>{const d=(m??'').replace(/\D/g,'');return d.length>=4?d.slice(-4):null;};
@@ -21,11 +25,16 @@ function mentions(from:TransferRow,other:TransferRow){
 export function classifyTransfers(rows:TransferRow[]):TransferResult{
  const eligible=rows.filter(r=>!r.locked&&!COST.test(r.text)&&BigInt(r.amountMinor)!==0n);
  const candidates=(a:TransferRow)=>eligible.filter(b=>b.ledgerId!==a.ledgerId&&b.endAccountId!==a.endAccountId&&BigInt(b.amountMinor)===-BigInt(a.amountMinor)&&Math.abs(day(b.date)-day(a.date))<=3);
- const used=new Set<string>(),pairs:[string,string][]=[],flags=new Map<string,'ambiguous'|'one_sided'>();
+ const used=new Set<string>(),pairs:[string,string][]=[],flags=new Map<string,'ambiguous'|'one_sided'>(),excluded:string[]=[];
  for(const a of eligible.filter(r=>r.isNew)){
   if(used.has(a.ledgerId)||flags.has(a.ledgerId))continue;
   const options=candidates(a).filter(b=>!used.has(b.ledgerId));
-  if(options.length===0){if(rows.some(o=>o.endAccountId!==a.endAccountId&&mentions(a,o)))flags.set(a.ledgerId,'one_sided');continue;}
+  if(options.length===0){
+   const debt=a.accountType==='credit_card'||a.accountType==='loan';
+   if(debt&&BigInt(a.amountMinor)>0n&&REPAYMENT.test(a.text)){excluded.push(a.ledgerId);flags.set(a.ledgerId,'one_sided');}
+   else if(!debt&&(TRANSFER_WORDING.test(a.text)||rows.some(o=>o.endAccountId!==a.endAccountId&&mentions(a,o))))flags.set(a.ledgerId,'one_sided');
+   continue;
+  }
   if(options.length>1){flags.set(a.ledgerId,'ambiguous');continue;}
   const b=options[0];
   if(candidates(b).filter(x=>!used.has(x.ledgerId)).length!==1){flags.set(a.ledgerId,'ambiguous');if(b.isNew)flags.set(b.ledgerId,'ambiguous');continue;}
@@ -33,7 +42,7 @@ export function classifyTransfers(rows:TransferRow[]):TransferResult{
   if(!evidence){flags.set(a.ledgerId,'ambiguous');if(b.isNew)flags.set(b.ledgerId,'ambiguous');continue;}
   used.add(a.ledgerId);used.add(b.ledgerId);pairs.push([a.ledgerId,b.ledgerId]);
  }
- return {pairs,flags:[...flags].filter(([id])=>!used.has(id)).map(([ledgerId,reason])=>({ledgerId,reason}))};
+ return {pairs,flags:[...flags].filter(([id])=>!used.has(id)).map(([ledgerId,reason])=>({ledgerId,reason})),excluded:excluded.filter(id=>!used.has(id))};
 }
 /** True for rows that may be one leg of a transfer: transfer-like wording, or an opposite-amount candidate on another linked
  * account within 3 days. Such rows are never given an Endute category, so a later run can still pair them. */

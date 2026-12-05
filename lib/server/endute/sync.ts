@@ -62,7 +62,7 @@ export function eligibility(a:Pick<SnapshotAccount,'type'|'currency'|'sandbox'>,
  if(ws.mappings.some(m=>m.sandbox!==a.sandbox))return {ok:false,reason:'Sandbox and real accounts are never mixed.'};
  return {ok:true};
 }
-const snapshotOf=(a:EnduteAccount,dup:boolean):SnapshotAccount=>({id:a.id,institution:a.institution,name:a.name||a.institution,maskedIdentifier:a.masked_identifier??null,type:a.account_type,currency:a.currency,status:a.status??null,sandbox:a.sandbox,lastSyncedAt:a.last_synced_at??null,oldestBookingDate:a.oldest_booking_date??null,consentRenewalDue:a.consent_renewal_due??null,availableHistoryDays:a.available_history_days??null,directDuplicate:dup});
+const snapshotOf=(a:EnduteAccount,dup:boolean):SnapshotAccount=>({id:a.id,institution:a.institution,name:a.name||a.institution,maskedIdentifier:a.masked_identifier??null,type:a.account_type,currency:a.currency,status:a.status??null,sandbox:a.sandbox,lastSyncedAt:a.last_synced_at??null,oldestBookingDate:a.oldest_booking_date??null,consentRenewalDue:a.consent_renewal_due??null,availableHistoryDays:a.available_history_days??null,transactionCount:a.transaction_count??null,directDuplicate:dup});
 const connSnapshot=(c:EnduteConnection)=>({id:c.id,institution:c.institution,status:c.status,expiresAt:c.expires_at??null,sandbox:c.sandbox});
 
 /** Maps provider failures onto the workspace pause state. */
@@ -99,7 +99,7 @@ export async function monzoFedAccounts(c:PoolClient,owner:string):Promise<Set<st
 export function discoveryView(version:number,ws:Workspace,local:{id:string;name:string;kind:string;version:number}[],blocked:Set<string>=new Set()){
  return {version,settings:ws.settings,connections:ws.connections,
   accounts:ws.accounts.map(a=>{const e=eligibility(a,ws),mapped=ws.mappings.find(m=>m.endAccountId===a.id);
-   return {...a,eligible:e.ok&&!mapped,reason:mapped?'Already linked.':e.ok?null:e.reason,linkedAccountId:mapped?.accountId??null,defaultAction:(e.ok&&!mapped&&!a.directDuplicate)?'create' as const:'skip' as const,duplicateOfDirect:a.directDuplicate};}),
+   return {...a,eligible:e.ok&&!mapped,reason:mapped?'Already linked.':e.ok?null:e.reason,linkedAccountId:mapped?.accountId??null,defaultAction:(e.ok&&!mapped&&!a.directDuplicate)?'create' as const:'skip' as const,estimatedRows:Object.fromEntries(WINDOWS.map(d=>[d,estimateRows(a,d)])),duplicateOfDirect:a.directDuplicate};}),
   localAccounts:local.filter(a=>kindOf(a.kind)&&!blocked.has(a.id)&&!ws.mappings.some(m=>m.accountId===a.id)).map(a=>({id:a.id,name:a.name,kind:a.kind,version:a.version}))};
 }
 
@@ -131,8 +131,17 @@ export async function readAccount(api:EnduteClient,endAccountId:string,type:Mapp
  return result;
 }
 
+// ---- History windows: the review offers the longest window that fits the 1,000-transaction ledger limit ----
+export const WINDOWS=[730,365,180,90,30];
+export function windowCounts(dates:string[],to:string,max:number){return WINDOWS.filter(d=>d<=max).map(d=>({days:d,rows:dates.filter(x=>x>=addDays(to,-d)).length}));}
+export function pickWindow(counts:{days:number;rows:number}[],room:number):number|null{return counts.find(w=>w.rows<=room)?.days??null;}
+/** Rough rows-in-window estimate from Endute's own counters (shown in discovery before anything is read). */
+export function estimateRows(a:{transactionCount:number|null;oldestBookingDate:string|null;availableHistoryDays:number|null},days:number,at=new Date()):number|null{
+ if(!a.transactionCount)return null;const span=a.oldestBookingDate?Math.max(1,Math.round((at.getTime()-Date.parse(a.oldestBookingDate.slice(0,10)+'T12:00:00Z'))/86400000)):a.availableHistoryDays;
+ if(!span)return null;return Math.ceil(a.transactionCount/span*Math.min(days,span));
+}
 // ---- Staging (discovery -> ONE combined review) ----
-const stageInput=z.object({historyDays:z.number().int().min(30).max(MAX_HISTORY_DAYS).default(MAX_HISTORY_DAYS),useCategories:z.boolean().default(true),autoRefresh:z.boolean().default(true),
+const stageInput=z.object({historyDays:z.number().int().min(30).max(MAX_HISTORY_DAYS).optional(),useCategories:z.boolean().default(true),autoRefresh:z.boolean().default(true),
  selections:z.array(z.object({endAccountId:z.string().uuid(),action:z.enum(['create','match','skip']),accountId:z.string().uuid().nullable().optional(),accountVersion:z.number().int().positive().nullable().optional(),name:z.string().trim().min(1).max(80).optional(),allowDuplicate:z.boolean().optional()}).strict()).min(1).max(20)}).strict();
 const confirmInput=z.object({previewId:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/),acknowledgeCombined:z.literal(true),autoRefresh:z.boolean(),useCategories:z.boolean()}).strict();
 const sessionDigest=(session:string)=>fingerprint({purpose:'endute-session',session});
@@ -154,22 +163,30 @@ export async function stageCombined(owner:string,session:string,input:unknown){
    if(p.action==='match'){const a=local.find(x=>x.id===p.accountId);if(!a||a.version!==p.accountVersion||a.kind!==localKind(type)||row.data.mappings.some(m=>m.accountId===a.id))throw changed();await assertMonzoAccountUnlinked(c,owner,a.id);await assertEnduteAccountUnlinked(c,owner,a.id);accountId=a.id;version=a.version;}
    chosen.push({snap,type,action:p.action as 'create'|'match',accountId,version,name:(p.name??snap.name).slice(0,80)||snap.institution.slice(0,80)});
   }
-  return {chosen,ledgerVersion:ledger.version,workspaceVersion:row.version};
+  return {chosen,ledgerVersion:ledger.version,workspaceVersion:row.version,room:LEDGER_LIMIT-ledger.transactions.length};
  });
  const api=provider(),to=today(),preview:z.infer<typeof combinedSchema>['accounts']=[],rows:z.infer<typeof combinedSchema>['rows']=[];
+ // Auto (no historyDays): read the full 730 days once, then keep the longest window that fits the ledger's remaining room.
+ const readDays=body.historyDays??MAX_HISTORY_DAYS,reads:{item:typeof initial.chosen[number];r:AccountRead;from:string}[]=[];
  for(const item of initial.chosen){
-  const oldest=item.snap.oldestBookingDate?.slice(0,10),floor=addDays(to,-body.historyDays),from=oldest&&oldest>floor?oldest:floor;
-  const r=await readAccount(api,item.snap.id,item.type,{from,to},FULL_PAGES,true);if(r.readError)throw r.readError;
-  for(const tx of r.rows){rows.push({reviewId:randomUUID(),endAccountId:item.snap.id,id:tx.id,date:tx.date,amountMinor:tx.signedMinor,description:tx.description.slice(0,2048),payee:tx.payee||null,category:tx.category?tx.category.slice(0,80):null,categoryTrusted:tx.trusted,transfer:false});}
-  if(rows.length>LEDGER_LIMIT)throw new HttpError(409,'Too much history for the 1,000-transaction limit. Choose fewer accounts or a shorter history.');
-  preview.push({endAccountId:item.snap.id,action:item.action,accountId:item.accountId,accountVersion:item.version,name:item.name,type:item.type,includeFrom:from,balance:r.balance,invalid:r.bad.length,bad:r.bad.slice(0,50),complete:Boolean(r.read?.complete)&&r.bad.length===0,readComplete:Boolean(r.read?.complete)});
+  const oldest=item.snap.oldestBookingDate?.slice(0,10),floor=addDays(to,-readDays),from=oldest&&oldest>floor?oldest:floor;
+  const r=await readAccount(api,item.snap.id,item.type,{from,to},FULL_PAGES,true);if(r.readError)throw r.readError;reads.push({item,r,from});
+ }
+ const windows=windowCounts(reads.flatMap(x=>x.r.rows.map(t=>t.date)),to,readDays),fit=pickWindow(windows,initial.room);
+ if(fit===null)throw new HttpError(409,`Too much history even for ${windows.at(-1)?.days??30} days (${windows.at(-1)?.rows??0} transactions; ${initial.room} fit in the 1,000-transaction limit). Choose fewer accounts.`);
+ const days=body.historyDays??fit;
+ if(body.historyDays!==undefined&&fit<body.historyDays)throw new HttpError(409,`About ${windows.find(w=>w.days===body.historyDays)?.rows} transactions in ${body.historyDays} days is too many for the 1,000-transaction limit. ${fit} days fits (${windows.find(w=>w.days===fit)?.rows} transactions).`);
+ const start=addDays(to,-days);
+ for(const {item,r,from} of reads){
+  for(const tx of r.rows.filter(t=>t.date>=start)){rows.push({reviewId:randomUUID(),endAccountId:item.snap.id,id:tx.id,date:tx.date,amountMinor:tx.signedMinor,description:tx.description.slice(0,2048),payee:tx.payee||null,category:tx.category?tx.category.slice(0,80):null,categoryTrusted:tx.trusted,transfer:false});}
+  preview.push({endAccountId:item.snap.id,action:item.action,accountId:item.accountId,accountVersion:item.version,name:item.name,type:item.type,includeFrom:from>start?from:start,balance:r.balance,invalid:r.bad.length,bad:r.bad.slice(0,50),complete:Boolean(r.read?.complete)&&r.bad.length===0,readComplete:Boolean(r.read?.complete)});
  }
  return forOwner(owner,async c=>{
   await locks(c,owner);const row=await loadWorkspace(c,owner);if(row.version!==initial.workspaceVersion)throw changed();
   const ledger=await loadLedger(c,owner);if(ledger.version!==initial.ledgerVersion)throw changed();
   markPairs(rows,preview,initial.chosen);
   const id=randomUUID(),createdAt=now(),sd=sessionDigest(session),digest=fingerprint({purpose:'endute-combined-v1',owner,session:sd,id,createdAt,preview,rows,ledgerVersion:ledger.version});
-  const combined=combinedSchema.parse({id,digest,sessionDigest:sd,createdAt,ledgerVersion:ledger.version,useCategories:body.useCategories,autoRefresh:body.autoRefresh,accounts:preview,rows});
+  const combined=combinedSchema.parse({id,digest,sessionDigest:sd,createdAt,ledgerVersion:ledger.version,useCategories:body.useCategories,autoRefresh:body.autoRefresh,historyDays:days,windows,accounts:preview,rows});
   const version=await saveWorkspace(c,owner,row.version,{...row.data,combined});
   return combinedView(version,combined);
  });
@@ -181,7 +198,7 @@ export function markPairs(rows:z.infer<typeof combinedSchema>['rows'],_a:unknown
  const paired=new Set(classifyTransfers(tr).pairs.flat());for(const r of rows)if(paired.has(r.reviewId))r.transfer=true;
 }
 export function combinedView(version:number,p:z.infer<typeof combinedSchema>){
- return {version,previewId:p.id,digest:p.digest,useCategories:p.useCategories,autoRefresh:p.autoRefresh,
+ return {version,previewId:p.id,digest:p.digest,useCategories:p.useCategories,autoRefresh:p.autoRefresh,historyDays:p.historyDays,windows:p.windows,
   accounts:p.accounts.map(a=>({endAccountId:a.endAccountId,action:a.action,name:a.name,type:a.type,newAccount:a.action==='create',balance:a.balance,invalid:a.invalid,complete:a.complete,rows:p.rows.filter(r=>r.endAccountId===a.endAccountId).length})),
   rows:p.rows.map(r=>({rowId:r.reviewId,endAccountId:r.endAccountId,date:r.date,description:r.payee||r.description,amountMinor:r.amountMinor,category:r.category,transfer:r.transfer}))};
 }
@@ -205,7 +222,7 @@ export async function applyReads(ctx:Ctx,accounts:ApplyAccount[]){
  const mappings=ws.mappings.map(m=>({providerAccountId:m.endAccountId,accountId:m.accountId}));
  const dismissed=new Set(ws.dismissed);
  const outcome=new Map<string,{complete:boolean;reason:Workspace['syncs'][number]['incomplete']|null}>();
- const payees=new Map<string,{payee:string;description:string}>(),cats=new Map<string,{category:string|null;amountMinor:string}>();
+ const payees=new Map<string,{payee:string;description:string}>(),cats=new Map<string,{category:string|null;amountMinor:string;accountType?:string}>();
  const processed=new Set(accounts.map(a=>a.endAccountId));
  // Quarantine is rebuilt for each processed account from what this run saw; other accounts keep theirs.
  const quarantine=ws.quarantine.filter(q=>!processed.has(q.endAccountId));
@@ -219,7 +236,7 @@ export async function applyReads(ctx:Ctx,accounts:ApplyAccount[]){
   const batch=a.rows.filter(r=>!dismissed.has(r.id)).map(r=>asRecord(a,r)).filter(e=>{const s=bySource.get(e.providerTransactionId);return !s||!equal(s.last,e);});
   if(transactions.length+batch.filter(e=>!bySource.has(e.providerTransactionId)).length>LEDGER_LIMIT){outcome.set(a.endAccountId,{complete:false,reason:{reason:'capacity',count:batch.length,at:now()}});continue;}
   const rowOf=new Map(a.rows.map(r=>[r.id,r]));
-  const note=(known:Set<string>,e:ReturnType<typeof asRecord>)=>{const l=sources.find(s=>s.providerAccountId===a.endAccountId&&s.providerTransactionId===e.providerTransactionId)?.ledgerId,r=rowOf.get(e.providerTransactionId)!;if(l&&!known.has(l)){payees.set(l,{payee:r.payee,description:r.description});cats.set(l,{category:r.trusted?r.category:null,amountMinor:r.signedMinor});}};
+  const note=(known:Set<string>,e:ReturnType<typeof asRecord>)=>{const l=sources.find(s=>s.providerAccountId===a.endAccountId&&s.providerTransactionId===e.providerTransactionId)?.ledgerId,r=rowOf.get(e.providerTransactionId)!;if(l&&!known.has(l)){payees.set(l,{payee:r.payee,description:r.description});cats.set(l,{category:r.trusted?r.category:null,amountMinor:r.signedMinor,accountType:a.type});}};
   const attempt=(rows:ReturnType<typeof asRecord>[])=>{const known=new Set(transactions.map(t=>t.id)),result=reconcile({transactions,sources,mappings,batch:{added:rows,modified:[],removed:[],nextCursor:null,complete:true},accountIds,maxRecords:LEDGER_LIMIT});transactions=result.transactions;sources=result.sources;for(const e of rows)note(known,e);};
   try{attempt(batch);}
   catch{
@@ -235,19 +252,21 @@ export async function applyReads(ctx:Ctx,accounts:ApplyAccount[]){
  // ---- transfers (pool: new rows and recent Endute rows; only user decisions lock a row) ----
  const meta=new Map(ws.accounts.map(a=>[a.id,a]));
  const byLedger=new Map(sources.filter(s=>s.ledgerId).map(s=>[s.ledgerId!,s]));
- const pool:TransferRow[]=[];
+ // A one-sided repayment we auto-excluded stays open to pairing: when the other leg arrives it is upgraded to a pair.
+ const oneSided=new Set(ws.flags.filter(f=>f.reason==='one_sided').map(f=>f.ledgerId)),pool:TransferRow[]=[];
  for(const t of transactions){const s=byLedger.get(t.id);if(!s)continue;const m=ws.mappings.find(x=>x.endAccountId===s.providerAccountId);if(!m)continue;const snap=meta.get(m.endAccountId);
   if(!(fresh.has(t.id)||Date.parse(t.date+'T12:00:00Z')>Date.now()-14*86400000))continue;
-  pool.push({ledgerId:t.id,endAccountId:m.endAccountId,accountType:m.type,accountName:snap?.name??'',institution:snap?.institution??'',masked:snap?.maskedIdentifier??null,amountMinor:t.amountMinor,date:t.date,text:`${t.name} ${s.last.description}`,isNew:fresh.has(t.id),locked:Boolean(t.manualTag||t.transferId||t.bankMovement||t.excludeFromReports)});}
+  pool.push({ledgerId:t.id,endAccountId:m.endAccountId,accountType:m.type,accountName:snap?.name??'',institution:snap?.institution??'',masked:snap?.maskedIdentifier??null,amountMinor:t.amountMinor,date:t.date,text:`${t.name} ${s.last.description}`,isNew:fresh.has(t.id),locked:Boolean(t.manualTag||t.transferId||t.bankMovement||(t.excludeFromReports&&!oneSided.has(t.id)))});}
  const classified=classifyTransfers(pool),paired=new Set(classified.pairs.flat());
  // Pairing may override a rule/category tag applied earlier (never a manual tag: those rows are locked).
- transactions=transactions.map(t=>paired.has(t.id)?{...t,excludeFromReports:true,tagId:'uncategorised',tagRuleId:undefined}:t);
+ const solo=new Set(classified.excluded);
+ transactions=transactions.map(t=>paired.has(t.id)||solo.has(t.id)?{...t,excludeFromReports:true,tagId:'uncategorised',tagRuleId:undefined}:t);
  const likeTransfer=new Set(pool.filter(r=>r.isNew&&looksLikeTransfer(r,pool)).map(r=>r.ledgerId));
  const stamp=now(),detailOf=(id:string)=>{const t=transactions.find(x=>x.id===id);return {date:t?.date??null,description:t?clip(t.name,80):null,amountMinor:t?.amountMinor??null};};
  const flags=[...ws.flags.filter(f=>transactions.some(t=>t.id===f.ledgerId)&&!paired.has(f.ledgerId)&&!classified.flags.some(g=>g.ledgerId===f.ledgerId)),...classified.flags.map(f=>({...f,at:stamp,...detailOf(f.ledgerId)}))].slice(-100);
  transactions=applyAutoTagRules(transactions,(await loadTags(c,owner)).rules,fresh);
  let tagged=0;
- if(ctx.useCategories){const r=await applyEnduteCategories(c,owner,transactions,new Map([...cats].filter(([id,v])=>v.category&&!likeTransfer.has(id)&&!paired.has(id))),ws.settings.categoryMap);transactions=r.rows;tagged=r.tagged;}
+ if(ctx.useCategories){const r=await applyEnduteCategories(c,owner,transactions,new Map([...cats].filter(([id,v])=>v.category&&!likeTransfer.has(id)&&!paired.has(id)&&!solo.has(id))),ws.settings.categoryMap);transactions=r.rows;tagged=r.tagged;}
  const syncs=[...ws.syncs];
  for(const a of accounts){
   const o=outcome.get(a.endAccountId)??{complete:false,reason:{reason:'conflict' as const,count:0,at:stamp}},prior=syncs.find(s=>s.endAccountId===a.endAccountId);

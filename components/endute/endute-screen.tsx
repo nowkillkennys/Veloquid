@@ -34,14 +34,14 @@ export function EnduteScreen({ userId, reload, onNavigate }: Props) {
     setFound(d); setReview(null); setDone(""); setAck(false);
     setChoices(Object.fromEntries(d.accounts.map((a) => [a.id, { action: a.defaultAction, accountId: "", name: a.name, allowDuplicate: false }])));
   });
-  const stage = () => work(async () => {
+  const stage = (days?: number) => work(async () => {
     if (!found) return;
     const selections = found.accounts.filter((a) => a.eligible).map((a) => {
       const c = choices[a.id]; const local = found.localAccounts.find((l) => l.id === c.accountId);
       return { endAccountId: a.id, action: c.action, ...(c.action === "match" ? { accountId: c.accountId || null, accountVersion: local?.version ?? null } : {}), ...(c.action === "create" ? { name: c.name } : {}), ...(c.allowDuplicate ? { allowDuplicate: true } : {}) };
     });
     key.current = crypto.randomUUID();
-    const r = await stageEndute(userId, { selections, useCategories, autoRefresh });
+    const r = await stageEndute(userId, { selections, useCategories, autoRefresh, ...(days ? { historyDays: days } : {}) });
     setReview(r); setAck(false);
   });
   const confirm = () => work(async () => {
@@ -67,6 +67,7 @@ export function EnduteScreen({ userId, reload, onNavigate }: Props) {
           {found.accounts.map((a) => { const c = choices[a.id]; return (
             <div key={a.id} className="mb-2 rounded-xl border border-border p-3 text-sm">
               <strong>{a.institution}</strong> · {a.name} {a.maskedIdentifier ?? ""} <span className={note}>({a.type.replace("_", " ")}{a.sandbox ? ", sandbox" : ""})</span>
+              {a.eligible && a.estimatedRows?.["730"] != null && <p className={note}>About {a.estimatedRows["730"]} transactions in 730 days, {a.estimatedRows["90"] ?? "?"} in the last 90.</p>}
               {a.duplicateOfDirect && <p className={note}>Already connected directly. Skipped by default so it is not counted twice.</p>}
               {!a.eligible ? <p className={note}>{a.reason}</p> : (<>
                 <label htmlFor={`ea-${a.id}`} className="mt-1 block text-xs font-medium">What to do</label>
@@ -81,12 +82,17 @@ export function EnduteScreen({ userId, reload, onNavigate }: Props) {
           <p className={note}>Only new imports, only when no merchant rule matches, and only when Endute is confident. Anything else stays Uncategorised.</p>
           <label className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />Refresh automatically</label>
           <button type="button" className={primaryBtn} disabled={busy || !ready} onClick={() => void stage()}>Read history and review</button>
+          <p className={note}>Veloquid keeps up to 1,000 transactions in total. It reads up to 730 days and starts with the longest history that fits; you can change it in the review.</p>
         </Card>)}
       {review && (<>
         <Card><CardTitle>Review before saving</CardTitle>
           {review.accounts.map((a) => (<div key={a.endAccountId} className="mb-2 rounded-xl border border-border p-3 text-sm"><strong>{a.name}</strong> · {a.newAccount ? "new account" : "matched account"} · {a.rows} transaction(s)
             {a.balance && <p className={note}>Opening balance from Endute {cash(a.balance.minor)}{a.balance.rounded ? " (rounded to pence)" : ""}{a.balance.asOf ? ` as of ${new Date(a.balance.asOf).toLocaleString("en-GB")}` : ""}</p>}
             {!a.complete && <p role="alert" className="text-sm text-danger">{a.invalid ? `${a.invalid} row(s) could not be read and will be set aside.` : "History is incomplete."} The account is still created with the balance Endute reports now, but the sync checkpoint and refreshed balance are held back until a clean run.</p>}</div>))}
+          <label htmlFor="eh-days" className="mt-1 block text-xs font-medium">History to import</label>
+          <select id="eh-days" className={field} value={review.historyDays} disabled={busy} onChange={(e) => void stage(Number(e.target.value))}>
+            {[...new Set([...review.windows.map((w) => w.days), review.historyDays])].sort((a, b) => b - a).map((d) => { const w = review.windows.find((x) => x.days === d); return <option key={d} value={d}>{d} days{w ? ` · about ${w.rows} transactions` : ""}</option>; })}
+          </select>
           <p className={note}>{review.rows.length} transaction(s) in total. Rows marked "transfer" below will be paired and kept out of spending; anything ambiguous is flagged, never paired.</p>
           <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-1" />I have reviewed these accounts and transactions and want to save them together.</label>
           <div className="flex gap-2"><button type="button" className={btn} disabled={busy} onClick={() => { setReview(null); setAck(false); }}>Back</button>

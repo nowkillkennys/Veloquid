@@ -15,10 +15,10 @@ export interface EnduteStatus {
   quarantine?: QuarantineItem[]; flags?: FlagItem[];
   webhook?: { secretConfigured: boolean; verifyCode: { code: string; expiresAt: string } | null; lastEventAt: string | null; lastEventType: string | null; jobs: { queued: number; failed: number } };
 }
-export interface DiscoveryAccount { id: string; institution: string; name: string; maskedIdentifier: string | null; type: string; sandbox: boolean; eligible: boolean; reason: string | null; defaultAction: "create" | "skip"; duplicateOfDirect: boolean; linkedAccountId: string | null }
+export interface DiscoveryAccount { id: string; institution: string; name: string; maskedIdentifier: string | null; type: string; sandbox: boolean; eligible: boolean; reason: string | null; defaultAction: "create" | "skip"; duplicateOfDirect: boolean; linkedAccountId: string | null; estimatedRows?: Record<string, number | null> }
 export interface Discovery { version: number; accounts: DiscoveryAccount[]; localAccounts: { id: string; name: string; kind: string; version: number }[]; connections: { institution: string; status: string }[] }
 export interface ReviewAccount { endAccountId: string; action: "create" | "match"; name: string; type: string; newAccount: boolean; balance: { minor: string; asOf: string | null; rounded: boolean } | null; invalid: number; complete: boolean; rows: number }
-export interface Review { version: number; previewId: string; digest: string; useCategories: boolean; autoRefresh: boolean; accounts: ReviewAccount[]; rows: { rowId: string; endAccountId: string; date: string; description: string; amountMinor: string; category: string | null; transfer?: boolean }[] }
+export interface Review { version: number; historyDays: number; windows: { days: number; rows: number }[]; previewId: string; digest: string; useCategories: boolean; autoRefresh: boolean; accounts: ReviewAccount[]; rows: { rowId: string; endAccountId: string; date: string; description: string; amountMinor: string; category: string | null; transfer?: boolean }[] }
 
 const norm = (v: string) => v.normalize("NFKC").toLocaleLowerCase("en-GB").replace(/[^a-z0-9]+/g, " ").trim();
 /** "Live via Endute" only for institutions actually present in /v1/connections (never from marketing coverage). */
