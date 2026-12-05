@@ -1,6 +1,6 @@
 "use client";
 import { displayName } from "@/lib/ui/display-name";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { formatMinor, relativeTime } from "@/lib/home/money";
 import { categoryOf, spendingBetween, spendingByDay, spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
 import { detectRecurring } from "@/lib/home/recurring";
@@ -56,25 +56,32 @@ function Gauge({ afterMinor, fraction, tone, label }: { afterMinor: bigint; frac
 
 /* ---------- Wallet ---------- */
 function Wallet({ accounts, onOpen }: { accounts: HomeAccount[]; onOpen: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
+  // Revolut-style stack: one card is in front and fully open; the others are slim tabs above it. Tapping a tab brings
+  // that card to the front; tapping the front card opens the account. Nothing is ever left "spread out".
+  const [front, setFront] = useState<string | null>(null);
   const n = accounts.length;
-  const step = n > 1 ? Math.max(28, Math.min(62, Math.round(186 / (n - 1)))) : 0;
   if (n === 0) return <p className="m-0 text-base text-muted-foreground">No accounts in your totals yet.</p>;
+  const frontId = accounts.some((a) => a.id === front) ? front! : accounts[0].id;
+  const order = [...accounts.filter((a) => a.id !== frontId), accounts.find((a) => a.id === frontId)!];
   return (
-    <div onKeyDown={(e) => { if (e.key === "Escape" && open) { setOpen(false); toggle.current?.focus(); } }}>
-      <button ref={toggle} type="button" aria-expanded={open} aria-controls="vq-wallet" onClick={() => setOpen(!open)} className={cn(lede, "cursor-pointer rounded text-left hover:text-foreground")}>
-        {open ? "Tap here to stack them back up" : "Tap the stack to spread it out"}
-      </button>
-      <div id="vq-wallet" className={cn("vq-wallet", open && "open")} style={{ ["--n" as string]: n, ["--step-c" as string]: `${step}px` }}
-        onClick={() => { if (!open) setOpen(true); }}>
-        {accounts.map((a, i) => {
+    <div>
+      <p className={cn(lede, "m-0")}>{n > 1 ? "Tap a card to bring it to the front" : "Tap the card to open the account"}</p>
+      <div className="vq-stack" style={{ ["--n" as string]: n }}>
+        {accounts.map((a) => {
+          const pos = order.indexOf(a), isFront = a.id === frontId;
           const { line, minor } = walletLine(a, kindLabel(a.kind)), style = walletStyle(a.kind, a.provider, a.name), logo = logoFor(a.provider, a.name);
           return (
-            <button key={a.id} type="button" tabIndex={open ? 0 : -1} data-account-id={a.id} aria-label={`${a.name}, ${line}, ${formatMinor(minor)}${open ? "" : ". Spread the stack to open"}`}
-              onClick={(e) => { if (!open) return; e.stopPropagation(); onOpen(a.id); }}
-              className="vq-wallet-card cursor-pointer" style={{ ["--i" as string]: i, background: bankGradient(style) }}>
-              <WalletCardFace name={a.name} line={line} minor={minor} logo={logo} />
+            <button key={a.id} type="button" data-account-id={a.id} aria-current={isFront ? "true" : undefined}
+              aria-label={isFront ? `Open ${a.name}, ${line}, ${formatMinor(minor)}` : `Bring ${a.name} to the front, ${formatMinor(minor)}`}
+              onClick={() => (isFront ? onOpen(a.id) : setFront(a.id))}
+              className={cn("vq-stack-card cursor-pointer", isFront && "front")} style={{ ["--pos" as string]: pos, zIndex: pos + 1, background: bankGradient(style) }}>
+              <span className="flex w-full items-start justify-between gap-3"><WalletCardFace name={a.name} line={isFront ? line : ""} minor={minor} logo={logo} /></span>
+              {isFront && (
+                <span className="mt-auto flex w-full items-end justify-between gap-3">
+                  <span className="text-[13px] opacity-85">{a.balanceObservedAt ? `Updated ${relativeTime(a.balanceObservedAt, new Date())}` : ""}</span>
+                  <span className="rounded-full bg-black/25 px-4 py-2 text-sm font-medium">Open account</span>
+                </span>
+              )}
             </button>
           );
         })}
