@@ -105,7 +105,7 @@ export function SuggestionsScreen({ userId, data, state, error, stale = false, r
         ))}
       </ul>}
       {set && <PredictionSheet userId={userId} set={set} accounts={data.accounts} open={draft !== null} onOpenChange={(o) => { if (!o) setDraft(null); }} draft={draft ?? undefined}
-        onSaved={() => { setNote("Prediction saved. Account balances were kept."); reload(); }} onConflict={() => setNote("Your planner changed elsewhere, showing the latest. Check and try again.")} />}
+        onSaved={() => { setNote("Bill saved. Account balances were kept."); reload(); }} onConflict={() => setNote("Your planner changed elsewhere, showing the latest. Check and try again.")} />}
     </div>
   );
 }

@@ -82,7 +82,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
   const remove = async () => {
     if (!removing) return;
     setDialogError("");
-    if (await run(buildRemove(set, removing.id, removing.seriesId ? scope : "one"), "Predictions removed. Transactions and account balances were kept.", setDialogError)) setRemoving(null);
+    if (await run(buildRemove(set, removing.id, removing.seriesId ? scope : "one"), "Bills removed. Transactions and account balances were kept.", setDialogError)) setRemoving(null);
   };
   const p = view.projection, coverage = view.coverage;
   const start = (patch: PredictionInput | undefined) => { setDraft(patch); setEditing("new"); };
@@ -144,7 +144,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
         <Spark points={p.points} />
         <p className="m-0 mt-3 text-[17px]">Projected balance <b className="font-semibold"><Money minor={p.closingMinor} /></b>, from <Money minor={p.openingMinor} /> today.</p>
         <p className="m-0 mt-1 text-base text-muted-foreground">Predicted in and out {formatMinor(p.changeMinor)}: in {formatMinor(p.inMinor)}, out {formatMinor(p.outMinor)}.</p>
-        <p className="m-0 mt-3 text-sm text-muted-foreground">Uses recorded balances of the selected accounts and unpaid predictions; overdue ones count on day one. It does not make payments or include interest or fees unless entered as predictions.</p>
+        <p className="m-0 mt-3 text-sm text-muted-foreground">Uses recorded balances of the selected accounts and unpaid bills; overdue ones count on day one. It does not make payments or include interest or fees unless entered as predictions.</p>
       </section>
 
       <section aria-label="More bill options" className="mt-10 flex flex-wrap gap-x-6">
@@ -153,7 +153,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
         <button type="button" onClick={() => onNavigate("#suggestions")} className={quietCls}>Suggested repeating payments</button>
         <button type="button" onClick={() => onNavigate("#insights")} className={quietCls}>Insights and debt planner</button>
       </section>
-      <p className="m-0 mt-4 text-sm text-muted-foreground">Predictions, series, paid markers and account selections are saved. No transactions are posted and no payments are made.</p>
+      <p className="m-0 mt-4 text-sm text-muted-foreground">Bills, series, paid markers and account selections are saved. No transactions are posted and no payments are made.</p>
 
       <PaydaySheet userId={userId} current={data.payday ?? null} open={paydayOpen} onOpenChange={setPaydayOpen} onSaved={saved("Payday saved.")} />
       <PredictionSheet userId={userId} set={set} accounts={data.accounts} open={editing !== null} onOpenChange={(o) => { if (!o) { setEditing(null); setDraft(undefined); } }}
@@ -162,7 +162,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
       <SelectionSheet userId={userId} set={set} accounts={data.accounts} open={selecting} onOpenChange={setSelecting} onSaved={saved("Account selection saved.")} onConflict={conflict} />
       <Dialog open={picking} onOpenChange={setPicking}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add from a transaction</DialogTitle><DialogDescription>Copies the description and amount into a prediction draft. The transaction is never posted again.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Add from a transaction</DialogTitle><DialogDescription>Copies the description and amount into a new bill. The transaction is never posted again.</DialogDescription></DialogHeader>
           <ul className="m-0 max-h-72 list-none overflow-y-auto p-0">
             {draftableTransactions(data.transactions).map((x) => (
               <li key={x.id}><button type="button" onClick={() => { setPicking(false); start(transactionDraft(x, t, accountIds)); }} className="grid min-h-[44px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded py-2 text-left cursor-pointer">
@@ -184,7 +184,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
           {dialogError && <p role="alert" className="text-sm text-danger">{dialogError}</p>}
           <DialogFooter className="items-center justify-end gap-6">
             <button type="button" onClick={() => setRemoving(null)} disabled={busy} className={cn(quietCls, "text-base")}>Cancel</button>
-            <button type="button" onClick={remove} disabled={busy} className={dangerCls}>{busy ? "Deleting…" : "Delete predictions"}</button>
+            <button type="button" onClick={remove} disabled={busy} className={dangerCls}>{busy ? "Deleting…" : "Delete bills"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

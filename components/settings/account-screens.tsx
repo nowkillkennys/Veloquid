@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { changePassword, signOut } from "@/lib/client/auth";
 import { loadAiStatus } from "@/lib/client/ai-api";
@@ -8,7 +7,8 @@ import { readStatus } from "@/lib/client/monzo";
 import { readEnduteStatus } from "@/lib/client/endute";
 import { securityRows } from "@/lib/settings/security-status";
 import { passwordProblem } from "@/lib/settings/model";
-import { Frame, btn, field, lbl, primaryBtn } from "./frame";
+import { Frame, Part, btn, field, hint, lbl, primaryBtn } from "./frame";
+import { dangerCls } from "@/components/tidy/link";
 
 export function MyAccountScreen({ userId, onNavigate }: { userId: string; onNavigate: (hash: string) => void }) {
   const [busy, setBusy] = useState(false);
@@ -28,25 +28,27 @@ export function MyAccountScreen({ userId, onNavigate }: { userId: string; onNavi
   }
   return (
     <Frame title="My account" back="#settings" backLabel="Settings" onNavigate={onNavigate}>
-      <Card>
-        <h2 className="mb-1 text-base font-semibold">Your Veloquid account</h2>
-        <p className="text-sm text-muted-foreground">Your signed-in workspace uses expiring, revocable sessions. Bank credentials are not collected here.</p>
-        {remembered && <p className="mt-1 text-sm text-muted-foreground">This device stays signed in for up to 30 days of inactivity (90 days at most). Sign out ends this device; Sign out all devices ends every session.</p>}
-        <div className="mt-3 flex flex-wrap gap-2">
+      <Part id="acct-sessions" title="Your Veloquid account" lede="Your signed-in workspace uses expiring, revocable sessions. Bank credentials are not collected here.">
+        {remembered && <p className={hint}>This device stays signed in for up to 30 days of inactivity (90 days at most). Sign out ends this device; Sign out all devices ends every session.</p>}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
           <button type="button" onClick={() => out()} disabled={busy} className={primaryBtn}>{busy ? "Signing out…" : "Sign out"}</button>
           <button type="button" ref={allBtn} onClick={() => { setError(""); setConfirmAll(true); }} disabled={busy} className={btn}>Sign out all devices</button>
+        </div>
+        {error && !confirmAll && <p role="alert" className="m-0 text-sm text-danger">{error}</p>}
+      </Part>
+      <Part id="acct-more" title="Profile and password">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
           <button type="button" onClick={() => onNavigate("#profile")} className={btn}>Edit profile</button>
           <button type="button" onClick={() => onNavigate("#loginsettings")} className={btn}>Change password</button>
         </div>
-        {error && !confirmAll && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
-      </Card>
+      </Part>
       <Dialog open={confirmAll} onOpenChange={(o) => { if (!busy) setConfirmAll(o); }}>
         <DialogContent onCloseAutoFocus={(e) => { e.preventDefault(); allBtn.current?.focus(); }}>
           <DialogHeader><DialogTitle>Sign out everywhere?</DialogTitle><DialogDescription>Sign out of Veloquid on every device, including this one? This also turns off push notifications on every device.</DialogDescription></DialogHeader>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <DialogFooter>
-            <button type="button" disabled={busy} onClick={() => setConfirmAll(false)} className={`${btn} flex-1`}>Cancel</button>
-            <button type="button" disabled={busy} onClick={() => out(true)} className={`${primaryBtn} flex-1`}>{busy ? "Signing out…" : "Sign out all devices"}</button>
+            <button type="button" disabled={busy} onClick={() => setConfirmAll(false)} className={btn}>Cancel</button>
+            <button type="button" disabled={busy} onClick={() => out(true)} className={dangerCls}>{busy ? "Signing out…" : "Sign out all devices"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -75,20 +77,19 @@ export function LoginScreen({ userId, onNavigate }: { userId: string; onNavigate
   }
   return (
     <Frame title="Login" back="#settings" backLabel="Settings" onNavigate={onNavigate}>
-      <Card>
-        <form ref={form} onSubmit={submit} noValidate autoComplete="off" className="flex flex-col gap-3">
-          <h2 className="text-base font-semibold">Change password</h2>
+      <Part id="pw-title" title="Change password">
+        <form ref={form} onSubmit={submit} noValidate autoComplete="off" className="flex max-w-md flex-col gap-4">
           <div><label htmlFor="pw-current" className={lbl}>Current password</label>
             <input id="pw-current" name="current" type="password" autoComplete="current-password" maxLength={1024} required className={field} /></div>
           <div><label htmlFor="pw-next" className={lbl}>New password</label>
             <input id="pw-next" name="next" type="password" autoComplete="new-password" minLength={12} maxLength={128} required className={field} /></div>
           <div><label htmlFor="pw-confirm" className={lbl}>Confirm new password</label>
             <input id="pw-confirm" name="confirm" type="password" autoComplete="new-password" minLength={12} maxLength={128} required className={field} /></div>
-          <p className="text-xs text-muted-foreground">Use 12–128 characters. Changing the password signs out every session, including this one, and turns off push notifications on every device. Recovery by email is not configured.</p>
+          <p className={hint}>Use 12–128 characters. Changing the password signs out every session, including this one, and turns off push notifications on every device. Recovery by email is not configured.</p>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Changing…" : "Change password and sign out"}</button>
+          <button type="submit" disabled={busy} className={`${primaryBtn} self-start`}>{busy ? "Changing…" : "Change password and sign out"}</button>
         </form>
-      </Card>
+      </Part>
     </Frame>
   );
 }
@@ -103,16 +104,14 @@ export function SecurityScreen({ userId, onNavigate }: { userId: string; onNavig
   }, [userId]);
   return (
     <Frame title="Connection and security status" back="#settings" backLabel="Settings" onNavigate={onNavigate}>
-      <Card>
-        <p className="mb-3 text-sm text-muted-foreground">Your workspace uses local sign-in, encrypted stored records and owner checks.</p>
-        <dl className="m-0 flex flex-col">{rows.map(([k, v]) => (
-          <div key={k} className="flex min-h-[44px] items-center justify-between gap-3 border-b border-border last:border-0"><dt className="text-sm">{k}</dt><dd className="m-0 text-right text-sm text-muted-foreground">{v}</dd></div>
-        ))}</dl>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => onNavigate("#loginsettings")} className={primaryBtn}>Change password</button>
-          <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={btn}>Import a statement</button>
-        </div>
-      </Card>
+      <p className={hint}>Your workspace uses local sign-in, encrypted stored records and owner checks.</p>
+      <dl className="m-0 flex flex-col gap-3">{rows.map(([k, v]) => (
+        <div key={k} className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"><dt className="text-base">{k}</dt><dd className="m-0 text-sm text-muted-foreground sm:text-right">{v}</dd></div>
+      ))}</dl>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+        <button type="button" onClick={() => onNavigate("#loginsettings")} className={primaryBtn}>Change password</button>
+        <button type="button" onClick={() => onNavigate("#statementplaceholder")} className={btn}>Import a statement</button>
+      </div>
     </Frame>
   );
 }

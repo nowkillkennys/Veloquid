@@ -207,7 +207,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
       <Dialog open={removing} onOpenChange={(o) => { if (!busy) setRemoving(o); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Remove {a.name}?</DialogTitle>
-            <DialogDescription>Linked predictions and transactions are kept unassigned, and reviewed statements are kept as history. This cannot be undone.</DialogDescription></DialogHeader>
+            <DialogDescription>Linked bills and transactions are kept unassigned, and reviewed statements are kept as history. This cannot be undone.</DialogDescription></DialogHeader>
           <p className="m-0 text-sm text-muted-foreground">Removal may be refused for bank-linked accounts until they are disconnected (Manage Monzo).</p>
           {removeError && <p role="alert" className="text-sm text-danger">{removeError}</p>}
           <DialogFooter>

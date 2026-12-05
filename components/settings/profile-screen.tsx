@@ -1,9 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Card } from "@/components/ui/card";
 import { pendingProfileKey, readProfile, resolvePending, saveProfile, type ProfileAttempt } from "@/lib/client/profile";
 import { EMPTY_PROFILE, GOALS, PRONOUNS, SALARY_ERROR, WIZARD_COPY, WIZARD_FIELDS, salaryValid, wizardAnswer, type ProfileForm } from "@/lib/settings/model";
-import { Failed, Frame, Loading, btn, field, lbl, primaryBtn } from "./frame";
+import { Failed, Frame, Loading, Notes, btn, field, hint, lbl, primaryBtn } from "./frame";
 
 const SAVED = "Profile saved to your workspace.";
 
@@ -59,20 +58,17 @@ export function ProfileScreen({ userId, onNavigate }: { userId: string; onNaviga
   const set = (k: keyof ProfileForm) => (v: string) => setForm({ ...form, [k]: v });
   return (
     <Frame title="Profile" back="#settings" backLabel="Settings" onNavigate={onNavigate}>
-      <Card>
-        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+      <form onSubmit={submit} noValidate className="flex max-w-md flex-col gap-4">
           <div><label htmlFor="pf-name" className={lbl}>Name</label>
             <input id="pf-name" value={form.firstName} maxLength={60} required autoComplete="given-name" onChange={(e) => set("firstName")(e.target.value)} className={field} /></div>
           <Select id="pf-pronoun" label="Pronoun" value={form.pronoun} options={PRONOUNS} blank="Prefer not to choose" onChange={set("pronoun")} />
           <div><label htmlFor="pf-salary" className={lbl}>Approximate yearly salary (£)</label>
             <input id="pf-salary" value={form.salary} inputMode="decimal" onChange={(e) => set("salary")(e.target.value)} className={field} /></div>
           <Select id="pf-goal" label="Financial goal" value={form.goal} options={GOALS} blank="Choose a goal" onChange={set("goal")} />
-          <p className="text-xs text-muted-foreground">Optional answers are saved to your encrypted Veloquid workspace. Nothing is sent to an external service.</p>
-          {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
-          {bad && <p role="alert" className="text-sm text-danger">{bad}</p>}
-          <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Saving…" : "Save profile"}</button>
-        </form>
-      </Card>
+          <p className={hint}>Optional answers are saved to your encrypted Veloquid workspace. Nothing is sent to an external service.</p>
+          <Notes note={note} bad={bad} />
+          <button type="submit" disabled={busy} className={`${primaryBtn} self-start`}>{busy ? "Saving…" : "Save profile"}</button>
+      </form>
       <button type="button" onClick={() => onNavigate("#profilewizard")} className={`${btn} self-start`}>Answer the profile questions</button>
     </Frame>
   );
@@ -105,24 +101,22 @@ export function ProfileWizardScreen({ userId, onNavigate }: { userId: string; on
   const set = (v: string) => setForm({ ...form, [key]: v });
   return (
     <Frame title="About you" back="#settings" backLabel="Settings" onNavigate={onNavigate}>
-      <p className="text-xs text-muted-foreground">Question {step + 1}/4</p>
-      <Card>
-        <form onSubmit={(e) => { e.preventDefault(); void advance(false); }} noValidate className="flex flex-col gap-3">
-          <h2 className="text-base font-semibold">{WIZARD_COPY[step]}</h2>
-          {step === 0 && <p className="text-sm text-muted-foreground">If you tell us a bit about yourself we can personalise your experience</p>}
+      <form onSubmit={(e) => { e.preventDefault(); void advance(false); }} noValidate className="flex max-w-md flex-col gap-4">
+          <p className={hint}>Question {step + 1} of 4</p>
+          <h2 className="m-0 text-lg font-semibold">{WIZARD_COPY[step]}</h2>
+          {step === 0 && <p className={hint}>If you tell us a bit about yourself we can personalise your experience</p>}
           {step === 0 && <div><label htmlFor="wz-first" className={lbl}>First name</label><input id="wz-first" value={form.firstName} maxLength={60} autoComplete="given-name" onChange={(e) => set(e.target.value)} className={field} /></div>}
           {step === 1 && <Select id="wz-pronoun" label="Pronoun" value={form.pronoun} options={PRONOUNS} blank="Prefer not to choose" onChange={set} />}
           {step === 2 && <div><label htmlFor="wz-salary" className={lbl}>Approximate yearly salary (£)</label><input id="wz-salary" value={form.salary} inputMode="decimal" onChange={(e) => set(e.target.value)} className={field} /></div>}
           {step === 3 && <Select id="wz-goal" label="Financial goal" value={form.goal} options={GOALS} blank="Choose a goal" onChange={set} />}
-          <p className="text-xs text-muted-foreground">Every question is optional. Finish saves these optional answers to your encrypted Veloquid workspace. Nothing is sent to an external service.</p>
-          {bad && <p role="alert" className="text-sm text-danger">{bad}</p>}
-          <div className="flex gap-2">
-            {step > 0 && <button type="button" disabled={busy} onClick={() => { setBad(""); setStep(step - 1); }} className={`${btn} flex-1`}>Back</button>}
-            <button type="button" disabled={busy} onClick={() => void advance(true)} className={`${btn} flex-1`}>Skip</button>
-            <button type="submit" disabled={busy} className={`${primaryBtn} flex-1`}>{step === 3 ? (busy ? "Saving…" : "Finish") : "Next"}</button>
+          <p className={hint}>Every question is optional. Finish saves these optional answers to your encrypted Veloquid workspace. Nothing is sent to an external service.</p>
+          <Notes bad={bad} />
+          <div className="flex items-center justify-end gap-6">
+            {step > 0 && <button type="button" disabled={busy} onClick={() => { setBad(""); setStep(step - 1); }} className={btn}>Back</button>}
+            <button type="button" disabled={busy} onClick={() => void advance(true)} className={btn}>Skip</button>
+            <button type="submit" disabled={busy} className={primaryBtn}>{step === 3 ? (busy ? "Saving…" : "Finish") : "Next"}</button>
           </div>
-        </form>
-      </Card>
+      </form>
     </Frame>
   );
 }

@@ -18,9 +18,9 @@ const base={
   fetchedAt:0};
 test('exact lines',()=>{
   const h=peekHighlights(base,today);
-  assert.deepEqual(h.accounts,[{label:'Monzo · +2 pots',value:'£1,286.40'},{label:'Capital One owed · min £25.00',value:'−£250.00'}]);
+  assert.deepEqual(h.accounts,[{label:'Monzo, +2 pots',value:'£1,286.40'},{label:'Capital One owed, min £25.00',value:'−£250.00'}]);
   assert.deepEqual(h.spending,[{label:'To sort',value:'1'},{label:'Spent this month',value:'£52.49'}]);
-  assert.deepEqual(h.bills,[{label:'Next: Rent · '+short('2026-12-05'),value:'−£20.00'},{label:'Payday · DWP',value:'in 6 days'}]);
+  assert.deepEqual(h.bills,[{label:'Next: Rent, '+short('2026-12-05'),value:'−£20.00'},{label:'Payday, DWP',value:'in 6 days'}]);
 });
 test('omissions, overdue and payday today',()=>{
   const h=peekHighlights({...base,accounts:[acc('m','Monzo','current',100)],transactions:[],
@@ -28,7 +28,7 @@ test('omissions, overdue and payday today',()=>{
   assert.deepEqual(h.accounts,[{label:'Monzo',value:'£1.00'}]);
   assert.deepEqual(h.spending,[{label:'Spent this month',value:'£0.00'}]);
   assert.equal(h.bills[0].tone,'danger');
-  assert.deepEqual(h.bills[1],{label:'Payday · Pay',value:'today'});
+  assert.deepEqual(h.bills[1],{label:'Payday, Pay',value:'today'});
 });
 test('empty data gives no lines',()=>{
   const h=peekHighlights({...base,accounts:[],events:[],transactions:[]},today);

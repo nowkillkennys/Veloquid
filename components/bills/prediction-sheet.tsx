@@ -64,7 +64,7 @@ function PredictionForm({ userId, set, accounts, event, draft, onClose, onSaved,
   const toggleDay = (d: number) => up({ weekdays: v.weekdays.includes(d) ? v.weekdays.filter((x) => x !== d) : [...v.weekdays, d] });
   return (
     <form onSubmit={save} className="flex flex-col gap-4" noValidate>
-      {accounts.length === 0 && <p className={hint}>Add an account from Accounts before saving a prediction.</p>}
+      {accounts.length === 0 && <p className={hint}>Add an account from Accounts before saving a bill.</p>}
       <div><label htmlFor="pr-name" className={lbl}>Description</label>
         <input id="pr-name" value={v.name} maxLength={60} onChange={(e) => up({ name: e.target.value })} className={field} /></div>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
@@ -102,7 +102,7 @@ function PredictionForm({ userId, set, accounts, event, draft, onClose, onSaved,
                 <label key={d} className="flex min-h-[44px] cursor-pointer items-center gap-1.5 text-base"><input type="checkbox" checked={v.weekdays.includes(i)} onChange={() => toggleDay(i)} className="h-5 w-5 accent-[var(--accent)]" />{d}</label>
               ))}</div></fieldset>
           )}
-          <p className={hint}>Up to 24 occurrences per series, with monthly dates clamped to the last valid day. Predictions do not post transactions or change balances.</p>
+          <p className={hint}>Up to 24 occurrences per series, with monthly dates clamped to the last valid day. Bills here do not post transactions or change balances.</p>
         </>
       ) : (
         <>
@@ -116,8 +116,8 @@ function PredictionForm({ userId, set, accounts, event, draft, onClose, onSaved,
       )}
       {changed && <p role="alert" className="text-sm text-danger">Your planner changed. Close and reopen this editor before saving.</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      {buttons(busy, create ? "Save prediction" : "Save changes", onClose)}
-      {onRemove && <button type="button" onClick={onRemove} className="inline-flex min-h-[44px] items-center self-start rounded text-base text-danger cursor-pointer underline-offset-4 hover:underline">Delete prediction</button>}
+      {buttons(busy, create ? "Save bill" : "Save changes", onClose)}
+      {onRemove && <button type="button" onClick={onRemove} className="inline-flex min-h-[44px] items-center self-start rounded text-base text-danger cursor-pointer underline-offset-4 hover:underline">Delete bill</button>}
     </form>
   );
 }
@@ -127,7 +127,7 @@ export function PredictionSheet({ open, onOpenChange, accounts, event, draft, on
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={desktop ? "right" : "bottom"}>
-        <SheetHeader><SheetTitle>{event ? "Edit prediction" : "Add prediction"}</SheetTitle><SheetDescription>Saved to your workspace. No payment is made.</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle>{event ? "Edit bill" : "Add bill"}</SheetTitle><SheetDescription>Saved to your workspace. No payment is made.</SheetDescription></SheetHeader>
         {open && <PredictionForm {...rest} accounts={accounts} event={event} draft={draft} onRemove={onRemove} onClose={() => onOpenChange(false)} />}
       </SheetContent>
     </Sheet>

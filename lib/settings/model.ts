@@ -8,20 +8,20 @@ export const SETTINGS_ROUTES = [
 export type SettingsRoute = (typeof SETTINGS_ROUTES)[number];
 export const isSettingsRoute = (name: string): name is SettingsRoute => (SETTINGS_ROUTES as readonly string[]).includes(name);
 
-export const HUB_LINKS: readonly { hash: string; label: string; hint: string }[] = [
-  { hash: "#profile", label: "Profile", hint: "Your name and optional answers" },
-  { hash: "#profilewizard", label: "Profile questions", hint: "Answer step by step; every question is optional" },
-  { hash: "#notifications", label: "Notifications", hint: "Saved preferences; delivery is not configured" },
-  { hash: "#communications", label: "Communication preferences", hint: "Saved preferences; delivery is not configured" },
-  { hash: "#aisettings", label: "Insights & AI", hint: "Automatic AI switch, what is sent and your allowance" },
-  { hash: "#dashboardoptions", label: "Dashboard options", hint: "Categories and credits on Home" },
-  { hash: "#subscriptions", label: "Subscriptions & recurring bills", hint: "Your saved planner series" },
-  { hash: "#loginsettings", label: "Login", hint: "Change your password" },
-  { hash: "#accountsettings", label: "My account", hint: "Sign out and session information" },
-  { hash: "#securitypreview", label: "Connection and security status", hint: "What is and isn't configured" },
-  { hash: "#about", label: "About", hint: "Veloquid" },
-  { hash: "#help", label: "Quick tips", hint: "Short guides to each screen" },
-  { hash: "#support", label: "Feedback & support", hint: "Keep a private feedback draft" },
+export const HUB_LINKS: readonly { hash: string; label: string; hint: string; group: string }[] = [
+  { hash: "#accountsettings", label: "My account", hint: "Sign out and session information", group: "Account and security" },
+  { hash: "#loginsettings", label: "Login", hint: "Change your password", group: "Account and security" },
+  { hash: "#securitypreview", label: "Connection and security status", hint: "What is and isn't configured", group: "Account and security" },
+  { hash: "#profile", label: "Profile", hint: "Your name and optional answers", group: "About you" },
+  { hash: "#profilewizard", label: "Profile questions", hint: "Answer step by step; every question is optional", group: "About you" },
+  { hash: "#notifications", label: "Notifications", hint: "Reminders and push alerts on your devices", group: "Preferences" },
+  { hash: "#communications", label: "Communication preferences", hint: "Saved preferences; delivery is not configured", group: "Preferences" },
+  { hash: "#aisettings", label: "Insights & AI", hint: "Automatic AI switch, what is sent and your allowance", group: "Preferences" },
+  { hash: "#dashboardoptions", label: "Dashboard options", hint: "Categories and credits on Home", group: "Preferences" },
+  { hash: "#subscriptions", label: "Subscriptions & recurring bills", hint: "Your saved planner series", group: "Preferences" },
+  { hash: "#help", label: "Quick tips", hint: "Short guides to each screen", group: "Help" },
+  { hash: "#support", label: "Feedback & support", hint: "Keep a private feedback draft", group: "Help" },
+  { hash: "#about", label: "About", hint: "What Veloquid is", group: "Help" },
 ];
 
 export const SETTINGS_NOTE = "Profile and preferences are saved. Bank feeds and external notification delivery are not configured.";
@@ -33,7 +33,7 @@ export const HELP_TOPICS: readonly { key: string; name: string; title: string; t
   { key: "dashboard", name: "Dashboard", title: "Tap to see transactions", text: "Tap a spending category to see its total. Select View Transactions to open the records for that category. Dashboard Options lets you choose categories for the chart." },
   { key: "transactions", name: "Transactions", title: "Tag your transactions", text: "Open a transaction to change its tag or details. Use the selection boxes to tag several records together. Filters allow account, tag, date and incoming/outgoing selections." },
   { key: "budgets", name: "Budgets", title: "Tap to see transactions", text: "Budget spending follows saved outgoing transactions with the selected tags and saved period settings. Internal transfers and incoming refunds are excluded from gross spending." },
-  { key: "planner", name: "Planner", title: "Planner", text: "Saved predictions project recorded balances for 30 days. Overdue predictions are included on day one. Paid markers do not make payments. Series edits can apply to one, following or all occurrences." },
+  { key: "planner", name: "Planner", title: "Planner", text: "Saved bills project recorded balances for 30 days. Overdue bills are included on day one. Paid markers do not make payments. Series edits can apply to one, following or all occurrences." },
 ];
 export const helpTarget = (key: string) => "#" + (key === "dashboard" ? "dashboard" : key);
 
