@@ -14,11 +14,11 @@ test('total line and payday line',()=>{
 });
 
 test('row detail: cadence, paid, overdue, removed account',()=>{
-  assert.deepEqual(b.billDetail(ev('Netflix','2026-12-15',-1099,{frequency:'Monthly',interval:1}),'2026-12-05','Barclays'),{text:'Every month, 15th, Barclays',tone:'muted'});
+  assert.deepEqual(b.billDetail(ev('Netflix','2026-12-15',-1099,{frequency:'Monthly',interval:1}),'2026-12-05','Barclays'),{text:'Tue 15 Dec, every month, Barclays',tone:'muted'});
   assert.deepEqual(b.billDetail(ev('MOT','2027-01-12',-5485,{frequency:'One-off'}),'2026-12-05','Barclays'),{text:'Once, 12 January, Barclays',tone:'muted'});
-  assert.deepEqual(b.billDetail(ev('Insurance','2027-03-03',-24000,{frequency:'Yearly'}),'2026-12-05','Monzo'),{text:'Every year, 3 March, Monzo',tone:'muted'});
-  assert.deepEqual(b.billDetail(ev('Gym','2026-12-01',-3000,{frequency:'Monthly',paid:true}),'2026-12-05','Monzo'),{text:'Paid, every month, 1st, Monzo',tone:'muted'});
-  assert.deepEqual(b.billDetail(ev('Rent','2026-12-01',-30000,{frequency:'Monthly'}),'2026-12-05','Monzo'),{text:'Overdue since 1 December, Monzo',tone:'danger'});
+  assert.deepEqual(b.billDetail(ev('Insurance','2027-03-03',-24000,{frequency:'Yearly'}),'2026-12-05','Monzo'),{text:'Wed 3 Mar, every year, Monzo',tone:'muted'});
+  assert.deepEqual(b.billDetail(ev('Gym','2026-12-01',-3000,{frequency:'Monthly',paid:true}),'2026-12-05','Monzo'),{text:'Paid, Tue 1 Dec, every month, Monzo',tone:'muted'});
+  assert.deepEqual(b.billDetail(ev('Rent','2026-12-01',-30000,{frequency:'Monthly'}),'2026-12-05','Monzo'),{text:'Overdue since 1 December, every month, Monzo',tone:'danger'});
   assert.equal(b.billDetail(ev('Old','2026-12-20',-100,{account:null}),'2026-12-05',undefined).text,'Once, 20 December, account removed, edit to choose another');
 });
 

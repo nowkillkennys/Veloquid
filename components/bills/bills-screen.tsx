@@ -1,4 +1,5 @@
 "use client";
+import { displayName } from "@/lib/ui/display-name";
 import { useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PaydaySheet } from "@/components/bills/payday-sheet";
@@ -121,9 +122,9 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
                 const detail = billDetail(e, t, view.accountName(e.account)), amount = BigInt(e.amountMinor);
                 return (
                   <li key={e.id} className="flex items-center gap-3">
-                    <button type="button" title={`Edit ${e.name}`} onClick={() => setEditing(e)} className={cn("grid min-w-0 flex-1 grid-cols-[40px_minmax(0,1fr)] items-center gap-3.5 rounded py-2.5 text-left cursor-pointer", e.paid && "opacity-60")}>
+                    <button type="button" title={`Edit ${displayName(e.name)}`} onClick={() => setEditing(e)} className={cn("grid min-w-0 flex-1 grid-cols-[40px_minmax(0,1fr)] items-center gap-3.5 rounded py-2.5 text-left cursor-pointer", e.paid && "opacity-60")}>
                       <MerchantTile name={e.name} />
-                      <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{e.name}</span>
+                      <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{displayName(e.name)}</span>
                         <span className={cn("block truncate text-sm", detail.tone === "danger" ? "text-danger" : "text-muted-foreground")}>{detail.text}</span></span>
                     </button>
                     <span className="flex shrink-0 flex-col items-end">
@@ -144,7 +145,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
         <Spark points={p.points} />
         <p className="m-0 mt-3 text-[17px]">Projected balance <b className="font-semibold"><Money minor={p.closingMinor} /></b>, from <Money minor={p.openingMinor} /> today.</p>
         <p className="m-0 mt-1 text-base text-muted-foreground">Predicted in and out {formatMinor(p.changeMinor)}: in {formatMinor(p.inMinor)}, out {formatMinor(p.outMinor)}.</p>
-        <p className="m-0 mt-3 text-sm text-muted-foreground">Uses recorded balances of the selected accounts and unpaid bills; overdue ones count on day one. It does not make payments or include interest or fees unless entered as predictions.</p>
+        <p className="m-0 mt-3 text-sm text-muted-foreground">Uses recorded balances of the selected accounts and unpaid bills; overdue ones count on day one. It does not make payments or include interest or fees unless entered as bills.</p>
       </section>
 
       <section aria-label="More bill options" className="mt-10 flex flex-wrap gap-x-6">
@@ -166,7 +167,7 @@ export function BillsScreen({ userId, data, state, error, stale = false, reload,
           <ul className="m-0 max-h-72 list-none overflow-y-auto p-0">
             {draftableTransactions(data.transactions).map((x) => (
               <li key={x.id}><button type="button" onClick={() => { setPicking(false); start(transactionDraft(x, t, accountIds)); }} className="grid min-h-[44px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded py-2 text-left cursor-pointer">
-                <span className="min-w-0"><span className="block truncate text-base">{x.name}</span><span className="block text-sm text-muted-foreground">{dayMonth(x.date.slice(0, 10))}</span></span>
+                <span className="min-w-0"><span className="block truncate text-base">{displayName(x.name)}</span><span className="block text-sm text-muted-foreground">{dayMonth(x.date.slice(0, 10))}</span></span>
                 <span className={cn("whitespace-nowrap text-base", BigInt(x.amountMinor) > 0n && "text-money-in")}><Money minor={BigInt(x.amountMinor)} sign /></span></button></li>
             ))}
             {data.transactions.length === 0 && <li className="py-2 text-base text-muted-foreground">No transactions yet.</li>}

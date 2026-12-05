@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from "react";
+import { displayName } from "@/lib/ui/display-name";
 import { formatMinor } from "@/lib/home/money";
 import { merchantTile } from "@/lib/home/tidy";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ export function TxRow({ name, detail, amountMinor, detailClass, className, ...bu
   return (
     <button type="button" {...button} className={cn("grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 rounded py-2.5 text-left cursor-pointer", className)}>
       <MerchantTile name={name} />
-      <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{name}</span><span className={cn("block truncate text-sm text-muted-foreground", detailClass)}>{detail}</span></span>
+      <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{displayName(name)}</span><span className={cn("block truncate text-sm text-muted-foreground", detailClass)}>{detail}</span></span>
       <span className={cn("text-right text-[17px]", amount > 0n && "text-money-in")}>{amount > 0n ? `+${formatMinor(amount)}` : formatMinor(amount)}</span>
     </button>
   );

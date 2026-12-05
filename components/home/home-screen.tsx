@@ -1,4 +1,5 @@
 "use client";
+import { displayName } from "@/lib/ui/display-name";
 import { useMemo, useRef, useState } from "react";
 import { formatMinor, relativeTime } from "@/lib/home/money";
 import { categoryOf, spendingBetween, spendingByDay, spendingForMonth, tagMap, uncategorisedCount } from "@/lib/home/spending";
@@ -206,7 +207,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
             return (
               <li key={b.id} className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 py-2.5">
                 <MerchantTile name={b.name} />
-                <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{b.name}</span>
+                <span className="min-w-0"><span className="block truncate text-[17px] leading-tight">{displayName(b.name)}</span>
                   <span className={cn("block truncate text-sm", overdue ? "text-danger" : "text-muted-foreground")}>{overdue ? `Overdue since ${dayMonth(b.date)}` : cadenceText(b)}{view.accountName(b.account) ? `, ${view.accountName(b.account)}` : ""}</span></span>
                 <span className="text-right text-[17px]">{formatMinor(-BigInt(b.amountMinor))}</span>
               </li>

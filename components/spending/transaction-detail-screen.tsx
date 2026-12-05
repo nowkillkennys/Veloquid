@@ -1,4 +1,5 @@
 "use client";
+import { displayName } from "@/lib/ui/display-name";
 import { useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EditTransactionSheet } from "@/components/spending/edit-transaction-sheet";
@@ -86,7 +87,7 @@ export function TransactionDetailScreen({ transactionId, data, state, error, sta
       <header aria-label="Summary" className="flex items-center gap-4">
         <MerchantTile name={t.name} size={48} />
         <div className="min-w-0">
-          <h1 className="m-0 truncate text-[22px] font-semibold leading-tight tracking-[-0.015em]">{t.name}</h1>
+          <h1 className="m-0 truncate text-[22px] font-semibold leading-tight tracking-[-0.015em]">{displayName(t.name)}</h1>
           <p className="m-0 mt-0.5 flex items-center gap-2 text-base text-muted-foreground"><i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour }} />{category}</p>
         </div>
       </header>

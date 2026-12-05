@@ -20,7 +20,13 @@ export function paydayText(p: { date: string; name: string; source: string }): s
 /** Second line of a bill row: state first (paid, overdue), then cadence, then account. */
 export function billDetail(e: PlannerEvent, today: string, accountName: string | undefined): { text: string; tone: "muted" | "danger" } {
   const overdue = !e.paid && e.date < today, cadence = cadenceText(e);
-  const lead = overdue ? `Overdue since ${dayMonth(e.date)}` : e.paid ? `Paid, ${cadence.charAt(0).toLowerCase()}${cadence.slice(1)}` : cadence;
+  // Every row starts with its own date, so repeated weekly/monthly rows can be told apart ("Fri 12 Dec, every week").
+  const when = new Date(e.date.slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const lc = (v: string) => v.charAt(0).toLowerCase() + v.slice(1);
+  const repeats = !/^Once\b/.test(cadence);
+  const how = lc(cadence.split(",")[0]); // "every week", "every 2 weeks", "every month", "every year"
+  const dated = repeats ? `${when}, ${how}` : cadence;
+  const lead = overdue ? `Overdue since ${dayMonth(e.date)}${repeats ? `, ${how}` : ""}` : e.paid ? `Paid, ${repeats ? dated : lc(dated)}` : dated;
   return { text: `${lead}, ${accountName ?? "account removed, edit to choose another"}`, tone: overdue ? "danger" : "muted" };
 }
 
