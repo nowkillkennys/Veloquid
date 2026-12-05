@@ -11,7 +11,7 @@ import { RatesSheet } from "@/components/accounts/rates-sheet";
 import type { WorkspaceData } from "@/components/shell/use-workspace-data";
 import { Money } from "@/components/tidy/money";
 import { BankTile } from "@/components/tidy/wallet-card";
-import { Failed, h1Cls, h2Cls, Loading, pageCls } from "@/components/tidy/section";
+import { Failed, h1Cls, h2Cls, Loading, pageCls, selectedRowCls } from "@/components/tidy/section";
 import { moreCls, quietCls } from "@/components/tidy/link";
 import { cn } from "@/lib/utils";
 
@@ -19,13 +19,13 @@ const labelFor = (kind: string) => (kindLabels as Record<string, string>)[kind] 
 const syncErrors: Record<string, string> = { permission: "Monzo needs you to re-approve access", review_required: "Some Monzo changes need your review", rate_limit: "Monzo asked us to slow down; sync will retry", provider_unavailable: "Monzo is unavailable right now; sync will retry" };
 
 /** One account: bank tile, name, what the name doesn't say, when it was updated, balance on the right (owed is negative). */
-function AccountRow({ account: a, parentName, pot = false, now, onOpen }: { account: HomeAccount; parentName?: string; pot?: boolean; now: Date; onOpen: (id: string) => void }) {
+function AccountRow({ account: a, parentName, pot = false, now, onOpen, selected = false }: { account: HomeAccount; parentName?: string; pot?: boolean; now: Date; onOpen: (id: string) => void; selected?: boolean }) {
   const type = a.displayType ?? labelFor(a.kind);
   const sub = pot ? ["Pot", accountSubtitle(a.name, a.provider, "", null)].filter(Boolean).join(", ") : accountSubtitle(a.name, a.provider, type, parentName);
   const status = accountStatusLine(a, now);
   return (
-    <button type="button" data-account-id={a.id} onClick={() => onOpen(a.id)}
-      className={cn("grid w-full items-center gap-3.5 rounded py-2.5 text-left cursor-pointer", pot ? "grid-cols-[32px_minmax(0,1fr)_auto] pl-[54px]" : "grid-cols-[40px_minmax(0,1fr)_auto]")}>
+    <button type="button" data-account-id={a.id} aria-current={selected ? "true" : undefined} onClick={() => onOpen(a.id)}
+      className={cn("grid w-full items-center gap-3.5 rounded py-2.5 text-left cursor-pointer", selected && selectedRowCls, pot ? "grid-cols-[32px_minmax(0,1fr)_auto] pl-[54px]" : "grid-cols-[40px_minmax(0,1fr)_auto]")}>
       <BankTile kind={a.kind} provider={a.provider} name={a.name} size={pot ? 32 : 40} />
       <span className="min-w-0">
         <span className="block truncate text-[17px] leading-tight">{a.name}</span>
@@ -53,7 +53,7 @@ function DebtNotes({ account: a, onEditRates }: { account: HomeAccount; onEditRa
   );
 }
 
-export function AccountsScreen({ data, state, error, stale = false, userId, reload, onNavigate, onOpenAccount }: { userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenAccount: (id: string) => void }) {
+export function AccountsScreen({ data, state, error, stale = false, userId, reload, onNavigate, onOpenAccount, selectedId }: { selectedId?: string | null; userId: string; data?: WorkspaceData; stale?: boolean; state: "loading" | "ready" | "error"; error?: string; reload: () => void; onNavigate: (hash: string) => void; onOpenAccount: (id: string) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const view = useMemo(() => (data ? { groups: groupAccounts(data.accounts), totals: accountTotals(data.accounts) } : null), [data]);
@@ -110,19 +110,19 @@ export function AccountsScreen({ data, state, error, stale = false, userId, relo
 
         {groups.current.length > 0 && group("acc-current", "Current accounts", groups.current.map((g) => (
           <li key={g.account.id}>
-            <AccountRow account={g.account} now={now} onOpen={open} />
-            {g.pots.length > 0 && <ul className="m-0 list-none p-0">{g.pots.map((p) => <li key={p.id}><AccountRow account={p} pot now={now} onOpen={open} /></li>)}</ul>}
+            <AccountRow account={g.account} now={now} onOpen={open} selected={g.account.id === selectedId} />
+            {g.pots.length > 0 && <ul className="m-0 list-none p-0">{g.pots.map((p) => <li key={p.id}><AccountRow account={p} pot now={now} onOpen={open} selected={p.id === selectedId} /></li>)}</ul>}
             {g.pots.length > 0 && <p className="m-0 pb-2 pl-[54px] text-sm text-muted-foreground">With {g.pots.length} pot{g.pots.length === 1 ? "" : "s"}, {formatMinor(BigInt(g.account.signedMinor) + g.potsMinor)} in total</p>}
           </li>
         )))}
         {groups.savings.length > 0 && group("acc-savings", "Savings", groups.savings.map((a) => {
           const parent = a.parentAccountId ? data.accounts.find((x) => x.id === a.parentAccountId)?.name : undefined;
-          return <li key={a.id}><AccountRow account={a} parentName={parent} now={now} onOpen={open} /></li>;
+          return <li key={a.id}><AccountRow account={a} parentName={parent} now={now} onOpen={open} selected={a.id === selectedId} /></li>;
         }))}
         {groups.debts.length > 0 && group("acc-debts", "Cards and loans", groups.debts.map((a) => (
-          <li key={a.id}><AccountRow account={a} now={now} onOpen={open} /><DebtNotes account={a} onEditRates={editRates} /></li>
+          <li key={a.id}><AccountRow account={a} now={now} onOpen={open} selected={a.id === selectedId} /><DebtNotes account={a} onEditRates={editRates} /></li>
         )))}
-        {groups.other.length > 0 && group("acc-other", "Other", groups.other.map((a) => <li key={a.id}><AccountRow account={a} now={now} onOpen={open} /></li>))}
+        {groups.other.length > 0 && group("acc-other", "Other", groups.other.map((a) => <li key={a.id}><AccountRow account={a} now={now} onOpen={open} selected={a.id === selectedId} /></li>))}
       </>)}
       {editingAccount && <RatesSheet account={editingAccount} userId={userId} open onOpenChange={(o) => { if (!o) setEditing(null); }} onSaved={reload} onConflict={() => setConflict(true)} />}
     </div>

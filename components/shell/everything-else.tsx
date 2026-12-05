@@ -34,7 +34,7 @@ export function EverythingElse({ open, onOpenChange, onNavigate, userId }: { ope
   const out = EVERYTHING_ELSE.find((l) => l.icon === "signout");
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="gap-6 xl:inset-y-0 xl:right-auto xl:left-[200px] xl:bottom-auto xl:h-full xl:max-h-none xl:w-80 xl:rounded-none xl:border-r">
+      <SheetContent side="bottom" className="gap-6 duo:inset-y-0 duo:right-auto duo:left-[88px] duo:bottom-auto duo:h-full duo:max-h-none duo:w-80 duo:rounded-none duo:border-r xl:left-[200px]">
         <SheetHeader><SheetTitle>Everything else</SheetTitle><SheetDescription>Veloquid demo</SheetDescription></SheetHeader>
         {groups.map((g, i) => (
           <LinkGroup key={g || i} id={`more-group-${i}`} title={g || undefined} compact

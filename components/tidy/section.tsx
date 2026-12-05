@@ -5,7 +5,9 @@ import { cn } from "@/lib/utils";
 export const h2Cls = "m-0 mb-1.5 text-[22px] font-semibold tracking-[-0.015em]";
 export const ledeCls = "m-0 mb-5 text-base text-muted-foreground";
 /** Single-column page used by the Spending screens: no boxes, same gutters as Home. */
-export const pageCls = "mx-auto w-full max-w-[720px] px-5 pb-16 pt-6 lg:px-10 lg:pt-12";
+export const pageCls = "mx-auto w-full max-w-[720px] px-5 pb-16 pt-6 duo:px-10 duo:pt-10 lg:pt-12";
+/** A list row whose detail is open beside the list (two-pane layout): a soft fill, no box border. */
+export const selectedRowCls = "bg-muted shadow-[0_0_0_6px_var(--muted)]";
 export const h1Cls = "m-0 text-[28px] font-semibold leading-tight tracking-[-0.02em]";
 
 /** A section heading with an optional one-line lede; grouping is by whitespace, not boxes. */

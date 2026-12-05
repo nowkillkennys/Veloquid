@@ -129,7 +129,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
       {back}
       {stale && <p role="status" className="m-0 mb-2 text-[13px] text-muted-foreground">Couldn&rsquo;t refresh, showing your last update.</p>}
       {note && <p role="status" className="m-0 mb-3 text-base text-muted-foreground">{note}</p>}
-      <WalletCard kind={a.kind} provider={a.provider} name={a.name} line={line} minor={minor} label={`${a.name}, ${balanceWording(a).toLowerCase()} ${formatMinor(debt && minor < 0n ? -minor : minor)}`} />
+      <WalletCard id={a.id} kind={a.kind} provider={a.provider} name={a.name} line={line} minor={minor} label={`${a.name}, ${balanceWording(a).toLowerCase()} ${formatMinor(debt && minor < 0n ? -minor : minor)}`} />
       <div aria-label="Summary" role="group" className="mt-4">
         {sub && <p className="m-0 text-base">{sub}</p>}
         <p className="m-0 text-sm text-muted-foreground">{a.balanceObservedAt ? `Updated ${relativeTime(a.balanceObservedAt, new Date())}` : "No balance update time recorded"}</p>
@@ -143,8 +143,31 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
         </section>
       )}
 
+      {/* Like Monzo: the account's activity comes straight under its card; rates, feed and settings follow. */}
+      {a.parentAccountId && (
+        <Section id="acc-pot" title="Pot activity" className="mt-12" lede={potRows.length ? `Built from ${parentName} movements, so nothing is counted twice.` : undefined}>
+          {potRows.length === 0 ? <p className="m-0 text-base text-muted-foreground">No pot movements in the saved Monzo history yet.</p> : (<>
+            <ul className="m-0 list-none p-0">{potRows.slice(0, 30).map((t) => { const into = BigInt(t.amountMinor) < 0n; return (
+              <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 py-1.5">
+                <span className="min-w-0"><span className="block truncate text-[17px]">{into ? `Added from ${parentName}` : `Moved to ${parentName}`}</span><span className="block text-sm text-muted-foreground">{day(t.date)}</span></span>
+                <span className={cn("whitespace-nowrap text-[17px]", into && "text-money-in")}>{into ? "+" : "−"}{formatMinor(into ? -BigInt(t.amountMinor) : BigInt(t.amountMinor))}</span></li>); })}</ul>
+            {potRows.length > 30 && <p className="m-0 mt-2 text-sm text-muted-foreground">Showing the latest 30 of {potRows.length}.</p>}
+          </>)}
+        </Section>
+      )}
+
+      <Section id="acc-recent" title="Recent activity" className={a.parentAccountId ? undefined : "mt-12"}>
+        {recentGroups.length === 0 ? <p className="m-0 text-base text-muted-foreground">No transactions for this account yet.</p> : recentGroups.map((g, gi) => (
+          <div key={g.heading}>
+            <DayHeading first={gi === 0}>{g.heading}</DayHeading>
+            <ul className="m-0 list-none p-0">{g.rows.map((r) => <li key={r.id}><TxRow data-transaction-id={r.id} onClick={() => onOpenTransaction(r.id)} name={r.name} detail={r.detail} amountMinor={r.amountMinor} /></li>)}</ul>
+          </div>
+        ))}
+        <button type="button" onClick={viewAll} className={cn(moreCls, "mt-2")}>View in Spending</button>
+      </Section>
+
       {debt && (
-        <Section id="acc-rates" title="Rates" className="mt-12">
+        <Section id="acc-rates" title="Rates">
           {rates.length > 0 ? (<>
             {rates.map((r, i) => <p key={i} className="m-0 py-0.5 text-[17px]">{describeRate(r)}</p>)}
             {a.ratesSource && <p className="m-0 mt-1 text-sm text-muted-foreground">From {a.ratesSource}{a.ratesConfirmedAt ? `, confirmed ${relativeTime(a.ratesConfirmedAt, new Date())}` : ""}</p>}
@@ -153,7 +176,7 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
         </Section>
       )}
 
-      <Section id="acc-feed" title="Bank feed" className={debt ? undefined : "mt-12"}>
+      <Section id="acc-feed" title="Bank feed">
         {link ? (
           <div aria-label="Monzo" role="group">
             <p className="m-0 text-base">{link.phase === "reconnect" ? "Monzo, reconnect needed" : link.phase === "connected" ? "Linked to Monzo, live" : "Linked to Monzo"}</p>
@@ -171,28 +194,6 @@ export function AccountDetailScreen({ accountId, data, state, error, stale = fal
           </div>
         )}
         <EnduteAccountFeed status={endute.status} account={endute.account} onNavigate={onNavigate} />
-      </Section>
-
-      {a.parentAccountId && (
-        <Section id="acc-pot" title="Pot activity" lede={potRows.length ? `Built from ${parentName} movements, so nothing is counted twice.` : undefined}>
-          {potRows.length === 0 ? <p className="m-0 text-base text-muted-foreground">No pot movements in the saved Monzo history yet.</p> : (<>
-            <ul className="m-0 list-none p-0">{potRows.slice(0, 30).map((t) => { const into = BigInt(t.amountMinor) < 0n; return (
-              <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 py-1.5">
-                <span className="min-w-0"><span className="block truncate text-[17px]">{into ? `Added from ${parentName}` : `Moved to ${parentName}`}</span><span className="block text-sm text-muted-foreground">{day(t.date)}</span></span>
-                <span className={cn("whitespace-nowrap text-[17px]", into && "text-money-in")}>{into ? "+" : "−"}{formatMinor(into ? -BigInt(t.amountMinor) : BigInt(t.amountMinor))}</span></li>); })}</ul>
-            {potRows.length > 30 && <p className="m-0 mt-2 text-sm text-muted-foreground">Showing the latest 30 of {potRows.length}.</p>}
-          </>)}
-        </Section>
-      )}
-
-      <Section id="acc-recent" title="Recent activity">
-        {recentGroups.length === 0 ? <p className="m-0 text-base text-muted-foreground">No transactions for this account yet.</p> : recentGroups.map((g, gi) => (
-          <div key={g.heading}>
-            <DayHeading first={gi === 0}>{g.heading}</DayHeading>
-            <ul className="m-0 list-none p-0">{g.rows.map((r) => <li key={r.id}><TxRow data-transaction-id={r.id} onClick={() => onOpenTransaction(r.id)} name={r.name} detail={r.detail} amountMinor={r.amountMinor} /></li>)}</ul>
-          </div>
-        ))}
-        <button type="button" onClick={viewAll} className={cn(moreCls, "mt-2")}>View in Spending</button>
       </Section>
 
       <Section id="acc-settings" title="Settings">

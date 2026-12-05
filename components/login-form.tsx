@@ -1,11 +1,22 @@
 "use client";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { returnTarget } from "@/lib/auth/return-path";
 import { fieldCls, labelCls, solidCls } from "@/components/tidy/link";
-export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
-  const router = useRouter();
+export function LoginForm({monzoReturn=false,back=""}:{monzoReturn?:boolean;back?:string}) {
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [checking, setChecking] = useState(true);
+  // A reload that began cross-site (Cloudflare Access sign-in) doesn't send the SameSite=Strict session cookie to the
+  // server, but this same-origin request does. If the session is still valid, go straight back to where you were.
+  useEffect(() => {
+    let live = true;
+    fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => { if (!live) return; if (s?.user) location.replace(returnTarget(back, location.hash, monzoReturn)); else setChecking(false); })
+      .catch(() => { if (live) setChecking(false); });
+    return () => { live = false; };
+  }, [back, monzoReturn]);
+  if (checking) return <p role="status" className="mt-8 text-base text-muted-foreground">Checking your sign-in…</p>;
   return (
     <form
       onSubmit={async (e) => {
@@ -26,8 +37,7 @@ export function LoginForm({monzoReturn=false}:{monzoReturn?:boolean}) {
           });
           const result = await r.json();
           if (!r.ok) throw new Error(result.error || "Unable to sign in");
-          router.replace(monzoReturn?"/accounts#monzodirect":"/accounts");
-          router.refresh();
+          location.replace(returnTarget(back, location.hash, monzoReturn));
         } catch (err) {
           setError(err instanceof Error ? err.message : "Unable to sign in");
           setBusy(false);

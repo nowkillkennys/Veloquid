@@ -16,12 +16,26 @@
 }
 
 /* Home wallet: the one place card shapes are used, because they are cards. */
-.vq-wallet { --card-h: 150px; --step: var(--step-c, 62px); display: grid; grid-template-columns: minmax(0, 1fr); max-width: 520px; height: calc(var(--card-h) + (var(--n, 1) - 1) * var(--step)); transition: height .35s cubic-bezier(.2,.7,.2,1); }
+.vq-wallet { --card-h: 150px; --step: var(--step-c, 62px); display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; height: calc(var(--card-h) + (var(--n, 1) - 1) * var(--step)); transition: height .35s cubic-bezier(.2,.7,.2,1); }
 .vq-wallet.open { --step: calc(var(--card-h) + 16px); }
 .vq-wallet-card { grid-area: 1 / 1; width: 100%; min-width: 0; height: var(--card-h); border-radius: 22px; padding: 18px 22px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; color: #fff; text-align: left; transform: translateY(calc(var(--i) * var(--step))); transition: transform .35s cubic-bezier(.2,.7,.2,1); box-shadow: 0 -1px 0 rgba(255,255,255,.18) inset, 0 -6px 18px rgba(0,0,0,.18); }
 @media (max-width: 639px) { .vq-wallet { --card-h: 132px; } .vq-wallet-card { padding: 16px 18px; } }
 @media (prefers-reduced-motion: reduce) { .vq-wallet, .vq-wallet-card { transition: none; } }
+:root { --vq-spring: cubic-bezier(.2,.8,.2,1.05); }
+@supports (transition-timing-function: linear(0, 1)) { :root { --vq-spring: linear(0, 0.12 6%, 0.42 16%, 0.74 28%, 0.93 40%, 1.02 52%, 1.04 60%, 1.02 72%, 1 86%, 1); } }
+.vq-stack { --tab: 60px; --full: 200px; display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin-top: 12px; height: calc((var(--n, 1) - 1) * var(--tab) + var(--full)); }
+.vq-stack-card { --depth: calc(1 - (var(--n, 1) - 1 - var(--pos, 0)) * 0.02); --press: 1; grid-area: 1 / 1; width: 100%; min-width: 0; height: var(--full); border-radius: 22px; padding: 14px 20px 16px; display: flex; flex-direction: column; color: #fff; text-align: left; transform-origin: 50% 0; transform: translateY(calc(var(--pos) * var(--tab))) scale(calc(var(--depth) * var(--press))); transition: transform .45s var(--vq-spring), filter .2s ease, box-shadow .2s ease; box-shadow: 0 -4px 12px rgba(0,0,0,.12); filter: brightness(calc(0.9 + 0.1 * var(--depth) * var(--depth) * var(--depth) * var(--depth) * var(--depth))); -webkit-tap-highlight-color: transparent; }
+.vq-stack-card.front { box-shadow: 0 -6px 18px rgba(0,0,0,.16), 0 14px 28px rgba(0,0,0,.18); filter: none; }
+.vq-stack-card:active { --press: .98; transition-duration: .12s; }
+.vq-stack-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 639px) { .vq-stack { --tab: 56px; --full: 184px; } .vq-stack-card { padding: 12px 16px 14px; } }
+@media (prefers-reduced-motion: reduce) { .vq-stack-card { transition: none; } .vq-stack-card:active { --press: 1; } }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes vq-seg-in { from { stroke: var(--faint); } }
   .vq-seg { animation: vq-seg-in 260ms ease-out both; animation-delay: calc(var(--i) * 28ms); }
 }
+
+/* Monzo-style card morph between Home's stack and an account page (same-document View Transitions). */
+::view-transition-group(*) { animation-duration: .5s; animation-timing-function: var(--vq-spring); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
