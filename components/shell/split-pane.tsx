@@ -42,7 +42,7 @@ export function SplitPane({ list, detail, detailKey, detailLabel, empty, onClose
     }
   }, [detailKey, rowSelector]);
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
       <div ref={listRef} className={column}>{list}</div>
       <div ref={pane} role="region" aria-label={detailLabel} className={`${column} border-l border-border`}
         onKeyDown={(e) => {

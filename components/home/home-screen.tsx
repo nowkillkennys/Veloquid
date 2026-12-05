@@ -86,7 +86,7 @@ function Wallet({ accounts, onOpen }: { accounts: HomeAccount[]; onOpen: (id: st
 /* ---------- Calendar ---------- */
 function Calendar({ days, label }: { days: (CalendarDay | null)[]; label: string }) {
   return (
-    <div className="max-w-[560px]">
+    <div className="@container max-w-[560px]">
       <div aria-hidden className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-x-[5px] pb-1.5 text-center text-[13px] text-muted-foreground">{["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i}>{d}</span>)}</div>
       <ol aria-label={label} className="m-0 grid list-none grid-cols-[repeat(7,minmax(0,1fr))] gap-x-[5px] gap-y-1 p-0">
         {days.map((d, i) => {
@@ -94,11 +94,11 @@ function Calendar({ days, label }: { days: (CalendarDay | null)[]; label: string
           const spent = d.spentMinor > 0n, bill = d.future && d.billMinor > 0n;
           const text = `${dayMonth(d.date)}${d.today ? ", today" : ""}${spent ? `, spent ${formatMinor(d.spentMinor)}` : d.future ? "" : ", nothing spent"}${d.billMinor > 0n ? `, bills ${formatMinor(d.billMinor)} due` : ""}`;
           return (
-            <li key={d.date} className={cn("flex min-h-[48px] min-w-0 flex-col justify-between overflow-hidden rounded-[10px] px-1 py-1 text-[11px] text-muted-foreground sm:aspect-[1/0.82] sm:px-[7px] sm:py-1.5 sm:text-xs", d.today && "outline-2 -outline-offset-2 outline-accent outline-solid")}
+            <li key={d.date} className={cn("flex min-h-[48px] min-w-0 flex-col justify-between overflow-hidden rounded-[10px] px-1 py-1 text-[11px] text-muted-foreground @md:aspect-[1/0.82] @md:px-[7px] @md:py-1.5 @md:text-xs", d.today && "outline-2 -outline-offset-2 outline-accent outline-solid")}
               style={{ ...(spent ? { background: `color-mix(in srgb, var(--foreground) ${Math.round(8 + d.level * 24)}%, transparent)` } : {}), ...(bill && !d.today ? { boxShadow: "inset 0 0 0 1.5px var(--accent)" } : {}) }}>
               <span className="sr-only">{text}</span>
               <span aria-hidden>{d.day}</span>
-              <span aria-hidden className={cn("truncate text-right text-[12px] leading-tight sm:text-sm", bill ? "text-accent" : "text-foreground")}>{spent ? pounds(d.spentMinor) : bill ? pounds(d.billMinor) : ""}</span>
+              <span aria-hidden className={cn("truncate text-right text-[12px] leading-tight @md:text-sm", bill ? "text-accent" : "text-foreground")}>{spent ? pounds(d.spentMinor) : bill ? pounds(d.billMinor) : ""}</span>
             </li>
           );
         })}
@@ -160,7 +160,7 @@ export function HomeScreen({ userId, data, state, error, stale = false, reload, 
   return (
     <div className="mx-auto grid max-w-[1240px] grid-cols-1 px-5 pb-16 pt-1 sm:max-w-[680px] sm:pt-6 duo:max-w-[1240px] duo:grid-cols-2 duo:gap-x-8 duo:px-8 duo:pt-10 lg:gap-x-16 lg:px-12 xl:gap-x-[88px] xl:px-16 xl:pt-14">
       {/* 1. Hero: safe-to-spend gauge with the sentence beside it */}
-      <header className="mb-8 flex flex-col items-center gap-3 sm:mb-14 sm:flex-row sm:items-center sm:gap-12 duo:col-span-2">
+      <header className="mb-8 flex flex-col items-center gap-3 sm:mb-10 xl:mb-14 sm:flex-row sm:items-center sm:gap-12 duo:col-span-2">
         <div className="flex flex-col items-center">
           <Gauge afterMinor={balance.afterMinor} fraction={gauge.fraction} tone={gauge.tone} label={gaugeLabel} />
           {perDay && <p aria-hidden className="m-0 -mt-5 text-base sm:-mt-6">{perDay}</p>}

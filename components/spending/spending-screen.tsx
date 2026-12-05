@@ -106,7 +106,7 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
   const t = today();
 
   return (
-    <div className={pageCls}>
+    <div className={cn(pageCls, "@container")}>
       <header className="flex items-center justify-between gap-4">
         <h1 className={h1Cls}>Spending</h1>
         <button type="button" onClick={() => setAdding("transaction")} className={cn(moreCls, "font-medium")}>Add</button>
@@ -133,7 +133,7 @@ export function SpendingScreen({ userId, data, state, error, stale = false, relo
         <div><dt>Out</dt><dd className="m-0 text-[17px] font-medium text-foreground"><Money minor={-view.outMinor} /></dd></div>
       </dl>
 
-      <div role="search" aria-label="Filter transactions" className="mt-8 grid grid-cols-[minmax(0,1fr)] items-end gap-x-5 gap-y-1 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div role="search" aria-label="Filter transactions" className="mt-8 grid grid-cols-[minmax(0,1fr)] items-end gap-x-5 gap-y-1 @lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <label className="min-w-0"><span className="sr-only">Search</span>
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or category" className={fieldCls} /></label>
         <label className="min-w-0"><span className="sr-only">Account</span>
